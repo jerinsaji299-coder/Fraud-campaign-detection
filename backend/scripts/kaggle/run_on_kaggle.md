@@ -2820,8 +2820,19 @@ print("\nEXPECT NO GAPS. t100_s0 institution 0's F1 point was rejected at "
       "which forces campaign F1 to 0 at every tau for any scorer. Since "
       "2026-11-18 the backfill derives it as exactly 0.0, recorded as "
       "f1_best_value_source = derived_from_zero_val_ceiling. A gap here "
-      "now means the backfill was not re-run after that change: re-run it, "
-      "it re-evaluates nothing.")
+      "now means something is wrong with the staged cell itself - the "
+      "backfill ran two cells above, and since the gate went per row it "
+      "cannot skip a partly-filled cell any more. Read its output.")
+print("\n"
+      "The backfill above is THIS SESSION's job, not a prerequisite someone "
+      "has to do first: it runs here, on the staged cells, before anything "
+      "is asserted. Its gate is per ROW since 2026-11-18 - it used to skip "
+      "any cell that already held a value anywhere, which was precisely "
+      "t100_s0 (seven values, one gap), so under the old gate neither this "
+      "run nor a manual one would have filled it. An institution that "
+      "already has a value is left alone, so a measured maximum is never "
+      "replaced by a reconstruction; --force would do that, and is "
+      "deliberately not passed here.")
 ```
 
 ```python

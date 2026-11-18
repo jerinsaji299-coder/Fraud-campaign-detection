@@ -1,3 +1,5 @@
+import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -124,3 +126,139 @@ def mini_dataset(tmp_path):
     """A tiny but complete dataset: HI-Small-shaped CSV + pattern files and a
     config YAML pointing at them. Returns the config path."""
     return write_mini_dataset(tmp_path)
+
+
+# ---------------------------------------------------------------------------
+# A missing DECLARED dependency fails the run. It does not skip it.
+# ---------------------------------------------------------------------------
+#
+# Added 2026-11-18, after a `.venv` on the development machine was found
+# missing xgboost, torch and torch_geometric. The suite reported
+# "445 passed, 26 skipped" and exit 0 - which reads like the run before it,
+# except that the whole federation suite and the whole GNN suite had not
+# executed. Those suites are the guard on most of the frozen definitions in
+# this project, so a run that silently omits them is worse than a run that
+# fails: a failure gets fixed, and a green tick gets quoted.
+#
+# `pytest.importorskip` at the top of a module is the right tool for a
+# dependency that genuinely may not be there. It is the wrong tool for one
+# this project declares in `requirements.txt`, which is a statement that the
+# environment is supposed to have it.
+#
+# The escape hatch is explicit and loud: `--allow-missing-deps` turns the
+# failure back into the old skipping behaviour and prints a banner saying so.
+# A count taken under that flag must never be recorded as a suite result.
+
+_MISSING_KEY = pytest.StashKey[list]()
+_ALLOWED_KEY = pytest.StashKey[bool]()
+
+REQUIREMENTS = BACKEND / "requirements.txt"
+
+# distribution name in requirements.txt -> module name to import, where the
+# two differ
+_IMPORT_NAMES = {"pyyaml": "yaml"}
+
+# Declared but not importable as a module under its own name, or only used by
+# a tool rather than by the tests.
+_NOT_IMPORTED = {"uvicorn"}
+
+
+def _declared_requirements():
+    """The top-level distributions `requirements.txt` asks for."""
+    if not REQUIREMENTS.is_file():
+        return []
+    names = []
+    for line in REQUIREMENTS.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line or line.startswith("-"):
+            continue
+        name = re.split(r"[<>=!~\[;]", line, maxsplit=1)[0].strip()
+        if name and name.lower() not in _NOT_IMPORTED:
+            names.append(name)
+    return names
+
+
+def _missing_requirements():
+    missing = []
+    for name in _declared_requirements():
+        module = _IMPORT_NAMES.get(name.lower(), name.replace("-", "_"))
+        try:
+            found = importlib.util.find_spec(module) is not None
+        except (ImportError, ValueError):
+            found = False
+        if not found:
+            missing.append((name, module))
+    return missing
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--allow-missing-deps", action="store_true", default=False,
+        help=(
+            "run anyway when a dependency declared in requirements.txt is "
+            "missing, letting the suites that need it skip. A test count "
+            "taken with this flag is NOT a suite result and must not be "
+            "recorded as one."
+        ),
+    )
+
+
+def pytest_configure(config):
+    missing = _missing_requirements()
+    config.stash[_MISSING_KEY] = missing
+    if not missing:
+        return
+    listed = "\n".join(f"  - {name} (import {module})" for name, module in missing)
+    if config.getoption("--allow-missing-deps"):
+        config.stash[_ALLOWED_KEY] = True
+        return
+    raise pytest.UsageError(
+        "\n"
+        f"{len(missing)} dependency/dependencies declared in "
+        "requirements.txt are not installed:\n"
+        f"{listed}\n\n"
+        "The suites that need them would SKIP, not fail, and the run would "
+        "exit 0 with a plausible-looking count - which is how a missing "
+        "xgboost once hid the entire federation suite. These tests are the "
+        "guard on the frozen research definitions, so an incomplete run is "
+        "not reported as a run.\n\n"
+        "Fix it:    python -m pip install -r requirements.txt\n"
+        "Override:  pytest --allow-missing-deps   (the count is then not a "
+        "result)"
+    )
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    """Make the skip count self-describing.
+
+    "25 skipped" and "64 skipped" look like the same kind of result. They are
+    not, and the difference is invisible unless the reasons are printed, so
+    they are printed - every run, one line per reason.
+    """
+    skipped = terminalreporter.stats.get("skipped", [])
+    reasons = {}
+    for report in skipped:
+        reason = ""
+        if isinstance(getattr(report, "longrepr", None), tuple):
+            reason = report.longrepr[2]
+        reason = str(reason).replace("Skipped: ", "").strip() or "no reason given"
+        reasons[reason] = reasons.get(reason, 0) + 1
+    if reasons:
+        terminalreporter.write_sep("-", "skips, by reason")
+        for reason, count in sorted(reasons.items(), key=lambda kv: -kv[1]):
+            terminalreporter.write_line(f"  {count:4d}  {reason}")
+        terminalreporter.write_line(
+            "  The full-data skips are expected everywhere but Kaggle. Any "
+            "OTHER reason here is worth reading before the count is quoted."
+        )
+    if config.stash.get(_ALLOWED_KEY, False):
+        missing = config.stash.get(_MISSING_KEY, [])
+        terminalreporter.write_sep("!", "INCOMPLETE RUN")
+        terminalreporter.write_line(
+            f"  --allow-missing-deps was passed and {len(missing)} declared "
+            "dependency/dependencies are absent: "
+            + ", ".join(name for name, _ in missing)
+        )
+        terminalreporter.write_line(
+            "  Whole suites did not execute. This count is NOT a suite result."
+        )

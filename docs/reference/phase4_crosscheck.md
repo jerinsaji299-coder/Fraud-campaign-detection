@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 146 passed, 0 failed, 10 skipped.** The ten skipped are the
+**Current state: 167 passed, 0 failed, 10 skipped.** The ten skipped are the
 only Phase 4 figures in the README that are **not** reproducible from a
 committed file — they are listed in their own section at the bottom, and they
 are the things to re-check when their evidence lands. A skipped figure is one
@@ -205,6 +205,53 @@ The last row is checked because the cost figures only mean something
 alongside the rule they were recorded for. The counterfactual row is checked
 because a recommendation nobody can re-derive is a recommendation taken on
 trust.
+
+## 5c. The ASSEMBLY path — what a reloaded cell becomes (2026-11-18)
+
+Every other section here checks a figure **as some session wrote it**. This
+one checks it **as the report over all twelve cells will carry it**, which is
+a different number: a cell evaluated earlier is reloaded from its own CSVs and
+then corrected at assembly, and only the corrected value is published.
+
+Added after a fix that was committed, unit-tested and still absent from the
+report. `degenerate_summary` began counting over the panel, nine of the twelve
+cells were already on disk, their rows reload verbatim, and **nothing here
+looked at the assembled value** — so this script passed 111 of 111 with the
+published count still at the old denominator, and pinned C1's
+`n_f1_degenerate` at 1 as correct, which it is for that file.
+
+Source: the runner's own reload helpers, imported and run over
+**`docs/reference/phase4_isolated_c1_t100_s2*`** and
+**`docs/reference/phase4_isolated_c2*`**.
+
+| Figure | Claimed | How |
+|---|---|---|
+| reasons re-derived on C1, and which | 1, institution 2 | `_reclassify_high_edge_reasons` over C1's reloaded rows |
+| the reason before and after | `TAU_BEYOND_GRID` → `VAL_UNREACHABLE` | the one moved row |
+| row families whose count moves | `pooled` and `union` | `_recount_degenerate_on_reload` |
+| rows re-counted, per family | 12 pooled, 12 union | the same |
+| the count before and after | **1 of 7** → **2 of 8**, panel **8** | the value C1 shipped, and the value the twelve-cell report will carry |
+| one denominator across every row of the cell | 1 distinct pair over 42 pooled and 84 union rows | the published state, not the diff |
+| `n_institutions` present on every row | 0 missing | the column old rows did not carry at all |
+| idempotence | nothing further on a second pass | both helpers, run twice — C3 may reload a cell more than once |
+| a clean cell comes through untouched | 0 reasons moved, 0 counts re-taken on C2 | the same helpers over C2's six cells |
+| and still gains the panel size | 0 pooled rows missing `n_institutions` | added even where the count does not move |
+
+**Why this is here and not only in the unit tests.** The unit tests drive
+these helpers with hand-built dictionaries, which is exactly how the fix
+passed its own test while missing the cells it was written for. The committed
+rows have NaNs where a column did not exist yet, strings where a bool is
+expected, and a float32 tau round-tripped through CSV.
+
+**Checked by putting the bug back.** Reinstating the pre-fix behaviour turns
+six of these checks red, including *"C1 pooled_rows all at one denominator:
+claimed 1, recomputed 2"*. Before this section existed, the same reinstatement
+changed nothing in this script's output.
+
+**Not covered, stated rather than implied:** the D6 `uncapped_*` →
+`per_inst_*` rename lives in a C3 notebook cell rather than in code, so
+nothing tests it; and no figure of the twelve-cell report is checked, because
+that report does not exist yet. Both become checkable when C3 writes it.
 
 ## 6. SKIPPED — the ten figures not reproducible from a committed file
 

@@ -38,7 +38,15 @@ from fraudcamp.federation import isolated
 from fraudcamp.federation import views as fv
 from fraudcamp.models import xgb_baseline
 
-pytest.importorskip("xgboost", reason="xgboost arrives with stage 3.3")
+pytest.importorskip(
+    "xgboost",
+    reason=(
+        "xgboost is DECLARED in requirements.txt, so its absence fails the "
+        "run at `pytest_configure` - see the dependency guard in conftest. "
+        "This line is reached only under --allow-missing-deps, and a count "
+        "taken that way is not a suite result"
+    ),
+)
 
 K = constants.K_INSTITUTIONS
 
@@ -1638,6 +1646,100 @@ def test_a_zero_validation_ceiling_backfills_f1_best_value_as_zero(tmp_path):
     )
     assert taus.loc[2, "f1_best_value_source"] == "backfilled_from_val_summary"
     assert bool(taus.loc[2, "f1_degenerate"]) is False
+
+
+def test_the_backfill_gate_is_per_row_so_a_partly_filled_cell_is_not_skipped(
+    tmp_path,
+):
+    """The shape session B's `t100_s0` is actually in, and the gate that
+    used to skip it.
+
+    A cell written before the zero-ceiling derivation holds a value for every
+    institution except the excluded one. The gate was per CELL - "this cell
+    already has f1_best_value, left alone" - so a plain re-run skipped exactly
+    the cell the derivation was added for and changed nothing, while printing
+    that it had considered it. The gate is per ROW since 2026-11-18.
+
+    The other half matters as much: an institution that already has a value
+    keeps it. The backfill reconstructs a maximum from a summary row, and a
+    cell that wrote its own value from its own curve must never have that
+    measurement quietly replaced by a reconstruction.
+    """
+    import argparse
+
+    import pandas as pd
+
+    kaggle_runner = _kaggle_runner()
+    cells = tmp_path / "isolated_cells"
+    cells.mkdir()
+    high = max(evaluation.MODEL_TAU_GRID)
+
+    pd.DataFrame([
+        {"institution": 0, "eval_split": "val", "test_subset": "all",
+         "oracle_recall": 0.0, "n_oracle_reachable": 0},
+        {"institution": 1, "eval_split": "val", "test_subset": "all",
+         "oracle_recall": 0.115, "n_oracle_reachable": 3},
+    ]).to_csv(cells / "t100_s0_ceilings.csv", index=False)
+
+    # the partly-filled cell: institution 1 has a value, institution 0 is the
+    # gap, and the column therefore exists and is non-empty
+    pd.DataFrame([
+        {"institution": 0, "operating_point": "f1", "eval_split": "val",
+         "test_subset": "all", "defined": False, "rejected_tau": high,
+         "campaign_precision": None, "campaign_recall": None,
+         "f1_best_value": None},
+        {"institution": 1, "operating_point": "f1", "eval_split": "val",
+         "test_subset": "all", "defined": True, "rejected_tau": None,
+         # deliberately NOT 2PR/(P+R) of these, so a recomputation shows up
+         "campaign_precision": 0.25, "campaign_recall": 0.2,
+         "f1_best_value": 0.4242},
+    ]).to_csv(cells / "t100_s0_summary.csv", index=False)
+    for suffix in ("taus", "institutions"):
+        pd.DataFrame([
+            {"institution": i, "operating_point": "f1",
+             "f1_best_value": None if i == 0 else 0.4242}
+            for i in range(2)
+        ]).to_csv(cells / f"t100_s0_{suffix}.csv", index=False)
+
+    # a cell with no gaps at all, which must not be rewritten
+    pd.DataFrame([
+        {"institution": 0, "eval_split": "val", "test_subset": "all",
+         "oracle_recall": 0.2, "n_oracle_reachable": 5},
+    ]).to_csv(cells / "t075_s0_ceilings.csv", index=False)
+    pd.DataFrame([
+        {"institution": 0, "operating_point": "f1", "eval_split": "val",
+         "test_subset": "all", "defined": True, "rejected_tau": None,
+         "campaign_precision": 0.25, "campaign_recall": 0.2,
+         "f1_best_value": 0.3131},
+    ]).to_csv(cells / "t075_s0_summary.csv", index=False)
+    for suffix in ("taus", "institutions"):
+        pd.DataFrame([
+            {"institution": 0, "operating_point": "f1", "f1_best_value": 0.3131}
+        ]).to_csv(cells / f"t075_s0_{suffix}.csv", index=False)
+    untouched = (cells / "t075_s0_taus.csv").read_text(encoding="utf-8")
+
+    args = argparse.Namespace(cells_dir=str(cells), out=None, force=False)
+    assert kaggle_runner.command_backfill_f1_value(args) == 0
+
+    taus = pd.read_csv(cells / "t100_s0_taus.csv").set_index("institution")
+    # the gap is filled, by the derivation the cell was waiting for
+    assert taus.loc[0, "f1_best_value"] == 0.0
+    assert taus.loc[0, "f1_best_value_source"] == "derived_from_zero_val_ceiling"
+    assert bool(taus.loc[0, "f1_degenerate"]) is True
+    # and the institution that already had one keeps it, unreconstructed
+    assert taus.loc[1, "f1_best_value"] == pytest.approx(0.4242)
+    assert taus.loc[1, "f1_best_value_source"] == "already_present"
+
+    # the complete cell is not rewritten at all - not even to add the source
+    # column, which would make a measured value look backfilled
+    assert (cells / "t075_s0_taus.csv").read_text(encoding="utf-8") == untouched
+
+    # --force is the escape hatch, and it does recompute
+    forced = argparse.Namespace(cells_dir=str(cells), out=None, force=True)
+    assert kaggle_runner.command_backfill_f1_value(forced) == 0
+    taus = pd.read_csv(cells / "t100_s0_taus.csv").set_index("institution")
+    assert taus.loc[1, "f1_best_value"] == pytest.approx(2 * 0.25 * 0.2 / 0.45)
+    assert taus.loc[1, "f1_best_value_source"] == "backfilled_from_val_summary"
 
 
 def test_assembly_refuses_cells_written_before_f1_best_value_existed():

@@ -34,7 +34,13 @@ from fraudcamp.federation import centralized, evidence, fedavg, isolated
 from fraudcamp.federation import views as fv
 from fraudcamp.models import xgb_baseline
 
-pytest.importorskip("xgboost", reason="xgboost arrives with stage 3.3")
+pytest.importorskip(
+    "xgboost",
+    reason=(
+        "declared in requirements.txt; absence fails the run unless "
+        "--allow-missing-deps was passed - see conftest's dependency guard"
+    ),
+)
 
 from test_federation_isolated import _build_trainable_world  # noqa: E402
 

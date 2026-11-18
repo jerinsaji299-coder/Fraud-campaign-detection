@@ -16,8 +16,20 @@ import pytest
 from fraudcamp import constants, evaluation, features, windows
 from fraudcamp.models import gnn
 
-pytest.importorskip("torch", reason="torch arrives with stage 3.4")
-pytest.importorskip("torch_geometric", reason="torch_geometric arrives with stage 3.4")
+pytest.importorskip(
+    "torch",
+    reason=(
+        "declared in requirements.txt; absence fails the run unless "
+        "--allow-missing-deps was passed - see conftest's dependency guard"
+    ),
+)
+pytest.importorskip(
+    "torch_geometric",
+    reason=(
+        "declared in requirements.txt; absence fails the run unless "
+        "--allow-missing-deps was passed - see conftest's dependency guard"
+    ),
+)
 
 import torch  # noqa: E402
 

@@ -5514,7 +5514,16 @@ def command_backfill_f1_value(args: argparse.Namespace) -> int:
     pooled row counts degeneracy over all institutions, so a missing value
     puts the cell back outside a denominator it belongs in.
 
-    `f1_best_value_source` records which of the four cases each row is.
+    `f1_best_value_source` records which of the five cases each row is.
+
+    **The gate is per row** (corrected 2026-11-18). It used to be per cell -
+    a cell holding any value at all was skipped whole - which meant the cell
+    the zero-ceiling derivation was written for, holding seven values and one
+    gap, was the one cell a plain re-run would not touch. Filling only the
+    gaps also protects the other direction: an institution that wrote its own
+    value from its own curve keeps it, so a measured maximum is never
+    silently replaced by one reconstructed from a summary row. `--force`
+    recomputes everything and is the only way to overwrite a measured value.
     """
     import pandas as pd
 
@@ -5540,13 +5549,6 @@ def command_backfill_f1_value(args: argparse.Namespace) -> int:
     for summary_path in summaries:
         name = summary_path.name[: -len("_summary.csv")]
         summary = pd.read_csv(summary_path)
-        already = (
-            "f1_best_value" in summary.columns
-            and summary["f1_best_value"].notna().any()
-        )
-        if already and not args.force:
-            print(f"  {name}: already has f1_best_value, left alone")
-            continue
 
         # how many campaigns this institution's own oracle reaches on the
         # split tau is chosen on. 0 forces the whole curve to 0.
@@ -5570,10 +5572,30 @@ def command_backfill_f1_value(args: argparse.Namespace) -> int:
             & (summary["eval_split"] == "val")
             & (summary["test_subset"] == "all")
         ]
+        # What the cell already holds, per institution. The gate is PER ROW,
+        # not per cell (corrected 2026-11-18): a cell written before the
+        # zero-ceiling derivation holds a value for every institution except
+        # the excluded one, so a per-cell gate - "this cell already has
+        # f1_best_value, leave it alone" - skipped precisely the cell the
+        # derivation was added for, and a plain re-run would have changed
+        # nothing. Filling only the gaps also means a cell that wrote its own
+        # values from its own curves is never touched, so a MEASURED maximum
+        # is never quietly replaced by one reconstructed from the summary.
+        existing: dict[int, float] = {}
+        if "f1_best_value" in summary.columns:
+            for _, row in chosen.iterrows():
+                value = pd.to_numeric(row.get("f1_best_value"), errors="coerce")
+                if pd.notna(value):
+                    existing[int(row["institution"])] = float(value)
+
         values: dict[int, float | None] = {}
         sources: dict[int, str] = {}
         for _, row in chosen.iterrows():
             institution = int(row["institution"])
+            if institution in existing and not args.force:
+                values[institution] = existing[institution]
+                sources[institution] = "already_present"
+                continue
             if not bool(row.get("defined", False)):
                 if reachable.get(institution) == 0:
                     # nothing on validation for any scorer to find, so the
@@ -5615,6 +5637,14 @@ def command_backfill_f1_value(args: argparse.Namespace) -> int:
             ]
             return frame
 
+        filled = {
+            i: v for i, v in values.items()
+            if sources.get(i) != "already_present"
+        }
+        if not filled:
+            print(f"  {name}: every institution already has a value, left alone")
+            continue
+
         for suffix in ("institutions", "taus", "summary"):
             path = cells_dir / f"{name}_{suffix}.csv"
             if not path.exists():
@@ -5626,16 +5656,27 @@ def command_backfill_f1_value(args: argparse.Namespace) -> int:
 
         shown = ", ".join(
             f"i{i}={'None' if v is None else format(v, '.4f')}"
+            + ("" if sources.get(i) != "already_present" else " (kept)")
             for i, v in sorted(values.items())
         )
         degenerate = sorted(
             i for i, v in values.items() if isolated.f1_is_degenerate(v)
         )
         print(f"  {name}: {shown}")
+        print(
+            f"    filled {len(filled)} of {len(values)}: "
+            + ", ".join(f"i{i} {sources[i]}" for i in sorted(filled))
+        )
         print(f"    f1_degenerate: {degenerate or 'none'}")
         touched += 1
 
-    print(f"{_NEWLINE}{touched} cell(s) backfilled, {len(summaries)} seen.")
+    print(
+        f"{_NEWLINE}{touched} cell(s) backfilled, {len(summaries)} seen. A cell "
+        "whose every institution already has a value is left untouched, and "
+        "so is every institution that already has one - the gate is per row, "
+        "so a cell holding seven values and one gap gets the gap filled "
+        "rather than being skipped whole."
+    )
     print(
         "Nothing was re-evaluated: every value above is arithmetic on rows "
         "the cell already wrote."

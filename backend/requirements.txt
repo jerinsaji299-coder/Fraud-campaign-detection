@@ -9,6 +9,20 @@ fastapi
 uvicorn
 pydantic
 
+# httpx is what starlette's TestClient runs on, so `tests/test_api.py` and
+# `tests/test_demo_panel.py` cannot even be COLLECTED without it. It was
+# undeclared until 2026-11-18, which made a fresh environment fail at
+# collection with an error about starlette rather than a missing package.
+httpx
+
+# scipy is deliberately NOT declared. `evaluation.clusters` uses it to label
+# connected components when it is installed and falls back to a pure-Python
+# pass when it is not, and `test_scipy_and_python_component_labellings_agree`
+# checks the two agree. It is a genuine optional accelerator, so its absence
+# is the one dependency skip the test suite is allowed to take quietly - see
+# the dependency guard in `tests/conftest.py`, which enforces only what this
+# file declares.
+
 # xgboost arrives with stage 3.3 (the non-graph baseline). Pinned loosely:
 # the Kaggle image ships its own.
 xgboost>=2.1

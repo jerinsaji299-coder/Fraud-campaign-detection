@@ -970,6 +970,163 @@ def session_c2(checker: Checker) -> None:
     )
 
 
+def assembly_path(checker: Checker) -> None:
+    """What the ASSEMBLY does to a reloaded cell, run against the real rows.
+
+    Every other section here checks a figure as some session wrote it. This
+    one checks a figure as the report over all twelve cells will carry it,
+    which is not the same number: a cell evaluated by an earlier session is
+    reloaded from its own CSVs and then corrected at assembly, and only the
+    corrected value is ever published.
+
+    Added 2026-11-18, after a fix that was committed, unit-tested and still
+    absent from the report. `degenerate_summary` began counting over the
+    panel, but nine of the twelve cells were already on disk, and their rows
+    reload verbatim; nothing here or in the suite looked at the assembled
+    value, so the verifier passed in full with the published count still at
+    the old denominator. The remedy is this section: import the runner's own
+    reload helpers, run them over the committed artifacts, and check what
+    comes out rather than what went in.
+
+    It is deliberately not a unit test. The unit tests drive these helpers
+    with hand-built dicts, which is how the same fix passed its tests while
+    missing the real rows - the rows that have NaNs where a column did not
+    exist yet, strings where a bool is expected, and a float32 tau written
+    through CSV.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "_kaggle_runner_for_crosscheck",
+        BACKEND / "scripts" / "kaggle" / "kaggle_runner.py",
+    )
+    if spec is None or spec.loader is None:
+        checker.skip("assembly path", "all", "kaggle_runner.py", "not importable")
+        return
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+
+    keys = {
+        "institution_rows": "institutions", "tau_rows": "taus",
+        "ceiling_rows": "ceilings", "summary_rows": "summary",
+        "pooled_rows": "pooled", "union_rows": "union",
+    }
+
+    def load(stem):
+        if not (REFERENCE / f"{stem}_taus.csv").exists():
+            return None
+        return {
+            key: pd.read_csv(REFERENCE / f"{stem}_{suffix}.csv").to_dict("records")
+            for key, suffix in keys.items()
+            if (REFERENCE / f"{stem}_{suffix}.csv").exists()
+        }
+
+    # --- C1: the cell both corrections actually move ---------------------
+    stem = "phase4_isolated_c1_t100_s2"
+    source = f"docs/reference/{stem}_*, through the runner's reload helpers"
+    cell = load(stem)
+    if cell is None:
+        checker.skip("assembly path, C1", "all", source, "file missing")
+    else:
+        from fraudcamp.federation import isolated
+
+        moved = runner._reclassify_high_edge_reasons(cell)
+        checker.check(
+            "assembly: reasons re-derived on C1", 1, len(moved), source,
+            "the rows whose undefined_reason the assembly changes",
+        )
+        if moved:
+            checker.check(
+                "assembly: which institution", 2, int(moved[0]["institution"]),
+                source, "the one moved row",
+            )
+            checker.check(
+                "assembly: the reason it had", isolated.TAU_BEYOND_GRID,
+                str(moved[0]["was"]), source, "the one moved row",
+            )
+            checker.check(
+                "assembly: the reason it gets", isolated.VAL_UNREACHABLE,
+                str(moved[0]["now"]), source, "the one moved row",
+            )
+
+        counted = runner._recount_degenerate_on_reload(cell)
+        by_rows = {m["rows"]: m for m in counted}
+        checker.check(
+            "assembly: row families whose count moves on C1", "pooled,union",
+            ",".join(sorted(by_rows)), source,
+            "the families _recount_degenerate_on_reload reports",
+        )
+        for family, n_rows in (("pooled", 12), ("union", 12)):
+            if family not in by_rows:
+                continue
+            move = by_rows[family]
+            checker.check(
+                f"assembly: C1 {family} rows re-counted", n_rows,
+                int(move["n_rows"]), source, f"the {family} rows that move",
+            )
+            checker.check(
+                f"assembly: C1 {family} count before", "1 of 7",
+                f"{move['was'][0]} of {move['was'][1]}", source,
+                "the value the cell shipped",
+            )
+            checker.check(
+                f"assembly: C1 {family} count after", "2 of 8",
+                f"{move['now'][0]} of {move['now'][1]}", source,
+                "the value the report over all twelve will carry",
+            )
+            checker.check(
+                f"assembly: C1 {family} panel size", 8, int(move["panel"]),
+                source, "n_institutions, which old rows did not carry at all",
+            )
+
+        # the published state, not the diff: every row agrees after assembly
+        for family in ("pooled_rows", "union_rows"):
+            rows = cell.get(family, [])
+            checker.check(
+                f"assembly: C1 {family} all at one denominator", 1,
+                len({(r.get("n_f1_degenerate"), r.get("n_cells_with_an_f1_curve"))
+                     for r in rows}),
+                source, f"distinct counts across all {len(rows)} rows",
+            )
+            checker.check(
+                f"assembly: C1 {family} all carry n_institutions", 0,
+                sum(1 for r in rows if r.get("n_institutions") is None),
+                source, "rows still missing the panel size",
+            )
+
+        # idempotent, because C3 may reload a cell more than once
+        checker.check(
+            "assembly: re-running it reports nothing further", 0,
+            len(runner._reclassify_high_edge_reasons(cell))
+            + len(runner._recount_degenerate_on_reload(cell)),
+            source, "both helpers, run a second time",
+        )
+
+    # --- C2: a clean cell must come through untouched ---------------------
+    stem = "phase4_isolated_c2"
+    source = f"docs/reference/{stem}_*, through the runner's reload helpers"
+    cell = load(stem)
+    if cell is None:
+        checker.skip("assembly path, C2", "all", source, "file missing")
+        return
+    checker.check(
+        "assembly: reasons re-derived on C2", 0,
+        len(runner._reclassify_high_edge_reasons(cell)), source,
+        "a cell with no exclusion has no reason to move",
+    )
+    checker.check(
+        "assembly: counts re-taken on C2", 0,
+        len(runner._recount_degenerate_on_reload(cell)), source,
+        "a cell with no degenerate curve counts the same either way",
+    )
+    checker.check(
+        "assembly: C2 pooled rows gain the panel size anyway", 0,
+        sum(1 for r in cell.get("pooled_rows", [])
+            if r.get("n_institutions") is None),
+        source, "n_institutions is added even where the count does not move",
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
@@ -983,6 +1140,7 @@ def main() -> int:
     dry_run(checker)
     session_c1(checker)
     session_c2(checker)
+    assembly_path(checker)
     uncommitted_session_b(checker)
 
     frame = pd.DataFrame(checker.rows)

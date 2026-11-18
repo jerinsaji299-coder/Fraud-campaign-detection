@@ -17,7 +17,13 @@ import pytest
 from fraudcamp import constants, evaluation, features, windows
 from fraudcamp.models import xgb_baseline
 
-pytest.importorskip("xgboost", reason="xgboost arrives with stage 3.3")
+pytest.importorskip(
+    "xgboost",
+    reason=(
+        "declared in requirements.txt; absence fails the run unless "
+        "--allow-missing-deps was passed - see conftest's dependency guard"
+    ),
+)
 
 
 def _training_frame(n_per_window: int = 60) -> pd.DataFrame:

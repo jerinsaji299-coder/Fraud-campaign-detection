@@ -175,7 +175,7 @@ feature set only, three seeds, one lookback**. See
 | Stage | Description | Status |
 |---|---|---|
 | 4.0 | Institution-split data: per-institution views of every window, and the account features each institution can compute from its own view alone | **done** — `federation/views.py`, 31 tests, per-institution training loads measured on the sample, visibility cross-check exact on all 370 campaigns |
-| 4.1 | **The `isolated` condition**: each institution trained and scoring on its own view alone, with its **own** oracle ceiling per target, and the two pooled numbers (per-institution mean, and the union over institutions) | **built and tested** — `federation/isolated.py`, 62 tests, backend 470 passed / 25 skipped; `train-isolated` and `evaluate-isolated` runner subcommands, resumable. Full-data **session A done 2026-11-15** (96 boosters, exit 0) and **session B 2 of 12 cells**: B wrote `t100_s0` and `t100_s1` — one cell excluded at the grid top — then **stopped on the low-edge F1 tau rule at `t100_s2`**, a pre-registered stop condition now [changed to record and flag](#decided-a-low-edge-f1-tau-is-recorded-and-flagged--2026-11-16). **B's result: the union's ceiling equals the centralized ceiling exactly, and the union still recovers 0.16-0.26 less of it — the deficit is scoring, not visibility** ([session B](#the-full-data-run-session-b-the-ceiling-holds-the-recall-does-not--done-2026-11-15)). **C1 done 2026-11-18** (`t100_s2`, outcome (a)) and **C2 done 2026-11-18** (6 cells, 4.4 h, exit 0): zero degeneracy and zero grid edges at targets 0.75 and 0.50, so the degenerate regime is target 1.0 only — and the union's F1 point is **not comparable across targets**, costing 1,321-2,119 false alarms a day at target 1.0 against 39-87 at the others ([session C2](#the-full-data-run-session-c2-the-degenerate-regime-is-target-10-only-and-the-unions-f1-point-is-not-comparable-across-targets--done-2026-11-18)). **C3**, the three target-0.25 cells and the report over all twelve, is next. §[stage 4.1](#stage-41-the-isolated-condition--approved-and-implemented-2026-11-14) |
+| 4.1 | **The `isolated` condition**: each institution trained and scoring on its own view alone, with its **own** oracle ceiling per target, and the two pooled numbers (per-institution mean, and the union over institutions) | **built and tested** — `federation/isolated.py`, 63 tests, backend 471 passed / 25 skipped; `train-isolated` and `evaluate-isolated` runner subcommands, resumable. Full-data **session A done 2026-11-15** (96 boosters, exit 0) and **session B 2 of 12 cells**: B wrote `t100_s0` and `t100_s1` — one cell excluded at the grid top — then **stopped on the low-edge F1 tau rule at `t100_s2`**, a pre-registered stop condition now [changed to record and flag](#decided-a-low-edge-f1-tau-is-recorded-and-flagged--2026-11-16). **B's result: the union's ceiling equals the centralized ceiling exactly, and the union still recovers 0.16-0.26 less of it — the deficit is scoring, not visibility** ([session B](#the-full-data-run-session-b-the-ceiling-holds-the-recall-does-not--done-2026-11-15)). **C1 done 2026-11-18** (`t100_s2`, outcome (a)) and **C2 done 2026-11-18** (6 cells, 4.4 h, exit 0): zero degeneracy and zero grid edges at targets 0.75 and 0.50, so the degenerate regime is target 1.0 only — and the union's F1 point is **not comparable across targets**, costing 1,321-2,119 false alarms a day at target 1.0 against 39-87 at the others ([session C2](#the-full-data-run-session-c2-the-degenerate-regime-is-target-10-only-and-the-unions-f1-point-is-not-comparable-across-targets--done-2026-11-18)). **C3**, the three target-0.25 cells and the report over all twelve, is next. §[stage 4.1](#stage-41-the-isolated-condition--approved-and-implemented-2026-11-14) |
 | 4.2 | **The `fedavg` condition**: the FedAvg analogue for a tree ensemble is **score averaging** — each institution scores its own view with all K boosters, equal weights, nothing retrained | **built and tested** 2026-11-15 — `federation/fedavg.py`; the design question that moved here from 4.1 is answered in [stage 4.2](#stage-42-the-fedavg-analogue-for-a-tree-ensemble--implemented-2026-11-15). No numbers yet |
 | 4.3 | **The `evidence` and `fedavg_evidence` conditions**: boundary accounts receive the window node features computed across the views that hold them; boosters retrained on augmented views; evaluated with own-model scoring (4.3a) and score averaging (4.3b) | **built and tested** 2026-11-15 — `federation/evidence.py`. Under this definition the ceiling cannot move, which is what keeps every comparison paired; see [stage 4.3](#stage-43-boundary-account-evidence--implemented-2026-11-15). No numbers yet |
 | 4.4 | **The `centralized` arm re-reported in the Phase 4 cell grid**, as the `K = 1` case of a per-institution condition | **built and tested** 2026-11-15 — `federation/centralized.py`. **One open decision blocks its number**: which model seed(s) it uses. See [O1](#o1-which-model-seeds-the-centralized-arm-uses) |
@@ -2684,7 +2684,7 @@ one in either observed case — which is why the reason is
 |---|---|
 | `federation/isolated.py` | the condition: the masking scorer, per-institution training, the per-institution oracle ceiling, the union (outcomes, and the deduplicating cluster pass), the two pooled means, the seven operating points, and `run_cell`, which both runners call so the local and Kaggle reports come from one code path |
 | `constants.PHASE4_SEEDS`, `constants.PHASE4_LOOKBACK_H` | the frozen scope **in code** — `[0, 1, 2]` and `48` — so a runner cannot drift from this README. `evaluate-isolated` refuses more than one lookback outright |
-| `tests/test_federation_isolated.py` | **62 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation and the pooled spread's denominator and tie-breaking; backend suite **470 passed, 25 skipped** |
+| `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **471 passed, 25 skipped** |
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
@@ -2693,7 +2693,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
 | `train-isolated` | one booster per institution per `(target, seed)`, saved as it finishes, **resumable per institution** |
 | `evaluate-isolated` | tau, ceilings, the per-institution and union reports, **resumable per `(target, seed)`**; it **never trains**, so a lost evaluation session cannot silently retrain on different boosters; exit 3 on an edge tau after every report is written. A **low**-edge F1 tau is recorded and flagged, not a stop ([policy, 2026-11-16](#decided-a-low-edge-f1-tau-is-recorded-and-flagged--2026-11-16)); `--stop-on-low-edge-tau` restores the pre-registered behaviour |
-| `backfill-f1-value` | adds `f1_best_value` / `f1_degenerate` to cells written before those columns existed, as `2PR/(P+R)` of each cell's validation `f1` row. **Re-evaluates nothing**, idempotent, and refuses a cell whose files are incomplete |
+| `backfill-f1-value` | adds `f1_best_value` / `f1_degenerate` to cells written before those columns existed, as `2PR/(P+R)` of each cell's validation `f1` row, and derives `0.0` where the validation ceiling is 0. **Re-evaluates nothing**, idempotent, gates **per row** so a cell with one gap among seven values is filled rather than skipped, never overwrites a value a cell measured itself (only `--force` does), and refuses a cell whose files are incomplete |
 
 Eight files come out of a run: `phase4_isolated_outcomes.csv` (per campaign,
 the `evaluate_outcomes.csv` columns plus `condition`, `institution`,
@@ -3648,6 +3648,74 @@ is 0, so it is out of that mean too — and **2 of 8** on the test and stress
 rows of the same operating point. One denominator per cell was the point of
 the change; now one denominator per report is as well.
 
+
+##### The class of defect this was, because it will recur
+
+Worth naming on its own, separately from the bug. This was not a wrong
+computation. `degenerate_summary` was correct, its change was approved, it had
+a test, and the test passed. What failed is that **the fix landed in the
+function that computes the figure and not in the path that writes the report**,
+and those are two different places whenever a report is assembled from inputs
+some earlier session produced.
+
+The shape, stated generally so it is recognisable next time:
+
+1. a figure is computed by a function;
+2. a cell's figures are **written once**, by whichever session evaluated it;
+3. a later session **assembles** the report by reading those files back;
+4. so a change to the function reaches only the cells evaluated *after* it —
+   and the authoritative report is written by the session that evaluates the
+   fewest.
+
+Every correction to a per-cell figure in this project has to answer the
+question "and what does it do to the nine cells already on disk?". Three have
+now come up in two days and all three needed the same answer — re-derive at
+assembly, from what survives the cell's CSV round trip: the **exclusions**
+(2026-11-15, `_reloaded_cell_edges`), the **reason** beside an exclusion
+(2026-11-18, `_reclassify_high_edge_reasons`), and the **degeneracy count**
+(2026-11-18, `_recount_degenerate_on_reload`). The pattern is not a surprise
+any more, and a fourth should be assumed rather than discovered.
+
+**And the verifier did not catch it — that gap mattered more than the bug.**
+Asked directly: `verify_phase4_crosscheck.py` passed **111 of 111** before the
+fix, not 146 — the 35 new checks arrived with the fix in the same commit. But
+the number is not the point. Re-running the verifier *exactly as it stood*
+against the current tree gives 111 passed, 0 failed, 10 skipped, with the
+stale count in place, because **the verifier covered the figure as the cell
+shipped it and nothing covered the figure as the report would carry it.** It
+even pinned C1's `n_f1_degenerate` at 1 and called it correct, which it is —
+for that file.
+
+What else was in the same gap, all of it now covered by the new `assembly_path`
+section:
+
+| Transformation at assembly | Covered before | Covered now |
+|---|---|---|
+| exclusions carried over from a reloaded cell (`_reloaded_cell_edges`) | unit test only | unit test + real rows |
+| the reason beside an exclusion (`_reclassify_high_edge_reasons`) | unit test only | unit test + real rows |
+| the degeneracy count and panel size (`_recount_degenerate_on_reload`) | **nothing** | unit test + real rows |
+| `n_institutions` present on rows written before the column existed | **nothing** | real rows |
+| one denominator across every row of a cell | **nothing** | real rows |
+| idempotence, since C3 may reload a cell more than once | unit test only | unit test + real rows |
+
+The distinction the table turns on is **unit test versus real rows**. The unit
+tests drive these helpers with hand-built dictionaries — which is precisely how
+the fix passed its own test while missing the cells it was written for. The
+committed artifacts have NaNs where a column did not exist, strings where a
+bool is expected, and a float32 tau round-tripped through CSV. `assembly_path`
+runs the runner's own helpers over those files and checks what comes out.
+
+Checked the only way this kind of check can be: by putting the bug back.
+Reinstating the pre-fix behaviour turns six of the new checks red, including
+*"C1 pooled_rows all at one denominator: claimed 1, recomputed 2"*. Before the
+section existed the same reinstatement changed nothing at all.
+
+**Still not covered, and stated rather than left implicit:** the D6
+`uncapped_*` → `per_inst_*` rename lives in the C3 notebook cell rather than in
+code, so no test or verifier touches it; and no figure of the twelve-cell
+report itself is checked, because that report does not exist yet. When C3
+writes it, both become checkable and should be checked in the same step.
+
 ##### Two consequences, recorded beside the pooled numbers
 
 **1. The F1 point and the budget points are means over different institution
@@ -3718,8 +3786,29 @@ reasons](#decided-a-high-edge-f1-tau-has-three-reasons-and-only-one-of-them-is-a
 the exclusion is given, and every pooled row counts degeneracy over all
 institutions — so a missing value would put the cell back outside a
 denominator it belongs in, immediately after the denominator was widened to
-include it. `f1_best_value_source` records which of the four cases each row
+include it. `f1_best_value_source` records which of the five cases each row
 is.
+
+**The gate is per ROW, not per cell — corrected 2026-11-18, and this is what
+made the derivation reachable at all.** The backfill used to skip any cell
+that already held a value anywhere: `"already has f1_best_value, left
+alone"`. `t100_s0` holds a value for seven institutions and a gap for the
+eighth, so it was exactly the cell that gate skipped — the cell the
+zero-ceiling derivation had just been written for. A plain re-run would have
+printed that it considered the cell and changed nothing. It now fills the gaps
+and leaves every institution that already has a value alone, which protects
+the other direction too: the backfill *reconstructs* a maximum from a summary
+row, and a cell that recorded its own value from its own curve must never have
+that measurement quietly overwritten. `--force` is the only way to overwrite
+one, and nothing in the C3 run sheet passes it.
+
+**Nothing is outstanding for a human here.** C3 runs the backfill itself, in
+session, over the staged cells, before it asserts anything — step
+[C3c2](backend/scripts/kaggle/run_on_kaggle.md) — and with the per-row gate
+that run now reaches `t100_s0`'s gap. The earlier note that B's two cells
+needed a backfill re-run *before* C3 was wrong about who does it and right
+about what would otherwise happen: under the per-cell gate, neither a manual
+re-run nor C3's own would have filled the gap.
 
 **The assembly session refuses to write a report over cells missing the
 column**, naming them and the command above, because a missing value would be
@@ -3965,6 +4054,10 @@ rather than the run.
 
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
+| 2026-11-18 | **NAMED AS A CLASS: "the fix landed in the computation, not in the path that writes the report".** Every correction to a per-cell figure must now answer *"and what does it do to the cells already on disk?"* before it is called done. A fourth instance is assumed, not awaited | `degenerate_summary` was correct, approved, tested and passing, and the published count was still the old one: a cell's figures are written once by whichever session evaluated it, the authoritative report is assembled by the session that evaluates the fewest cells, so a change to the function reaches only the cells that run after it. Three instances in two days, all needing the same answer — re-derive at assembly from what survives the CSV round trip: the exclusions (2026-11-15), the reason beside one (2026-11-18), the degeneracy count (2026-11-18) | §[the class of defect this was](#the-class-of-defect-this-was-because-it-will-recur); `_reloaded_cell_edges`; `_reclassify_high_edge_reasons`; `_recount_degenerate_on_reload` |
+| 2026-11-18 | **The cross-check verifier now checks the assembly path against the real rows, not only each cell as it shipped.** New `assembly_path` section: it imports the runner's own reload helpers, runs them over the committed C1 and C2 artifacts, and checks the post-assembly values, the panel-size column, one-denominator-per-cell and idempotence | The verifier passed **111 of 111** with the stale count in place, and pinned C1's `n_f1_degenerate` at 1 as correct — which it is, for that file. It covered every figure as a cell shipped it and nothing as the report would carry it. The unit tests were no help either: they drive the helpers with hand-built dicts, which is how the fix passed its own test while missing the cells it was for; the committed rows have NaNs where a column did not exist and a float32 tau round-tripped through CSV. Verified by reinstating the bug — six of the new checks go red, where before the section existed the same reinstatement changed nothing. Still uncovered and stated as such: the D6 rename, which lives in a notebook cell, and every figure of the twelve-cell report, which does not exist yet | §[the class of defect this was](#the-class-of-defect-this-was-because-it-will-recur); `verify_phase4_crosscheck.py` section `assembly_path` |
+| 2026-11-18 | **CORRECTED: `backfill-f1-value` gates per ROW, not per cell.** A cell holding a value for seven institutions and a gap for the eighth now gets the gap filled; it used to be skipped whole. An institution that already has a value keeps it, so a measured curve maximum is never replaced by one reconstructed from a summary row — `--force` is the only way to overwrite one | The per-cell gate skipped exactly the cell the 2026-11-18 zero-ceiling derivation was written for. `t100_s0` holds seven values and one gap, so `notna().any()` was true, so a plain re-run printed *"already has f1_best_value, left alone"* and changed nothing — and C3's own in-session backfill would have done the same, leaving `f1_degenerate` at `None` for the institution whose count the panel denominator had just been widened to include. The fix also closes the opposite risk the per-cell gate was protecting against, by filling gaps only | `command_backfill_f1_value`; `test_the_backfill_gate_is_per_row_so_a_partly_filled_cell_is_not_skipped` |
+| 2026-11-18 | **A missing DECLARED dependency now FAILS the test run (exit 4) instead of skipping the suites that need it.** `tests/conftest.py` reads `requirements.txt` at `pytest_configure` and refuses to run, naming what is missing and the install command. `--allow-missing-deps` restores the old behaviour and prints an unmissable `INCOMPLETE RUN` banner. Every run also prints its skips broken down by reason. `httpx` is now declared; `scipy` is deliberately **not**, and is the one dependency skip the suite may take quietly | A `.venv` on the development machine was missing xgboost, torch and torch_geometric. The suite reported **445 passed, 26 skipped** and exit 0 — which reads like the run before it, except the entire federation suite and the entire GNN suite had not executed. These tests are the guard on most of the frozen definitions here, so an incomplete run that exits 0 is worse than one that fails: a failure gets fixed and a green tick gets quoted. `importorskip` is right for a dependency that may genuinely be absent and wrong for one this project declares. **No recorded count was taken under a broken environment** — every entry since the full-data suite existed reads *25 skipped*, and a dependency gap moves that number | `tests/conftest.py`; `backend/requirements.txt`; §[Testing](#testing) |
 | 2026-11-18 | **RECORDED AS A RESULT: the union's F1 point is not comparable across visibility targets, because its realised cost moves by a factor of 15 to 54.** Two rules follow — a union F1 number is never quoted without its realised false-alarm rate, and no cross-target reading is taken at the F1 point; `total_10` is the point that carries one. **Which points are primary is NOT changed** | Session C2 measured the union's F1 point at **39-87 false alarms a day at targets 0.75 and 0.50** against **1,321-2,119 at target 1.0**, for union recall in the same 0.50-0.63 range at all three. The recall columns therefore look comparable and are not. The mechanism is the target-1.0 starvation regime arriving somewhere new: a starved institution's validation F1 curve is nearly flat, the F1 rule hands it a very permissive tau — 0.05 at `t100_s2` institution 1 — and the union sums what its members raise, so institution 1 alone contributes **1,956.0 of 2,119.4** summed alarms a day, 92%. Re-designating the primary point on the strength of a result is the post-hoc move this stage is built to avoid, so the F1 point stays primary and is reported with its price instead | §[session C2](#the-full-data-run-session-c2-the-degenerate-regime-is-target-10-only-and-the-unions-f1-point-is-not-comparable-across-targets--done-2026-11-18); `docs/reference/phase4_isolated_c2_union.csv`; `verify_phase4_crosscheck.py --json` section `session_c2` |
 | 2026-11-18 | **RECORDED: the degenerate regime exists only at target 1.0, so the (A)+(D) policy binds on 2 of the 12 cells.** Measured, not argued | C2's 48 institution-cells at targets 0.75 and 0.50 have **zero** degenerate curves and **zero** grid-edge taus; every F1 tau falls between **0.9 and 0.995** and `f1_best_value` runs **0.0317-0.3226**, 12 to 120 times `t100_s2` institution 1's 0.0027. All 288 budget points are defined and binding. This confirms on full data the [risk-direction correction](#the-full-data-run-session-b-the-ceiling-holds-the-recall-does-not--done-2026-11-15) of 2026-11-16, which was an argument from the visibility rule when it was made. Nine of twelve cells are measured; C3's three target-0.25 cells are predicted clean by the same mechanism and not yet observed | §[session C2](#the-full-data-run-session-c2-the-degenerate-regime-is-target-10-only-and-the-unions-f1-point-is-not-comparable-across-targets--done-2026-11-18); `docs/reference/phase4_isolated_c2_taus.csv` |
 | 2026-11-18 | **CORRECTED, same day: the panel denominator is re-taken for reloaded cells at assembly, or it would never have reached nine of the twelve.** `_recount_degenerate_on_reload` rewrites `n_institutions`, `n_cells_with_an_f1_curve`, `n_f1_degenerate` and `f1_degenerate_fraction` on every reloaded pooled and union row, from the cell's own `*_taus.csv`, using `degenerate_summary` itself | The denominator change runs inside `run_cell`, and nine cells were already evaluated. Their pooled and union rows reload verbatim, so C3 — the session that writes the report over all twelve — would have published `t100_s2` at **1 of 7** beside its own cells at the new denominator, in one table, with nothing saying they were counted differently. The same defect and the same remedy as the exclusion *reason*, one step later. It also repairs a disagreement inside C1's own file, which read 1 of 7 on its validation relative-recall rows and 2 of 8 on test and stress | §[the count now covers the panel](#the-count-now-covers-the-panel-not-the-survivors); `_recount_degenerate_on_reload`; `test_a_reloaded_cells_degeneracy_count_is_re_taken_over_the_panel` |
@@ -4479,7 +4572,7 @@ committed figure pass or fail for reasons that had nothing to do with the
 evidence it rests on — in the other direction, a drifted committed figure
 could have been masked by a fresh local run that happened to agree. It now
 reads the committed payload first and the local artifact only as a fallback,
-and the verifier is back to **77 passed, 0 failed, 10 skipped**.
+and the verifier was back to **77 passed, 0 failed, 10 skipped** — its count at that date; it is **167** now.
 
 *These replaced a first set of ratios taken from a single cell — 1.41 / 1.15 /
 0.44 / 4.2 — every one of which was wrong. The one-cell `train-evidence`
@@ -4851,7 +4944,10 @@ project-root/
                                   gpu-check / gpu-probe-windows / train-gnn / evaluate-gnn /
                                   compare-models
     tests/
-      conftest.py                 src/ on sys.path + the `mini_dataset` synthetic-dataset fixture
+      conftest.py                 src/ on sys.path, the `mini_dataset` synthetic-dataset fixture, and
+                                    the dependency guard: a package declared in requirements.txt but not
+                                    installed fails the run (exit 4) instead of letting its suites skip,
+                                    plus a per-reason breakdown of every skip the run took
       test_load_data.py           leading-zero banks, account IDs, timestamp parsing, cutoff
       test_campaigns.py           pattern parsing, base_type normalization, matching, eval_ok
       test_splits.py              split boundaries, hub/fragmentable, unfragmentable, shared accounts
@@ -4930,13 +5026,19 @@ project-root/
 ## Setup
 
 - **Backend:** Python 3.11+ virtual environment, then `pip install -r
-  backend/requirements.txt` (pandas **>= 2.2**, numpy, pyarrow, pyyaml,
-  pytest, fastapi, uvicorn, pydantic). The ML dependencies for Phase 3
-  (torch, torch_geometric, xgboost, scikit-learn) are added by the stages
-  that use them, not up front — see the Decision log. Tests also run directly against any Python
-  interpreter that already has those packages — `backend/tests/conftest.py`
-  puts `backend/src` on `sys.path`, so an editable install is convenient
-  but not required.
+  backend/requirements.txt` — **all of it**. The file now declares everything
+  the test suite needs: pandas **>= 2.2**, numpy, pyarrow, pyyaml, pytest,
+  fastapi, uvicorn, pydantic, httpx, and the ML dependencies xgboost, torch
+  and torch_geometric. *Phase 3 and 4 are built, so "the ML dependencies are
+  added by the stages that use them" is no longer true and that sentence is
+  withdrawn — they are required.* A **missing declared dependency fails the
+  test run** rather than skipping the suites that need it; see
+  §[Testing](#testing) for why and for the `--allow-missing-deps` escape
+  hatch. `scipy` is the one deliberate exception: optional, with a
+  pure-Python fallback and an equivalence test. Tests also run directly
+  against any Python interpreter that already has those packages —
+  `backend/tests/conftest.py` puts `backend/src` on `sys.path`, so an
+  editable install is convenient but not required.
   > Note (this machine, 2026-10-05): the C: drive had ~65MB free, too
   > little to create a venv or install packages. The system Python
   > already had every required package, so Stage 1 was developed and
@@ -6233,10 +6335,47 @@ campaign_id)`:
     stubbed in these tests.
 
 **Current pass status (2026-11-16):**
-- Backend: `python -m pytest tests/` from `backend/` → **470 passed, 25
-  skipped**, 0 failed. The skips are the full-data suite, which needs the
-  dataset that only exists on Kaggle; all 24 of its numbers passed there on
-  2026-10-08/09.
+- Backend: `python -m pytest tests/` from `backend/` → **471 passed, 25
+  skipped**, 0 failed.
+
+  **A missing dependency that `requirements.txt` declares FAILS the run.** It
+  does not skip the suites that need it. `tests/conftest.py` reads
+  `requirements.txt` at `pytest_configure`, and a gap aborts with exit **4**
+  naming what is missing and the install command. The reason, recorded
+  2026-11-18 after it happened: a local `.venv` was missing xgboost, torch and
+  torch_geometric, and the suite reported **445 passed, 26 skipped** and exit
+  0 — indistinguishable at a glance from the run before it, except that the
+  whole federation suite and the whole GNN suite had not executed. These tests
+  are the guard on most of the frozen definitions in this project, so an
+  incomplete run that exits 0 is worse than one that fails. `importorskip` is
+  the right tool for a dependency that may genuinely be absent and the wrong
+  one for a dependency this project declares.
+
+  `pytest --allow-missing-deps` restores the old skipping behaviour and prints
+  an `INCOMPLETE RUN` banner. **A count taken under that flag is not a suite
+  result and is never recorded as one.**
+
+  **Every run prints its skips broken down by reason**, because "25 skipped"
+  and "64 skipped" otherwise look like the same kind of result:
+
+  ```
+  ------------------------------ skips, by reason -------------------------------
+      25  full dataset not available locally
+  ```
+
+  Those 25 are `test_fulldata.py`, which needs the dataset that only exists on
+  Kaggle; all 24 of its numbers passed there on 2026-10-08/09. **Any other
+  reason in that list is worth reading before the count is quoted.**
+
+  **`scipy` is deliberately not declared**, and is the one dependency skip the
+  suite may take quietly. `evaluation.clusters` labels connected components
+  with scipy when it is installed and with a pure-Python pass when it is not,
+  and `test_scipy_and_python_component_labellings_agree` checks the two agree —
+  so it is a genuine optional accelerator rather than a missing requirement.
+  `httpx` was undeclared until 2026-11-18, which was loud rather than quiet:
+  starlette's `TestClient` runs on it, so `test_api.py` and
+  `test_demo_panel.py` failed at *collection* with an error about starlette.
+  It is declared now.
 - Frontend: `npm run test` from `frontend/` → **56 passed**, 0 failed.
   `npm run build` (tsc + bundle) and `npm run lint` both clean
   (re-checked 2026-11-16, after the demo-readiness fixes and the live
@@ -6677,6 +6816,80 @@ Tagged points in the repository, newest first. Check one out with
 
 ## Changelog
 
+- **2026-11-18 (a fix that reached the computation and not the report, and the
+  gaps that let it)** — three repairs, one named defect class, and one
+  correction to how the test suite reports itself. No research number moves.
+
+  **Named as a class, because it will recur: the fix landed in the function
+  that computes a figure, not in the path that writes the report.** A cell's
+  figures are written once by whichever session evaluated it; the
+  authoritative report is assembled by the session that evaluates the fewest
+  cells; so a change to the function reaches only the cells that run after it.
+  Three instances in two days — the exclusions, the reason beside one, the
+  degeneracy count — all needing the same answer: re-derive at assembly from
+  what survives the cell's CSV round trip. Every future correction to a
+  per-cell figure answers *"and what does it do to the cells already on
+  disk?"* before it is called done.
+
+  **The verifier did not catch it, and that gap mattered more than the bug.**
+  Answered directly: `verify_phase4_crosscheck.py` passed **111 of 111**
+  before the fix, and re-running it exactly as it stood gives 111 / 0 / 10
+  *with the stale count in place*. It covered every figure as a cell shipped
+  it and nothing as the report would carry it — it even pinned C1's
+  `n_f1_degenerate` at 1 and was right to, for that file. The new
+  `assembly_path` section imports the runner's own reload helpers, runs them
+  over the committed C1 and C2 artifacts, and checks what comes out: the
+  re-derived reason, the re-taken count and panel size, one denominator across
+  all 126 of C1's pooled and union rows, `n_institutions` present on rows
+  written before the column existed, idempotence, and a clean cell passing
+  through untouched. Verified by putting the bug back: six checks go red where
+  the same reinstatement previously changed nothing. Still uncovered and said
+  so: the D6 rename, which lives in a notebook cell, and every figure of the
+  twelve-cell report, which does not exist yet.
+
+  **`backfill-f1-value` gates per row now, not per cell — and this is what
+  made yesterday's derivation reachable at all.** It used to skip any cell
+  holding a value anywhere, which was precisely `t100_s0`: seven values and
+  one gap, the gap being the institution the zero-ceiling derivation was
+  written for. A plain re-run would have printed *"already has f1_best_value,
+  left alone"* and changed nothing, and C3's own in-session backfill would
+  have done the same. **So nothing is outstanding for a human**: C3 runs the
+  backfill itself, before it asserts, and now reaches the gap. Filling gaps
+  only also protects the other direction — an institution that recorded its
+  own value from its own curve keeps it, and `--force` is the only way to
+  overwrite a measurement with a reconstruction.
+
+  **A missing declared dependency now fails the test run instead of skipping
+  the suites that need it.** A local `.venv` was found missing xgboost, torch
+  and torch_geometric; the suite reported **445 passed, 26 skipped** and exit
+  0, indistinguishable at a glance from the run before it, except that the
+  entire federation suite and the entire GNN suite had not executed. These
+  tests are the guard on most of the frozen definitions here, so an incomplete
+  run that exits 0 is worse than one that fails: a failure gets fixed, a green
+  tick gets quoted. `tests/conftest.py` now reads `requirements.txt` at
+  `pytest_configure` and aborts with exit **4**, naming what is missing and
+  the install command; `--allow-missing-deps` restores the old behaviour
+  behind an `INCOMPLETE RUN` banner, and a count taken that way is never
+  recorded as a result. Every run also prints its skips by reason, so `25
+  skipped` and `64 skipped` can no longer look like the same kind of result.
+  `httpx` is declared now — starlette's `TestClient` runs on it, and without
+  it two test files failed at collection. `scipy` is deliberately **not**: it
+  is a real optional accelerator with a pure-Python fallback and an
+  equivalence test, and it is the one dependency skip the suite may take
+  quietly.
+
+  **Audited, as asked: no recorded test count was taken under a broken
+  environment.** Every entry since the full-data suite existed reads **25
+  skipped**, and a dependency gap moves that number — the broken run measured
+  445 / **26**. The passed counts rise monotonically across the record (85 →
+  128 → … → 434 → 469 → 471) with the skip count constant, which is what a
+  sequence of complete runs looks like.
+
+  Verification: backend **471 passed, 25 skipped** (two new tests),
+  `verify_phase4_crosscheck.py` **167 passed, 0 failed, 10 skipped** (up from
+  146), 92 run-sheet snippets parse, README anchors and relative links clean.
+
+
 - **2026-11-18 (C2 returns clean, and prices the union's F1 point)** —
   session C2 evaluated six cells at targets **0.75** and **0.50** in 4.4 h and
   exited **0**, which its own artifacts show rather than assert:
@@ -6727,12 +6940,12 @@ Tagged points in the repository, newest first. Check one out with
   repairs a disagreement inside C1's own file, which read 1 of 7 on its
   validation relative-recall rows and 2 of 8 on test and stress.
 
-  Verification: backend **470 passed, 25 skipped** (one new test),
-  `verify_phase4_crosscheck.py` **146 passed, 0 failed, 10 skipped** (up from
-  111 — the new `session_c2` section pins every C2 figure the README quotes,
-  the target-1.0 contrast it is read against, and the counterfactual behind
-  the proposal), README anchors and relative links **237 checked, 0 dangling,
-  0 missing**.
+  Verification at the time of that commit: backend **470 passed, 25
+  skipped** (one new test), `verify_phase4_crosscheck.py` **146 passed, 0
+  failed, 10 skipped** (up from 111 — the new `session_c2` section pins every
+  C2 figure the README quotes, the target-1.0 contrast it is read against,
+  and the counterfactual behind the proposal), README anchors and relative
+  links **237 checked, 0 dangling, 0 missing**.
 
   **Proposed and not implemented**, at the user's request: whether the union's
   F1 point should exclude a degenerate institution. The asked form is already
