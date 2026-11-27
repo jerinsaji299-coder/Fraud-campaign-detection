@@ -4054,6 +4054,9 @@ rather than the run.
 
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
+| 2026-11-27 | **C3's cell order is changed: nothing rewrites a staged cell before the scope those rewrites depend on has been verified.** Final order `a, b, c (checks), d (pre-flight), c-rename, c2, e, f, g`. `C3c` becomes checks-only — boosters, the nine staged cells, completeness — and the two **mutating** steps, the D6 rename and the `f1_best_value` backfill, move after `C3d`. The run sheet is updated in the same step | The backfill reads `isolated.F1_DEGENERATE_EPSILON` to set `f1_degenerate`, and `C3d` is what asserts that constant is still 0.01. In the old order a moved epsilon was written into the staged cells and then caught one cell too late, leaving nine rewritten files behind a failed assertion. Cheap assertions before expensive or mutating work is the pattern that has already caught two defects here. *"It deviates from the run sheet" is an argument for updating the sheet* | `scripts/kaggle/run_on_kaggle.md` §5n C3 |
+| 2026-11-27 | **C3b asserts the cloned commit can assemble, by BEHAVIOUR rather than by SHA.** New `C3b2` exercises the two capabilities C3 depends on against a throwaway cell in under a second: `_recount_degenerate_on_reload` and `_reclassify_high_edge_reasons` must exist, and the backfill must fill a gap in a cell that already holds other values while leaving those values alone | `C3b` printed the cloned SHA and asserted nothing, so a stale `--depth 1` clone would have run. The specific failure it now catches: a clone at `881e767` has the assembly recount but **not** the per-row backfill gate, so `C3c2` would leave `t100_s0` institution 0 empty and `C3e` would die at `_require_f1_best_value` **after ~2.3 h** of evaluating the 0.25 cells. SHA ancestry was rejected as the mechanism: `--depth 1` keeps one commit, so `git merge-base --is-ancestor 8017645 HEAD` cannot resolve `8017645` once HEAD has moved past it, and SHA equality would reject every later commit — the opposite of "or later". A behaviour check also cannot drift from the behaviour the way a version marker can. Verified against three commits: passes at `8017645`, rejected at `881e767` naming the per-cell gate, rejected at `c928911` naming the missing recount | `scripts/kaggle/run_on_kaggle.md` §5n C3b2 |
+| 2026-11-27 | **C3c2 ENFORCES "no `f1_best_value` gaps" instead of printing it.** The cell already said `EXPECT NO GAPS`; it now raises, naming each offending `(target, seed, institution)` | The assembly refuses such a report anyway — `_require_f1_best_value` raises — but it does so in `C3e`, after the three 0.25 cells have been evaluated. The same refusal in `C3c2` costs seconds. A message that states an expectation and does not check it is the weakest form of both | `scripts/kaggle/run_on_kaggle.md` §5n C3c2 |
 | 2026-11-18 | **NAMED AS A CLASS: "the fix landed in the computation, not in the path that writes the report".** Every correction to a per-cell figure must now answer *"and what does it do to the cells already on disk?"* before it is called done. A fourth instance is assumed, not awaited | `degenerate_summary` was correct, approved, tested and passing, and the published count was still the old one: a cell's figures are written once by whichever session evaluated it, the authoritative report is assembled by the session that evaluates the fewest cells, so a change to the function reaches only the cells that run after it. Three instances in two days, all needing the same answer — re-derive at assembly from what survives the CSV round trip: the exclusions (2026-11-15), the reason beside one (2026-11-18), the degeneracy count (2026-11-18) | §[the class of defect this was](#the-class-of-defect-this-was-because-it-will-recur); `_reloaded_cell_edges`; `_reclassify_high_edge_reasons`; `_recount_degenerate_on_reload` |
 | 2026-11-18 | **The cross-check verifier now checks the assembly path against the real rows, not only each cell as it shipped.** New `assembly_path` section: it imports the runner's own reload helpers, runs them over the committed C1 and C2 artifacts, and checks the post-assembly values, the panel-size column, one-denominator-per-cell and idempotence | The verifier passed **111 of 111** with the stale count in place, and pinned C1's `n_f1_degenerate` at 1 as correct — which it is, for that file. It covered every figure as a cell shipped it and nothing as the report would carry it. The unit tests were no help either: they drive the helpers with hand-built dicts, which is how the fix passed its own test while missing the cells it was for; the committed rows have NaNs where a column did not exist and a float32 tau round-tripped through CSV. Verified by reinstating the bug — six of the new checks go red, where before the section existed the same reinstatement changed nothing. Still uncovered and stated as such: the D6 rename, which lives in a notebook cell, and every figure of the twelve-cell report, which does not exist yet | §[the class of defect this was](#the-class-of-defect-this-was-because-it-will-recur); `verify_phase4_crosscheck.py` section `assembly_path` |
 | 2026-11-18 | **CORRECTED: `backfill-f1-value` gates per ROW, not per cell.** A cell holding a value for seven institutions and a gap for the eighth now gets the gap filled; it used to be skipped whole. An institution that already has a value keeps it, so a measured curve maximum is never replaced by one reconstructed from a summary row — `--force` is the only way to overwrite one | The per-cell gate skipped exactly the cell the 2026-11-18 zero-ceiling derivation was written for. `t100_s0` holds seven values and one gap, so `notna().any()` was true, so a plain re-run printed *"already has f1_best_value, left alone"* and changed nothing — and C3's own in-session backfill would have done the same, leaving `f1_degenerate` at `None` for the institution whose count the panel denominator had just been widened to include. The fix also closes the opposite risk the per-cell gate was protecting against, by filling gaps only | `command_backfill_f1_value`; `test_the_backfill_gate_is_per_row_so_a_partly_filled_cell_is_not_skipped` |
@@ -6815,6 +6818,49 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-27 (C3's run sheet: cheap assertions first, and two expectations
+  turned into checks)** — no code outside the run sheet changes, and no
+  research number moves. C3 has not been run yet.
+
+  **Cell order changed to `a, b, c (checks), d (pre-flight), c-rename, c2, e,
+  f, g`.** `C3c` is now checks-only — the 24 boosters, the nine staged cells,
+  completeness — and the two steps that **rewrite** a staged cell, the D6
+  `uncapped_* → per_inst_*` rename and the `f1_best_value` backfill, move
+  after `C3d`'s scope pre-flight. The backfill reads
+  `isolated.F1_DEGENERATE_EPSILON` to set `f1_degenerate` and `C3d` is what
+  asserts that constant is still 0.01, so the old order could write flags
+  under a moved epsilon and catch it one cell too late, leaving nine
+  rewritten files behind a failed assertion.
+
+  **`C3b` now asserts the clone can assemble, by behaviour rather than by
+  SHA.** It printed the commit and asserted nothing, so a stale `--depth 1`
+  clone would have run. The new `C3b2` exercises the two capabilities C3
+  depends on, on a throwaway cell, in under a second: the two assembly
+  helpers must exist, and the backfill must fill a gap in a cell that already
+  holds other values *while leaving those values alone*. SHA ancestry was
+  rejected as the mechanism — `--depth 1` keeps one commit, so
+  `git merge-base --is-ancestor` cannot resolve an older SHA once HEAD has
+  moved past it, and SHA equality would reject every later commit, which is
+  the opposite of "or later". Verified against three commits: it passes at
+  `8017645`, rejects `881e767` naming the per-cell backfill gate, and rejects
+  `c928911` naming the missing assembly recount.
+
+  The failure it exists to prevent is specific. A clone at `881e767` has the
+  assembly recount but not the per-row backfill gate, so `C3c2` would leave
+  `t100_s0` institution 0 empty and `C3e` would die at
+  `_require_f1_best_value` **after ~2.3 h** of evaluating the 0.25 cells.
+
+  **`C3c2` enforces "no `f1_best_value` gaps" instead of printing it**, naming
+  each offending `(target, seed, institution)`. The assembly refuses such a
+  report anyway, but two hours later. A message that states an expectation and
+  does not check it is the weakest form of both.
+
+  Verification: 95 run-sheet snippets parse, both new assertions exercised
+  against synthetic inputs and against three real commits, backend **471
+  passed, 25 skipped**, `verify_phase4_crosscheck.py` **167 passed, 0 failed,
+  10 skipped**.
+
 
 - **2026-11-18 (a fix that reached the computation and not the report, and the
   gaps that let it)** — three repairs, one named defect class, and one

@@ -2704,13 +2704,125 @@ print("degenerate:", int((f1.f1_degenerate == True).sum()), "of", len(f1))
 
 **Inputs:** the IBM dataset, **A**, **B**, **C1**, **C2**. All five.
 
-Cells **a**, **b**, **d** are C1a, C1b, C1d verbatim.
+Cells **a** and **d** are C1a and C1d verbatim. **C3b adds a capability
+assertion** on the clone, because this is the session that assembles.
+
+**Order: `a`, `b`, `c` (checks), `d` (pre-flight), `c-rename`, `c2`, `e`, `f`,
+`g`.** The two steps that **rewrite** the staged CSVs — the D6 rename and the
+`f1_best_value` backfill — run **after** the scope pre-flight, not before it,
+because nothing should rewrite a staged cell until the scope those rewrites
+depend on has been verified. The backfill reads
+`isolated.F1_DEGENERATE_EPSILON` to set `f1_degenerate`; if that constant had
+moved, the old order wrote flags under the new value and `C3d` caught it one
+cell too late. Cheap assertions before mutating work — changed 2026-11-27,
+which is why `C3c` is now checks-only.
 
 ```python
-# C3c - INPUT CHECK. This is the session that writes the authoritative report,
-#       so it is the only one that asserts a COMPLETE set of twelve cells -
-#       and it does the two things the merge requires BEFORE the run: the D6
-#       rename, and the f1_best_value backfill. Both silent if skipped.
+# C3b - clone and install, then ASSERT the clone can actually assemble. C1b
+#       plus a capability check, because this is the one session that merges
+#       nine cells written by three earlier ones.
+!rm -rf /kaggle/temp/repo
+!git clone --depth 1 https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git /kaggle/temp/repo
+%cd /kaggle/temp/repo/backend
+!pip install -q -r requirements.txt
+!git -C /kaggle/temp/repo rev-parse --short HEAD
+```
+
+```python
+# C3b2 - the clone is checked by BEHAVIOUR, not by SHA, and this is the one
+#        place to say why. `--depth 1` keeps a single commit, so
+#        `git merge-base --is-ancestor 8017645 HEAD` cannot resolve 8017645
+#        at all once HEAD has moved past it - the object is not in the
+#        shallow history - and an equality test on the SHA would reject
+#        every later commit, which is the opposite of "or later". So the two
+#        capabilities this session depends on are exercised directly, on a
+#        throwaway cell, in under a second. A behaviour check also cannot
+#        drift from the behaviour the way a version marker can.
+import argparse, importlib.util, pathlib, subprocess, sys, tempfile
+import pandas as pd
+
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+sha = subprocess.run(
+    ["git", "-C", "/kaggle/temp/repo", "rev-parse", "--short", "HEAD"],
+    capture_output=True, text=True, check=True).stdout.strip()
+
+spec = importlib.util.spec_from_file_location(
+    "kaggle_runner_probe",
+    "/kaggle/temp/repo/backend/scripts/kaggle/kaggle_runner.py")
+probe = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(probe)
+
+# (1) the assembly recount (881e767). Without it a reloaded cell keeps the
+#     denominator its own session counted over, and the report over all
+#     twelve carries two different ones with nothing saying so.
+assert hasattr(probe, "_recount_degenerate_on_reload"), (
+    f"clone {sha} predates 881e767: `_recount_degenerate_on_reload` is "
+    "missing, so t100_s2 would be published at 1 of 7 beside this "
+    "session's own cells at 2 of 8. Pull and re-run."
+)
+assert hasattr(probe, "_reclassify_high_edge_reasons"), (
+    f"clone {sha} predates 531c9d1: a reloaded exclusion would keep the "
+    "wording TAU_BEYOND_GRID, which is false for both cells that have one."
+)
+
+# (2) the PER-ROW backfill gate (8017645), exercised rather than assumed.
+#     The old gate was per CELL - it skipped any cell already holding a
+#     value anywhere, which is exactly t100_s0: seven values and one gap.
+#     C3c2 would then report the gap, and C3e would die at
+#     `_require_f1_best_value` AFTER ~2.3 h of evaluating the 0.25 cells.
+gate = pathlib.Path(tempfile.mkdtemp()) / "isolated_cells"
+gate.mkdir(parents=True)
+pd.DataFrame([
+    {"institution": 0, "eval_split": "val", "test_subset": "all",
+     "n_oracle_reachable": 0},
+    {"institution": 1, "eval_split": "val", "test_subset": "all",
+     "n_oracle_reachable": 3},
+]).to_csv(gate / "probe_s0_ceilings.csv", index=False)
+pd.DataFrame([
+    # the gap, with a zero validation ceiling: derivable
+    {"institution": 0, "operating_point": "f1", "eval_split": "val",
+     "test_subset": "all", "defined": False, "rejected_tau": 0.9999999,
+     "campaign_precision": None, "campaign_recall": None,
+     "f1_best_value": None},
+    # a value already present, deliberately NOT 2PR/(P+R) of its own
+    # precision and recall, so a recomputation would show up
+    {"institution": 1, "operating_point": "f1", "eval_split": "val",
+     "test_subset": "all", "defined": True, "rejected_tau": None,
+     "campaign_precision": 0.25, "campaign_recall": 0.2,
+     "f1_best_value": 0.4242},
+]).to_csv(gate / "probe_s0_summary.csv", index=False)
+for suffix in ("taus", "institutions"):
+    pd.DataFrame([
+        {"institution": i, "operating_point": "f1",
+         "f1_best_value": None if i == 0 else 0.4242} for i in range(2)
+    ]).to_csv(gate / f"probe_s0_{suffix}.csv", index=False)
+
+assert probe.command_backfill_f1_value(argparse.Namespace(
+    cells_dir=str(gate), out=None, force=False)) == 0, "probe backfill failed"
+probed = pd.read_csv(gate / "probe_s0_taus.csv").set_index("institution")
+assert probed.loc[0, "f1_best_value"] == 0.0, (
+    f"clone {sha} predates 8017645: the backfill gate is still PER CELL and "
+    "skipped a cell holding seven values and one gap - which is exactly "
+    "t100_s0. C3c2 would report the gap and C3e would die at "
+    "_require_f1_best_value after ~2.3 h. Push 8017645 and re-run."
+)
+assert probed.loc[1, "f1_best_value"] == 0.4242, (
+    "the backfill overwrote a value the cell measured itself with one "
+    "reconstructed from a summary row - only --force may do that"
+)
+print(f"clone {sha} OK: exclusion re-wording, assembly recount, and a "
+      "per-row backfill gate all present")
+```
+
+```python
+# C3c - INPUT CHECK, and NOTHING ELSE. This is the session that writes the
+#       authoritative report, so it is the only one that asserts a COMPLETE
+#       set of twelve cells. It stages the nine finished cells into
+#       /kaggle/working and verifies them; it does NOT rewrite them. The two
+#       steps that do - the D6 rename and the f1_best_value backfill - run
+#       AFTER C3d's pre-flight, because nothing should rewrite a staged cell
+#       before the scope those rewrites depend on has been verified
+#       (reordered 2026-11-27).
 import pathlib, shutil, subprocess, sys
 
 sys.path.insert(0, "/kaggle/temp/repo/backend/src")
@@ -2773,10 +2885,25 @@ assert not [n for n in staged if n.startswith("t025")], (
     "those three. Detach it or pass --force."
 )
 
-# --- (1) the D6 rename, BEFORE the run -----------------------------
-#     B ran before uncapped_* -> per_inst_*. Mixing the two names in one
-#     concat produces BOTH column sets with NaNs in each, and a pooled row
-#     computed over whichever name it found. Silent if skipped.
+print(
+    f"\n{len(staged)} cells staged and complete. Nothing has "
+      "been rewritten "
+    "yet: the D6 rename and the backfill run after the pre-flight."
+)
+```
+
+Then **C3d — C1d verbatim**: the scope and grid pre-flight. Only after it
+passes does anything rewrite a staged cell.
+
+```python
+# C3c-rename - (1) the D6 rename. The FIRST step that rewrites a staged
+#       cell, which is why it sits after the pre-flight rather than
+#       inside the input check. B ran before uncapped_* -> per_inst_*;
+#       mixing the two names in one concat produces BOTH column sets with
+#       NaNs in each, and a pooled row computed over whichever name it
+#       found. Silent if skipped.
+import pathlib
+cells_dir = pathlib.Path("/kaggle/working/isolated_cells")
 renamed = 0
 for path in sorted(cells_dir.glob("*.csv")):
     text = path.read_text(encoding="utf-8")
@@ -2821,8 +2948,8 @@ print("\nEXPECT NO GAPS. t100_s0 institution 0's F1 point was rejected at "
       "2026-11-18 the backfill derives it as exactly 0.0, recorded as "
       "f1_best_value_source = derived_from_zero_val_ceiling. A gap here "
       "now means something is wrong with the staged cell itself - the "
-      "backfill ran two cells above, and since the gate went per row it "
-      "cannot skip a partly-filled cell any more. Read its output.")
+      "backfill ran at the top of THIS cell, and since the gate went per "
+      "row it cannot skip a partly-filled cell any more. Read its output.")
 print("\n"
       "The backfill above is THIS SESSION's job, not a prerequisite someone "
       "has to do first: it runs here, on the staged cells, before anything "
@@ -2833,6 +2960,27 @@ print("\n"
       "already has a value is left alone, so a measured maximum is never "
       "replaced by a reconstruction; --force would do that, and is "
       "deliberately not passed here.")
+
+# ENFORCED, not just printed (2026-11-27). The assembly refuses a report
+# over a cell with a gap - `_require_f1_best_value` raises - but it does so
+# in C3e, AFTER ~2.3 h of evaluating the 0.25 cells. Failing here costs
+# seconds and says the same thing.
+if len(gaps):
+    named = ", ".join(
+        "t%03d_s%d institution %d"
+        % (round(float(t) * 100), int(sd), int(i))
+        for t, sd, i in zip(gaps.visibility_target, gaps.seed,
+                            gaps.institution)
+    )
+    raise AssertionError(
+        f"{len(gaps)} trained institution-cell(s) still have no "
+        f"f1_best_value after the backfill: {named}. Every pooled row "
+        "reports n_f1_degenerate, and a missing value counted as "
+        "not-degenerate is a different claim from not knowing. C3e "
+        "would refuse to write the report anyway - two hours from now, "
+        "which is why this fails here instead."
+    )
+print("no f1_best_value gaps: this session may assemble")
 ```
 
 ```python
