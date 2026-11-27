@@ -2886,9 +2886,8 @@ assert not [n for n in staged if n.startswith("t025")], (
 )
 
 print(
-    f"\n{len(staged)} cells staged and complete. Nothing has "
-      "been rewritten "
-    "yet: the D6 rename and the backfill run after the pre-flight."
+    f"\n{len(staged)} cells staged and complete, and nothing has been "
+    "rewritten: the D6 rename and the backfill run after the pre-flight."
 )
 ```
 
