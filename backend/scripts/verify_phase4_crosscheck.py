@@ -23,6 +23,7 @@ import io
 import json
 import re
 import sys
+import traceback
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -1976,7 +1977,20 @@ def main() -> int:
                 (name, row["figure"]) for row in checker.rows[before:]
             )
     except Exception as exc:  # noqa: BLE001
+        # The guard buys the manifest audit; it must not buy it with the
+        # stack. The full traceback goes to stderr the moment it happens, so
+        # a crash here is exactly as debuggable as it was before the guard
+        # existed, and it rides on the FAIL row too for --json consumers.
+        trace = traceback.format_exc()
         crashed = (name, f"{type(exc).__name__}: {exc}")
+        rule = "=" * 72
+        print(
+            f"{rule}\nSection {name} RAISED. Full traceback follows. The "
+            f"run continues to the manifest audit, which names every "
+            f"check lost with it.\n{rule}",
+            file=sys.stderr,
+        )
+        print(trace, file=sys.stderr, flush=True)
         checker.rows.append({
             "figure": f"section {name} RAISED instead of failing",
             "claimed": "no exception", "recomputed": crashed[1],
@@ -1984,7 +1998,9 @@ def main() -> int:
             "source": f"{name} in scripts/verify_phase4_crosscheck.py",
             "how": "every check this section and the ones after it would "
                    "have produced is reported missing by the manifest audit "
-                   "below; re-run with a traceback to find the line",
+                   "below; the full traceback is on stderr and in this row's "
+                   "`traceback` field",
+            "traceback": trace,
         })
 
     if args.write_manifest:
@@ -2042,7 +2058,8 @@ def main() -> int:
     if crashed:
         print(f"\nSection {crashed[0]} raised: {crashed[1]}. The counts above "
               "are of the checks that DID run; the manifest audit names what "
-              "did not.")
+              "did not. The full traceback was printed to stderr when it "
+              "happened, above this report.")
     return 1 if counts.get("FAIL") else 0
 
 if __name__ == "__main__":
