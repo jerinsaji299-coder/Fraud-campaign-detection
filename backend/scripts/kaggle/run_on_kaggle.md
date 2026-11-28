@@ -1541,6 +1541,13 @@ reason other than exit 0 or exit 3-with-cells-excluded.
 
 ## 5m. Phase 4, stages 4.2 / 4.4 / 4.3 — sessions D to J
 
+> **Session D is superseded by [§5o](#5o-stage-42-session-d1--targets-10-and-075-six-cells-cpu-commit-mode-42-51-h),
+> which splits stage 4.2 into D1 and D2.** This section's estimates predate
+> stage 4.1's full-data run; §5o's are calibrated against 4.1's twelve
+> measured cells and against a measured fedavg/isolated ratio, and §5o adds
+> the pre-flight stops 4.1's sessions taught us to put first. Sessions E to J
+> below stand until their own stage is proposed.
+
 Six sessions, CPU, commit mode. **Stage 4.3 is last on purpose**: sessions D,
 E and F produce a complete `isolated` / `fedavg` / `centralized` result with
 its comparison report, so if time runs out after F the phase still has an
@@ -3099,3 +3106,403 @@ print(union[(union.eval_split == "test") & (union.test_subset == "all")]
 so a longer grid would make them incomparable with everything after them and
 all twelve would have to run again. C1d asserts `grid[0] == 0.05` and
 `grid[1] == 0.1` so a mixed-grid report cannot assemble silently.
+## 5o. Stage 4.2, session D1 — targets 1.0 and 0.75, six cells. CPU, commit mode. ~4.2-5.1 h.
+
+**Inputs:** the IBM dataset, **session A's output** (the 96 boosters). Nothing
+else — not B's, C1's, C2's or C3's cells. 4.2 evaluates its own six cells from
+scratch and must not see a staged 4.1 cell.
+
+| Setting | Value |
+|---|---|
+| Accelerator | **None (CPU)**. XGBoost inference only; no GPU quota is spent |
+| Internet | **ON** — `git clone` and `pip install` need it |
+| Mode | **Save & Run All (Commit)**, so `/kaggle/working` persists and the exit code lands in the log |
+| Inputs | the IBM AML dataset; **session A's output** (`models/isolated`, 96 cells) |
+| Cells evaluated | `t100_s0`, `t100_s1`, `t100_s2`, `t075_s0`, `t075_s1`, `t075_s2` |
+| Expected runtime | **4.2-5.1 h** (42-51 min a cell), plus ~1 min of pre-flight |
+| Expected exit code | **3**, and the reason is pre-registered below |
+| Writes | `evaluate_fedavg.{md,json}` and `phase4_fedavg_{institutions,ceilings,taus,summary,pooled,union,outcomes}.csv`, with per-cell CSVs staged under `evaluate_fedavg_cells/` |
+| Training | **none**. `evaluate-fedavg` never trains; it loads A's boosters |
+
+**Order: `a`, `b`, `b2`, `c`, `d`, `d2`, `e`, `f`, `g`, `h`.** Everything that
+can fail cheaply fails before the four hours start: the clone's capability is
+exercised against real boosters in `b2`, the inputs are asserted in `c`, the
+frozen scope in `d`, the featurisation path in `d2`, and the pre-registered
+signals are printed in `e` so the first two minutes say whether the session is
+sound. There are **no mutations** in D1 — no rename, no backfill — because
+every cell is evaluated fresh in session, so the 4.1 ordering problem does not
+arise here.
+
+### What makes this session sound, named before it runs
+
+Checked in `e` before the long cell and again in `g` after it:
+
+| Signal | Expected | Why it is the thing to watch |
+|---|---|---|
+| ceilings | **identical to 4.1's**, all 48 rows | averaging scores cannot change what an institution can see; if a ceiling moves, 4.2 is not a scoring contrast and no difference may be reported |
+| exclusions | **exactly 2**: `t100_s0`/0 and `t100_s2`/2 | reason (D) `VAL_UNREACHABLE` is oracle-driven, so it must recur. Exit 0 would mean it did not |
+| `participating()` | **8 of 8** in every cell | a mean over fewer than eight is not the condition |
+| identity check | the 8-copy mean equals one booster's own scores, bit for bit | pins the averaging and the shared featurisation (`b2`) |
+| featurisation path | `vocabularies_agree` **True** | or the run is 1.49-1.64x slower than planned (`d2` stops it) |
+| `f1_degenerate` | **may differ from 4.1's 2/1/2** | informative, not a defect: averaging can lift a flat validation curve |
+
+```python
+# D1a - dataset path. C1a verbatim.
+!ls /kaggle/input/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml/ | head
+```
+
+```python
+# D1b - clone and install.
+!rm -rf /kaggle/temp/repo
+!git clone --depth 1 https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git /kaggle/temp/repo
+%cd /kaggle/temp/repo/backend
+!pip install -q -r requirements.txt
+!git -C /kaggle/temp/repo rev-parse --short HEAD
+```
+
+```python
+# D1b2 - the clone is checked by BEHAVIOUR, not by SHA, for the reason C3b2
+#        gives: `--depth 1` keeps one commit, so ancestry cannot be resolved,
+#        and SHA equality would reject every later commit. Three capabilities
+#        this session depends on, exercised in under a second.
+import subprocess, sys
+import numpy as np
+
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+sha = subprocess.run(
+    ["git", "-C", "/kaggle/temp/repo", "rev-parse", "--short", "HEAD"],
+    capture_output=True, text=True, check=True).stdout.strip()
+
+from fraudcamp import features
+from fraudcamp.federation import fedavg, isolated
+
+# (1) the condition exists and is labelled what the report will say it is
+assert fedavg.CONDITION == "fedavg", fedavg.CONDITION
+assert hasattr(fedavg, "averaged_scorer") and hasattr(fedavg, "participating")
+
+# (2) the exclusion-reason split (531c9d1). Without it a high-edge F1 tau is
+#     reported as "the optimum lies beyond the grid", which is false for both
+#     cells that have one - and both are in THIS session.
+assert hasattr(isolated, "high_edge_reason"), (
+    f"clone {sha} predates 531c9d1: a high-edge exclusion would be worded "
+    "TAU_BEYOND_GRID, which is false for t100_s0/0 and t100_s2/2, both of "
+    "which this session evaluates. Pull and re-run."
+)
+
+# (3) the mask is applied BEFORE the inner scorer, and the scatter back is
+#     positional. A fake inner scorer returning a constant proves both: the
+#     constant must land exactly on the visible rows and nowhere else.
+from fraudcamp import pipeline
+from fraudcamp.federation import views as fv
+print("building the pipeline for the behaviour probe...", flush=True)
+probe_result = pipeline.build("/kaggle/temp/repo/backend/configs/kaggle.yaml")
+asg, _ = fv.assignment_from_pipeline(probe_result, target=1.0, seed=0)
+window = probe_result.full_df.head(5000)
+mask = fv.visible_mask(window, 0, asg)
+scorer = isolated.masked_scorer(lambda visible, t: np.full(len(visible), 7.0),
+                               0, asg)
+got = scorer(window, window["ts"].max())
+mask = np.asarray(mask, dtype=bool)   # numpy already, but be explicit
+assert mask.any(), "institution 0 sees nothing in this slice - widen `window`"
+assert np.all(got[mask] == 7.0), "a visible row did not get the score"
+assert np.all(got[~mask] == 0.0), (
+    "a NON-visible row got a score: the mask is not applied before the inner "
+    "scorer, and this session would not be the isolated condition's contrast"
+)
+print(f"mask-first and positional scatter OK: {int(mask.sum())} of {len(window)} "
+      "rows visible to institution 0")
+print(f"clone {sha} OK: fedavg scorer, exclusion-reason split, mask ordering")
+```
+
+```python
+# D1c - INPUT CHECK. Asserts EXACTLY what this session needs: A's 96
+#       boosters, the 16 it will score, and NO staged cells of either
+#       condition - a reloaded cell would make this a resume, not a run.
+import pathlib, shutil, subprocess, sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+
+found = sorted(subprocess.run(
+    ["find", "/kaggle/input", "-maxdepth", "6", "-type", "d",
+     "-path", "*/models/isolated"],
+    capture_output=True, text=True, check=True).stdout.split())
+print("isolated model trees found:", found)
+assert found, "no models/isolated under /kaggle/input - attach session A's output"
+
+dest = pathlib.Path("/kaggle/working/models/isolated")
+dest.mkdir(parents=True, exist_ok=True)
+for tree in found:
+    for cell in sorted(pathlib.Path(tree).iterdir()):
+        if not (dest / cell.name).exists():
+            shutil.copytree(cell, dest / cell.name)
+
+cells = sorted(d for d in dest.iterdir() if d.is_dir())
+REQUIRED = ("xgb_model.json", "feature_spec.json", "model_meta.json")
+broken = [
+    c.name for c in cells
+    if not (c / "untrained.json").exists()
+    and any(not (c / n).exists() or (c / n).stat().st_size == 0 for n in REQUIRED)
+]
+print(f"{len(cells)} institution-cells, {len(broken)} broken")
+assert len(cells) == 96, f"expected 96, found {len(cells)}"
+assert not broken, f"{len(broken)} booster(s) incomplete - re-run session A"
+
+# the 16 this session scores: 2 targets x 8 institutions. EVERY one must be
+# trained, because the average is over all eight and `participating()`
+# silently drops an untrained institution.
+from fraudcamp.models import xgb_baseline
+from fraudcamp.federation import isolated
+mine = [isolated.cell_name(t, s, i)
+        for t in (1.0, 0.75) for s in (0, 1, 2) for i in range(8)]
+loaded = 0
+for name in sorted(set(mine)):
+    directory = dest / name
+    assert not (directory / "untrained.json").exists(), (
+        f"{name} is UNTRAINED. The fedavg mean would then be over fewer than "
+        "eight boosters in that cell, which is a different condition. All 96 "
+        "trained on the full data, so this means the wrong input is attached."
+    )
+    model = xgb_baseline.TrainedBaseline.load(directory)
+    assert model.lookback_h == 48, (name, model.lookback_h)
+    assert len(model.feature_names) == 66, (name, len(model.feature_names))
+    loaded += 1
+print(f"loaded all {loaded} boosters for targets 1.0 and 0.75, L = 48, 66 features")
+
+for prefix in ("evaluate_fedavg", "isolated"):
+    stale = sorted(pathlib.Path("/kaggle/working").glob(f"{prefix}_cells/*_summary.csv"))
+    assert not stale, f"unexpected cached {prefix} cells: {stale}"
+print("no cached cells of either condition: this session evaluates six for real")
+```
+
+```python
+# D1d - PRE-FLIGHT. The frozen scope, C1d's assertions verbatim, plus the
+#       three 4.2 adds. Nothing expensive has run yet.
+import sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+from fraudcamp import constants, evaluation
+from fraudcamp.federation import compare, fedavg, isolated
+
+assert constants.PHASE4_SEEDS == [0, 1, 2]
+assert constants.PHASE4_LOOKBACK_H == 48
+assert constants.K_INSTITUTIONS == 8
+assert constants.VISIBILITY_TARGETS == [1.0, 0.75, 0.5, 0.25]
+grid = evaluation.MODEL_TAU_GRID
+assert len(grid) == 22, len(grid)
+assert grid[0] == 0.05, ("the grid FLOOR has moved; 4.1's cells were selected "
+                         "on a 22-point grid and 4.2 would not be paired "
+                         "against them", grid[0])
+assert grid[1] == 0.1
+assert grid[-1] == 0.9999999 and 1.0 not in grid
+assert isolated.F1_DEGENERATE_EPSILON == 0.01, isolated.F1_DEGENERATE_EPSILON
+points = [p["operating_point"] for p in isolated.operating_points()]
+assert points == ["f1", "per_inst_10", "per_inst_50", "per_inst_100",
+                  "total_10", "total_50", "total_100"], points
+primary = [p["operating_point"] for p in isolated.operating_points() if p["primary"]]
+assert primary == ["f1", "total_10"], (
+    "the primary points were designated in advance and must not move", primary)
+
+# 4.2's own three
+assert fedavg.CONDITION == "fedavg"
+assert compare.PER_INSTITUTION_CONDITIONS[0] == isolated.CONDITION, (
+    "the floor must be the first per-institution condition, because every "
+    "contrast is a difference FROM it")
+# NOT `== 2 / 56`: the constant is written out to 15 figures and is not
+# bit-equal to the division. Checked to a tolerance, with the campaign count
+# recovered as the thing that actually has to be 2.
+floor = compare.SEED_NOISE_FLOOR["campaign_recall"]
+assert abs(floor - 2 / 56) < 1e-12, (
+    "the decision threshold moved. It is 2/56 - two campaigns, twice the "
+    "metric's resolution - and it is what 'works' is judged against", floor)
+assert round(floor * 56) == 2, ("the threshold is no longer two campaigns",
+                                floor * 56)
+print(f"scope OK. grid floor {grid[0]}, top {grid[-1]}, {len(grid)} points")
+print("primary points:", primary)
+print("decision threshold (2/56):", compare.SEED_NOISE_FLOOR["campaign_recall"])
+```
+
+```python
+# D1d2 - HARD STOP on the featurisation path. If the eight specs of a cell
+#        disagree on their one-hot vocabularies, `build_window_features_multi`
+#        falls back to featurising once per spec. The numbers are
+#        BIT-IDENTICAL either way - this is not a correctness stop - but the
+#        cost is 1.49-1.64x a cell, measured on two 1% sample cells on
+#        2026-11-28, which makes this session 6.1-7.5 h instead of 4.2-5.1 h.
+#        A run that takes a different code path from the one the estimate
+#        describes is not a run anyone should let proceed silently.
+import pathlib, sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+from fraudcamp import features
+from fraudcamp.federation import isolated
+from fraudcamp.models import xgb_baseline
+
+dest = pathlib.Path("/kaggle/working/models/isolated")
+disagree = []
+for target in (1.0, 0.75):
+    for seed in (0, 1, 2):
+        specs = [
+            xgb_baseline.TrainedBaseline.load(
+                dest / isolated.cell_name(target, seed, i)).spec
+            for i in range(8)
+        ]
+        agree = features.vocabularies_agree(specs)
+        sizes = sorted({(len(s.payment_currencies), len(s.receiving_currencies),
+                         len(s.payment_formats)) for s in specs})
+        name = "t%03d_s%d" % (round(target * 100), seed)
+        print(f"  {name}: vocabularies_agree={agree}  distinct sizes={sizes}")
+        if not agree:
+            disagree.append(name)
+
+if disagree:
+    raise AssertionError(
+        "STOP - the featurisation fast path is NOT available in: "
+        + ", ".join(disagree) + ".\n"
+        "The eight boosters of those cells were fitted on views with "
+        "different one-hot vocabularies, so some institution's view never "
+        "sees a currency or payment format the others do.\n"
+        "The numbers would still be bit-identical; the COST would not. "
+        "Measured 2026-11-28 on two 1% sample cells: the fallback is "
+        "1.49-1.64x a cell, which is 61-75 min instead of 42-51, and "
+        "6.1-7.5 h for this session instead of 4.2-5.1 h.\n"
+        "Six cells still fit inside 12 h on the slow path, with ~4.5 h of "
+        "margin instead of ~7 h - so the fix is NOT to split the session "
+        "into three cells. Decide deliberately: either re-run accepting "
+        "6.1-7.5 h, or split, and record WHY a view is missing a vocabulary "
+        "before either, because that is a fact about the condition and not "
+        "only about the clock."
+    )
+print("\nfast path available in all six cells: the 4.2-5.1 h estimate holds")
+```
+
+```python
+# D1e - the pre-registered signals, printed BEFORE the four hours start, so
+#       the log says what to look for rather than being read backwards.
+#       Nothing here computes a result; it states what the result must satisfy.
+import pandas as pd, pathlib, sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
+
+iso_ceil = pd.read_csv(REF / "phase4_isolated_ceilings.csv")
+mine = iso_ceil[iso_ceil.visibility_target.isin([1.0, 0.75])]
+print(f"4.1's ceilings for these six cells: {len(mine)} rows, committed. "
+      "D1g compares every one against this session's.")
+
+iso_taus = pd.read_csv(REF / "phase4_isolated_taus.csv")
+f1 = iso_taus[(iso_taus.operating_point == "f1")
+              & iso_taus.visibility_target.isin([1.0, 0.75])]
+undef = f1[~f1.defined.astype(str).str.lower().eq("true")]
+print("\n4.1's exclusions in this session's range, which MUST recur:")
+print(undef[["visibility_target", "seed", "institution",
+             "undefined_reason"]].to_string(index=False))
+degen = f1[f1.f1_degenerate.astype(str).str.lower().eq("true")]
+print("\n4.1's degenerate F1 curves here (these MAY change - averaging can "
+      "lift a flat curve):")
+print(degen[["visibility_target", "seed", "institution",
+             "f1_best_value"]].to_string(index=False))
+
+print("""
+PRE-REGISTERED, so the framing cannot follow the number:
+  * exit 3 is EXPECTED - both exclusions are oracle-driven and recur. Exit 0
+    means they did not, which is a mis-specification signal, not good news;
+  * every ceiling must equal 4.1's. A moved ceiling means this is not a
+    scoring contrast and NO difference may be reported;
+  * the decision threshold is 2/56 = 0.0357 campaign recall - two campaigns;
+  * a benefit concentrated at target 1.0, where 4.1 was starved, is reported
+    as "score averaging compensates for starvation", NOT as "score averaging
+    works". Target 0.75 is the comparison that answers the broader claim, and
+    this session measures both;
+  * total_10 stays primary. f1 is reported with both arms' realised
+    false-alarm rates beside it.
+""")
+```
+
+```python
+# D1f - the six cells. Through subprocess so the exit code is in the log:
+#       3 is expected and is NOT a failure. Resumable per (condition, target,
+#       seed), so a session that runs out of time loses only the cell in
+#       flight.
+import subprocess
+code = subprocess.run(
+    ["python", "scripts/kaggle/kaggle_runner.py", "evaluate-fedavg",
+     "--config", "configs/kaggle.yaml",
+     "--targets", "1.0,0.75"],
+    cwd="/kaggle/temp/repo/backend",
+).returncode
+print("evaluate-fedavg exit code:", code)
+```
+
+```python
+# D1g - the soundness checks that can only run after, then the headline. The
+#       ceiling comparison is the one that can invalidate the whole session,
+#       so it is first and it raises.
+import pandas as pd, pathlib, sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
+OUT = pathlib.Path("/kaggle/working")
+
+fed_ceil = pd.read_csv(OUT / "phase4_fedavg_ceilings.csv")
+iso_ceil = pd.read_csv(REF / "phase4_isolated_ceilings.csv")
+KEY = ["visibility_target", "seed", "institution", "eval_split", "test_subset"]
+merged = iso_ceil.merge(fed_ceil, on=KEY, suffixes=("_iso", "_fed"))
+moved = merged[(merged.oracle_recall_iso - merged.oracle_recall_fed).abs() > 1e-12]
+print(f"ceiling rows compared: {len(merged)}   moved: {len(moved)}")
+# 2 targets x 3 seeds x 8 institutions x 12 (split, subset) pairs
+assert len(merged) == 576, (
+    "the ceiling join did not cover this session's six cells exactly. Fewer "
+    "means a cell is missing; more means the key is not unique", len(merged))
+assert len(moved) == 0, (
+    "A CEILING MOVED between 4.1 and 4.2. Averaging scores cannot change what "
+    "an institution can see, so this is a mis-specification: do not report "
+    "any difference until it is resolved.\n"
+    + moved[KEY + ["oracle_recall_iso", "oracle_recall_fed"]].to_string()
+)
+print("every ceiling identical to 4.1's")
+
+fed_taus = pd.read_csv(OUT / "phase4_fedavg_taus.csv")
+f1 = fed_taus[fed_taus.operating_point == "f1"]
+undef = f1[~f1.defined.astype(str).str.lower().eq("true")]
+got = sorted("t%03d_s%d/%d" % (round(float(t) * 100), int(s), int(i))
+             for t, s, i in zip(undef.visibility_target, undef.seed,
+                                undef.institution))
+print("\nexclusions:", got)
+assert got == ["t100_s0/0", "t100_s2/2"], (
+    "the exclusion set changed. Reason (D) VAL_UNREACHABLE is oracle-driven, "
+    "so it must be exactly 4.1's two", got)
+print("both exclusions recurred, as pre-registered")
+
+print("\ndegenerate F1 curves, 4.2 against 4.1's 2 / 1 / 2 at target 1.0:")
+for (t, s), g in f1.groupby(["visibility_target", "seed"]):
+    n = int(g.f1_degenerate.astype(str).str.lower().eq("true").sum())
+    print(f"  t%03d_s%d: %d of %d" % (round(float(t) * 100), int(s), n, len(g)))
+
+pooled = pd.read_csv(OUT / "phase4_fedavg_pooled.csv")
+head = pooled[(pooled.eval_split == "test") & (pooled.test_subset == "all")
+              & (pooled.metric == "campaign_recall")
+              & (pooled.operating_point.isin(["f1", "total_10"]))]
+print("\nheadline (test, all, campaign recall) - the mean NEVER prints alone:")
+print(head[["visibility_target", "seed", "operating_point",
+            "mean_over_all_institutions", "n_institutions_in_mean",
+            "median_over_institutions", "min_over_institutions",
+            "max_over_institutions", "n_f1_degenerate",
+            "n_institutions"]].to_string(index=False))
+```
+
+```python
+# D1h - archive. Commit mode keeps /kaggle/working, so this is the handoff.
+import shutil, pathlib
+OUT = pathlib.Path("/kaggle/working")
+names = sorted(p.name for p in OUT.glob("phase4_fedavg*")) + sorted(
+    p.name for p in OUT.glob("evaluate_fedavg.*"))
+print("files to hand off:", names)
+shutil.make_archive(str(OUT / "phase4_fedavg_d1"), "gztar", root_dir=OUT,
+                    base_dir=".", logger=None)
+print("archived. Download evaluate_fedavg.{md,json} - the report - and the "
+      "seven phase4_fedavg_*.csv files. The outcomes CSV is the per-campaign "
+      "evidence and is committed too, as 4.1's is.")
+```
+
+**What to do with the result.** D1's six cells are half the contrast. **Do not
+compute or report a 4.2 − 4.1 difference from D1 alone** — the proposal's
+headline is per target over all twelve cells, and `compare-conditions` runs
+once, after D2, over the complete grid. D1's job is to produce six sound cells
+and to prove they are sound: identical ceilings, both exclusions recurred,
+eight institutions in every mean.
+

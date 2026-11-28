@@ -4204,6 +4204,9 @@ rather than the run.
 | 2026-11-28 | **TICKET, not done: rename `SEED_NOISE_FLOOR` and `below_seed_noise_floor` to say *resolution floor*.** To be done with 4.2's reporting code, not in a proposal | The name asserts the number was estimated from the seeds this phase varies, and it was not — it was estimated from Phase 3's **model** seeds, which Phase 4 holds at 0. The number itself does not change, and nor does any result; only the claim the column name makes about where it came from | `federation/compare.py` |
 | 2026-11-28 | **Equal averaging weights are kept for a second and stronger reason than 'unweighted is untuned': any weighting requires the institutions to disclose training statistics, which D2's coordination does not grant** | The question is the first a reader will ask, because **institution 0 holds 44% more training positives than the panel mean** — the most in 12 of 12 cells — on 2% more rows, so an unweighted mean looks like it is discarding information. But weighting by `n_positive` publishes every institution's laundering-positive count, a **label-derived** figure, and weighting by `n_rows` publishes its volume. The condition's invariant is that models move and data does not; a weight vector computed from eight institutions' label counts is a second channel, and a condition that needs it is not the FedAvg analogue. `train_isolated.csv` carries those counts — which is why 44% can be quoted — but that is the researcher's view of a simulation, not something an institution in the condition is modelled as knowing. Reported instead: the hub's own paired difference sits in the per-institution sign count like any other, so 'averaging helps the thin and hurts the hub' is directly visible | §[3a](#3a-equal-weights-and-why-not-weighted-by-positives-or-rows); D2; `train_isolated.csv` |
 | 2026-11-28 | **CONFIRMED against the code, not assumed: `fedavg` implements §1's order exactly — mask first, featurise once, eight predicts, per-edge mean, then threshold and cluster downstream. One runtime conditional is named, and NO code has to change before 4.2 runs** | Read rather than inferred: `averaged_scorer` wraps `isolated.masked_scorer`, which slices the visible rows and hands only those to the inner scorer; `predict_window_multi` returns an (8, n_visible) matrix and `.mean(axis=0)` takes the per-edge mean; the scatter back is 4.1's own code; thresholding, components and matching are all downstream. **The conditional**: `build_window_features_multi` shares the raw featurisation only when `vocabularies_agree(specs)`, and each institution's spec is fitted on its **own view**, so agreement is an empirical property of the data. Measured on the 1% sample at all four targets: all eight views carry all 15/15/7 values, so the fast path is the one the 1.03-1.12 ratio was timed on. Full-data agreement is more likely still — thickening a view can only add vocabulary — but unproven, since the 96 specs live with the boosters on Kaggle. If it failed, the fallback is **bit-identical** but up to ~8x the featurisation cost, which would break the 8.5-10.3 h estimate; the mitigation is one run-sheet line printing `vocabularies_agree` in D1's pre-flight, and no code. **The 'no code changed' status survives**: since the ratio was measured, no commit touches `fedavg.py`, `xgb_baseline.py` or `features.py`, and the one touching `isolated.py` (`531c9d1`) changed reporting downstream of scoring, not the compute path | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `fedavg.averaged_scorer`; `features.vocabularies_agree` |
+| 2026-11-29 | **The fallback's cost is MEASURED, not estimated: 1.49-1.64x a cell, not ~8x.** One 1% sample cell run three ways on the same boosters — isolated, fedavg fast, and fedavg with `vocabularies_agree` forced `False` — on two cells. So the full-data fallback is **61-75 min a cell and 6.1-7.5 h for six**, against 42-51 min and 4.2-5.1 h fast | `t100_s0`: 86.9 / 90.9 / 142.7 s. `t050_s0`: 94.0 / 96.2 / 140.4 s. Featurisation is **8.0-8.4%** of a fast cell and **36.5%** of a fallback one, and the featurisation work rises **6.65x** rather than 8x because the per-spec standardisation already repeats on the fast path — only the raw half multiplies. The two paths' summary rows were checked **bit-identical**, as the design claims. **This answers the contingency-split question**: six cells still fit inside 12 h on the slow path with ~4.5 h of margin, so the fallback plan is not three cells a session and not two — it is six cells and a smaller margin | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); §[6](#6-scope-runtime-and-where-the-sessions-cut) |
+| 2026-11-29 | **`vocabularies_agree` is a HARD STOP in D1's pre-flight, not a print — and the stated reason is not the one the measurement supports** | The premise for stopping was that the slow path might push six cells past the 12 h limit, where a killed session returns nothing. The measurement above says it would not: six cells finish in 6.1-7.5 h. The stop is kept anyway, on three grounds that do survive: a **50-64% error** in the published estimate is worth knowing in minute one rather than hour five; vocabulary disagreement means **some institution's view never sees a currency or payment format**, which is a fact about the condition worth understanding before spending five hours on it; and a run that silently takes a different code path from the one the estimate describes is the kind of difference that gets written up as if it had not happened. `D1d2` fails with the measured numbers in its message, so the re-plan decision is informed rather than guessed | `D1d2` in §5o |
+| 2026-11-29 | **Session D1's notebook is written and not run**: ten cells, order `a, b, b2, c, d, d2, e, f, g, h`, CPU, commit mode, inputs = the IBM dataset plus session A's output only. **No mutations**, because every cell is evaluated fresh | Shaped to what 4.1's sessions taught: cheap assertions before expensive work, capability checked by **behaviour** rather than SHA (`--depth 1` makes ancestry unresolvable), and the pre-registered signals printed **before** the long cell so the log says what to look for. Three checks exist because of a specific 4.1 failure: `c` asserts all 16 boosters are **trained**, since `participating()` silently averages over fewer than eight otherwise; `g` compares all **576** ceiling rows against the committed 4.1 file and raises if one moved, which is the condition's defining invariant; and `g` asserts the exclusion set is exactly 4.1's two, since reason (D) is oracle-driven. **Two defects in my own cells were caught before shipping**, neither by parse-checking: `visible_mask` returns a numpy array and the probe called `.to_numpy()` on it, and the threshold assertion used `== 2 / 56` against a constant written to 15 figures, which is not bit-equal — it would have failed D1d in minute one. `D1d` and `D1e` now run verbatim off-Kaggle against the committed files, and `D1g`'s two assertions were exercised both ways | §5o; `d1_dryrun` evidence in the 2026-11-29 changelog entry |
 | 2026-11-28 | **PROPOSED, NOT RUN: stage 4.2's full-data run, with its outcomes pre-registered.** 12 cells, no training (session A's 96 boosters reused), **8.5-10.3 h** over **two sessions of six cells** cut at the target boundary, **exit 3 expected**. Thresholds stay **K local taus**, not one global tau on the averaged score. `total_10` stays primary | Written before anything runs so the framing cannot follow the number. Three answers that were in code but not in prose: the averaged quantity is the **per-edge score**, averaged over all eight boosters inside one institution's masked view, **before** clustering; **nothing abstains** — every booster scores every edge in `i`'s view, including boosters that cannot see it, which is what makes it FedAvg rather than 4.1; and a global tau is rejected on three grounds, the binding one being that six of seven operating points are per-institution alert budgets a global tau cannot meet. Pre-registered: **works** = mean paired Δ recall at `total_10` above **+0.0357** (the seed-noise floor, 2 campaigns of 56) in most cells with a consistent sign and no higher realised cost; **does not work** = inside that floor, which was declared an expected outcome on 2026-11-14 because the union's ceiling already equals the centralized one; **harmful** = below −0.0357, a real result since seven of eight boosters never saw `i`'s edges; **mis-specified** = six named conditions, among them a ceiling differing between arms or the two `VAL_UNREACHABLE` exclusions failing to recur, since reason (D) is oracle-driven and no scorer may touch it. **And the target-1.0 framing is fixed in advance**: all five degenerate curves and both exclusions sit at target 1.0, so if the benefit concentrates there the claim is *"score averaging compensates for starvation"*, not *"score averaging works"* | §[stage 4.2's full-data run](#stage-42s-full-data-run--proposed-2026-11-28-not-run); `federation/fedavg.py`; `federation/compare.py` |
 | 2026-11-28 | **The cross-check now compares the check NAMES it ran against a committed manifest, and fails on any difference in either direction.** `scripts/verify_phase4_crosscheck_manifest.txt` lists all **292** expected names by section. A manifested name that did not run is a FAIL; a name that ran unmanifested is a FAIL. `--write-manifest` regenerates it, and refuses to write from a crashed run | **One mechanism closes both of the day's logged gaps.** The crash gap: a section that raises takes its own checks and every later section's with it, and the old output was a traceback with no summary — indistinguishable from a suite never asked to run them. Now one guard around the section sequence lets the audit run, so the output names the section that raised AND every check lost with it. The `55f57af` regression: four checks were deleted while 87 were added, the total rose, and nothing said anything was gone. Now a deletion fails unless the manifest is edited in the same commit, which puts the removal in the diff where a reviewer sees it. Adding a check costs a manifest line as well as the check, and that friction is the point. **Verified both ways**: deleting *t100_s2 publishes the panel denominator* gives `290 passed, 1 failed` naming exactly that check; making `twelve_cell_report` raise gives `163 passed, 2 failed` — one FAIL naming the section and its exception, one naming **128** missing checks, which is `twelve_cell_report`'s 98 plus `uncommitted_session_b`'s 30. **A count is not a coverage measure; the names are** | `scripts/verify_phase4_crosscheck_manifest.txt`; `manifest_audit` and `main()` |
 | 2026-11-28 | **The report's two incomplete prose blocks are rewritten, in the generator and in the committed report identically.** The union-cost claim now states all **four** targets and the factor **5.2-54.4** over them, where it stated two targets and 24-54; the exclusion-direction derivation now covers **both** excluded cells, where it covered `t100_s2` only. No figure in any table or CSV moves, and no evaluation was re-run | Both were the same defect: prose written for one instance of a case that has two. Target 0.25 was missing and `t025_s0` at **252.6** a day falls outside the range the prose gave, so the stated range excluded a real cell; and `t100_s0` institution 0 is the same 7/8 scaling, **0.0663 → 0.0580** on test and 12.5% relative on every split, unstated. The report now also says that **`t100_s0`'s excluded institution is the hub** — most training positives in 12 of 12 cells, 44% above the panel mean — whose validation oracle still reached no campaign, because a reader who is not told that assumes the exclusion was a data-poverty case and has the mechanism backwards. Two figures emerge that the two-target version hid: the price is unstable **within** a target (0.25 spans 4.7x), and the isolated floor at target 1.0 is overstated in two of its three cells rather than one | `command_evaluate_isolated`'s report writer; `docs/reference/phase4_isolated.md`; `verify_phase4_crosscheck.py` section `twelve_cell_report` |
@@ -4513,15 +4516,41 @@ vocabulary is missed by a view only when a value never appears in it, and
 thickening the view can only add values. **But it is not proven for the full
 data**, because the 96 full-data specs live with the boosters on Kaggle.
 
-**Named now rather than discovered in session D1.** If the full-data specs
-disagree, the ratio above is wrong by up to ~8x on the featurisation half and
-the 8.5-10.3 h estimate does not hold. The mitigation costs one line in the
-run sheet and no code: print
-`features.vocabularies_agree([m.spec for m in models.values()])` per cell in
-D1's pre-flight, beside the scope assertions, so which path the run will take
-is known in the first minute instead of inferred from the clock at hour four.
-`vocabularies_agree` is already public API and already has a test pinning the
-two paths to bit equality.
+**The fallback's cost is MEASURED, not estimated at "~8x".** One 1% sample
+cell was run three ways on the same boosters — isolated, fedavg on the fast
+path, and fedavg with `vocabularies_agree` forced to `False` so the fallback
+runs end to end — on two different cells:
+
+| cell | isolated | fedavg, fast | fedavg, FALLBACK | fallback / isolated | fallback / fast |
+|---|---:|---:|---:|---:|---:|
+| `t100_s0` | 86.9s | 90.9s | 142.7s | **1.64** | 1.57 |
+| `t050_s0` | 94.0s | 96.2s | 140.4s | **1.49** | 1.46 |
+
+Featurisation is **8.0-8.4%** of a fast fedavg cell and **36.5%** of a
+fallback one, and the featurisation work itself rises **6.65x** rather than 8x
+— the per-spec standardisation is already repeated on the fast path, so only
+the raw half multiplies. The summary rows of the two paths were checked
+**bit-identical**, as the design claims. So the fallback is **1.49-1.64x** a
+cell, not 8x.
+
+**That makes the full-data fallback 61-75 min a cell and 6.1-7.5 h for six**,
+against 42-51 min and 4.2-5.1 h on the fast path — see §6. It would **not**
+push six cells past the 12 h limit; it would cut the margin from ~7 h to
+~4.5 h.
+
+**It is still a HARD STOP in D1's pre-flight, not a print.** The quantitative
+premise for stopping is weaker than it looked — the session would finish —
+but three reasons stand: a 50-64% error in the published estimate is worth
+knowing in minute one rather than hour five; vocabulary disagreement means
+some institution's view never sees a currency or payment format, which is a
+fact about the condition worth understanding before spending five hours on
+it; and a run that silently takes a different code path from the one the
+estimate describes is the kind of difference that gets written up as if it
+had not happened. `D1d2` asserts
+`features.vocabularies_agree([m.spec for m in models.values()])` per cell and
+fails with the measured numbers in the message, so the re-plan decision is
+informed rather than guessed. `vocabularies_agree` is already public API with
+a test pinning the two paths to bit equality, so this costs no code.
 
 **No code has to change before 4.2 runs, and the "no code changed" status
 survives.** Since the ratio was measured on 2026-11-16, `git log` shows **no
@@ -4769,14 +4798,38 @@ twelve cells**. This is a calibrated estimate carrying the same caveat as
 a cross-scale borrow nothing in the repository can quantify. **It also assumes
 the shared-featurisation path**, which [§1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional)
 shows holds on the sample at all four targets but is an empirical property of
-the full-data specs; D1's pre-flight prints which path the run will take.
+the full-data specs. `D1d2` **stops the session** if it does not hold, rather
+than letting it run 1.49-1.64x slower than this estimate describes.
 
-**Two sessions of six cells**, ~4.3-5.2 h each, cut at the target boundary:
+**Two sessions of six cells**, ~4.2-5.1 h each, cut at the target boundary:
 
-| Session | Cells | Estimate |
-|---|---|---:|
-| **D1** | targets 1.0 and 0.75, all three seeds | 4.3-5.2 h |
-| **D2** | targets 0.50 and 0.25, all three seeds, **and the report over all twelve** | 4.3-5.2 h |
+| Session | Cells | Fast path | Fallback path (§1a) |
+|---|---|---:|---:|
+| **D1** | targets 1.0 and 0.75, all three seeds | **4.2-5.1 h** | 6.1-7.5 h |
+| **D2** | targets 0.50 and 0.25, all three seeds, **and the report over all twelve** | **4.2-5.1 h** | 6.1-7.5 h |
+
+The fallback column answers the question the fallback raises: **six cells
+still fits**, with ~4.5 h of margin instead of ~7 h, so the contingency split
+is **not** three cells a session and certainly not two. It is six cells and a
+smaller margin — and since `D1d2` stops the session before the slow path can
+start, the fallback column is what a *deliberate* re-run would cost after the
+stop fired and was accepted, not what D1 will silently do.
+
+**D1's notebook is written and not run**:
+[`scripts/kaggle/run_on_kaggle.md` §5o](backend/scripts/kaggle/run_on_kaggle.md).
+CPU, internet on, commit mode, inputs = the IBM dataset plus session A's
+output and nothing else. Ten cells in the order `a, b, b2, c, d, d2, e, f, g,
+h`: everything that can fail cheaply fails before the four hours start, and
+there are **no mutations** — every cell is evaluated fresh, so the ordering
+problem that reshaped C3 does not arise. `b2` exercises the clone's
+capabilities against real boosters rather than checking a SHA; `c` asserts
+A's 96 and that all 16 boosters this session averages are **trained**, since
+`participating()` would otherwise silently average over fewer than eight;
+`d` is the frozen scope; `d2` is the featurisation stop; `e` prints the
+pre-registered signals **before** the long cell, so the log says what to look
+for rather than being read backwards; `g` compares all **576** ceiling rows
+against the committed 4.1 file and **raises** if any moved, then asserts the
+exclusion set is exactly `t100_s0`/0 and `t100_s2`/2.
 
 One session would fit at the optimistic end and leave no margin at the
 pessimistic end, which is the trap to avoid rather than the risk to take. The
@@ -7429,6 +7482,66 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-29 (the fallback is measured instead of guessed, the
+  featurisation check becomes a stop, and session D1's notebook is written)**
+  — D1 has not been run. No research number moves.
+
+  **The fallback costs 1.49-1.64x a cell, not ~8x.** Measured, not modelled:
+  one 1% sample cell run three ways on the same boosters — isolated, fedavg on
+  the fast path, and fedavg with `vocabularies_agree` forced to `False` so the
+  fallback runs end to end — on two cells. `t100_s0`: **86.9 / 90.9 / 142.7
+  s**. `t050_s0`: **94.0 / 96.2 / 140.4 s**. Featurisation is **8.0-8.4%** of
+  a fast cell and **36.5%** of a fallback one, and the featurisation work
+  itself rises **6.65x** rather than 8x, because the per-spec standardisation
+  already repeats on the fast path and only the raw half multiplies. The two
+  paths' summary rows were checked **bit-identical**.
+
+  **So the contingency split is answered with a number**: the full-data
+  fallback is **61-75 min a cell and 6.1-7.5 h for six**, against 42-51 min
+  and 4.2-5.1 h fast. Six cells still fit inside 12 h, with ~4.5 h of margin
+  instead of ~7 h — so the fallback plan is **not** three cells a session and
+  not two. It is six cells and a smaller margin.
+
+  **The check is a hard stop anyway, and the honest reason is not the original
+  one.** The premise was that the slow path might push six cells past 12 h,
+  where a killed session returns nothing; the measurement says it would not.
+  Three grounds survive: a 50-64% error in the published estimate is worth
+  knowing in minute one rather than hour five; vocabulary disagreement means
+  some institution's view never sees a currency or payment format, which is a
+  fact about the condition and not only about the clock; and a run that
+  silently takes a different code path from the one the estimate describes is
+  the kind of difference that gets written up as if it had not happened.
+  `D1d2` fails with the measured numbers in its message.
+
+  **Session D1's notebook is written**: §5o of the run sheet, ten cells in the
+  order `a, b, b2, c, d, d2, e, f, g, h`. CPU, internet on, commit mode,
+  inputs = the IBM dataset and session A's output only. **No mutations** — every
+  cell is evaluated fresh, so the ordering problem that reshaped C3 does not
+  arise. `b2` checks the clone by **behaviour**, including that the mask is
+  applied *before* the inner scorer, proved with a constant-returning fake
+  scorer: the constant must land on exactly the visible rows and nowhere else.
+  `c` asserts all 16 boosters are **trained**, because `participating()` would
+  otherwise silently average over fewer than eight. `e` prints the
+  pre-registered signals before the long cell. `g` compares all **576**
+  ceiling rows against the committed 4.1 file and raises if any moved, then
+  asserts the exclusion set is exactly `t100_s0`/0 and `t100_s2`/2.
+
+  **Two defects in my own cells, caught before shipping and neither by
+  parse-checking.** `visible_mask` returns a numpy array, and the probe called
+  `.to_numpy()` on it. And the threshold assertion was written `==  2 / 56`
+  against a constant stored to 15 figures — **not bit-equal**, so `D1d` would
+  have failed in minute one. It now checks a tolerance and separately that the
+  threshold is still two campaigns. `D1d` and `D1e` were then run verbatim
+  off-Kaggle against the committed files and pass; `D1g`'s ceiling comparison
+  reports 0 moved on identical input and 12 rows red when one ceiling is
+  nudged by 0.01; `D1g`'s exclusion assertion passes on 4.1's two and raises
+  on an injected third.
+
+  Verification: `verify_phase4_crosscheck.py` **292 passed, 0 failed, 0
+  skipped**; backend **471 passed, 25 skipped**; run sheet **105** snippets
+  parse (95 + D1's 10, same four pre-existing artifacts of the magic-line
+  substitution); README anchors and relative links clean.
 
 - **2026-11-28 (three amendments to §4.2 before it runs: the floor is named
   for what it is, equal weights get their binding reason, and the
