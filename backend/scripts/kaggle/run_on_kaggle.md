@@ -2281,13 +2281,18 @@ replaces it.
 | cells missing | `t100_s2`, `t075_s0`, `t075_s1`, `t075_s2` |
 | boosters | all 96, verified loadable at L = 48 with 66 features |
 | **why it stopped** | **the low-edge F1 tau rule, on `t100_s2`** |
-| **per-cell wall time** | sum(`eval_seconds`) 2,568.5s and 2,465.0s; x 1.08 gives estimated walls `t100_s0` **2,774.0s** (46.2 min), `t100_s1` **2,662.2s** (44.4 min) *(corrected 2026-11-28: the sum was previously labelled the wall time)* |
+| **per-cell timing** | **measured**: sum(`eval_seconds`) 2,568.5s and 2,465.0s. **Calibrated estimate** of the wall, x 1.058-1.074: `t100_s0` 45.3-46.0 min, `t100_s1` 43.5-44.1 min. The true wall clock was never recorded *(corrected 2026-11-28: the sum had been labelled the wall time, and the ratio quoted as a point estimate above its own measured maximum)* |
 
 The cause was settled from B's own output, without re-measuring anything:
 summing `eval_seconds` over the eight institutions of each finished cell and
-scaling by 1.08 — the cell-wall-to-eval-sum ratio measured across all four
-cells of the sample dry run, where it ranged 1.05-1.11 — gives 46.2 and 44.4
-minutes. Two cells plus one in flight is **~2.3 h**, so the 12 h limit is
+scaling by the cell-wall-to-eval-sum ratio measured across the four isolated
+cells of the 1% sample dry run of 2026-11-16 - **1.058-1.074**, mean 1.0687,
+committed as `docs/reference/phase4_chain_sample_wall_calibration.csv` -
+gives **calibrated estimates** of 45.3-46.0 and 43.5-44.1 minutes. B's true
+per-cell wall clock was never recorded, so these are estimates and not
+measurements. (Corrected 2026-11-28: the factor was quoted as a point
+estimate of 1.08, which is above the measured maximum.) Two cells plus one in flight is **2.10 h unscaled and 2.25 h at the top of the
+calibration**, so the 12 h limit is
 excluded, and no other cause on the list fits a run that left two complete
 cells and no combined report.
 

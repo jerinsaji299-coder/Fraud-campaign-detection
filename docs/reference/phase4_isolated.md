@@ -69,18 +69,45 @@ reader comparing an F1 mean against a budget mean within one cell
 is comparing over two different panels. `n_institutions_in_mean`
 and `undefined_institutions` beside each row say which.
 
-**That exclusion raises the isolated arm's F1 mean, and the
-direction is stated rather than left implicit.** On `t100_s2` the
-F1 mean is over 7 of 8; entering the excluded institution at recall
-0 would move it from 0.0944 to 0.0826 on test, 0.0824 to 0.0721 on
-validation and 0.0583 to 0.0510 on stress - **12.5% relative on
-every split**, since adding a zero to seven values is a 7/8 scaling.
-The exclusion is kept anyway, because the alternative is to publish
-a number produced by `best_tau`'s tie-break rather than by the data:
-the only tau the F1 rule could hand that cell is the top of the
-grid, where it raises no alarms at all. An overstated floor makes
-federation look *less* useful than it is, which is the safer way to
-be wrong here - but it is an overstatement and is reported as one.
+**Those exclusions raise the isolated arm's F1 mean, and the
+direction is stated rather than left implicit.** There are TWO,
+both at target 1.0, and each raises its cell's F1 mean by the
+same 7/8 scaling, since adding a zero to seven values is a 7/8
+scaling whatever the values are:
+
+* on `t100_s2`, institution 2 is out and the F1 mean is over 7
+  of 8; entering it at recall 0 would move the mean from 0.0944
+  to 0.0826 on test, 0.0824 to 0.0721 on validation and 0.0583
+  to 0.0510 on stress;
+* on `t100_s0`, institution 0 is out on the same rule; entering
+  it at recall 0 would move the mean from 0.0663 to 0.0580 on
+  test, 0.0659 to 0.0577 on validation and 0.0395 to 0.0345 on
+  stress.
+
+Both are **12.5% relative on every split**. The published
+isolated floor at target 1.0 is therefore overstated in two of
+its three cells, by a known and identical factor.
+
+**`t100_s0`'s excluded institution is the hub, which is why this
+is not a data-poverty case.** Institution 0 holds the dataset's
+single largest bank by construction and the most training
+positives in 12 of 12 cells, 44% above the cross-institution
+mean. It is the best-resourced institution in the panel, and its
+validation oracle still reached no campaign at all - so no
+threshold was selectable for it by any rule. What target 1.0
+concentrates is not volume but a campaign's edges: a campaign
+landing wholly inside one institution is unreachable from every
+other, and the hub is not exempt from being one of the others. A
+reader who assumes the excluded institution was the starved one
+has the mechanism backwards.
+
+Both exclusions are kept anyway, because the alternative is to
+publish a number produced by `best_tau`'s tie-break rather than
+by the data: the only tau the F1 rule could hand either cell is
+the top of the grid, where it raises no alarms at all. An
+overstated floor makes federation look *less* useful than it is,
+which is the safer way to be wrong here - but it is an
+overstatement and is reported as one.
 
 | condition | model | variant | visibility_target | lookback_h | seed | operating_point | eval_split | test_subset | metric | mean_over_all_institutions | n_institutions_in_mean | mean_over_trained_institutions | n_trained_in_mean | median_over_institutions | min_over_institutions | min_institution | max_over_institutions | max_institution | untrained_institutions | undefined_institutions | n_cells_with_a_budget | n_binding_budgets | binding_fraction | non_binding_institutions | n_institutions | n_cells_with_an_f1_curve | n_f1_degenerate | f1_degenerate_fraction | f1_degenerate_epsilon |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -178,19 +205,37 @@ budgeted point for an isolated institution - the binding count
 beside it says how often the budget set the threshold at all.
 
 **The union's F1 point is not comparable across visibility
-targets, because its cost is not.** Measured on the full data:
-the union's F1 point costs **1,321-2,119 false alarms a day at
-target 1.0** against **39-87 at targets 0.75 and 0.50** - a factor
-of 24 to 54 against the one target-1.0 cell whose artifacts are
-committed, for recall figures that sit in the same range. The
-cause is in the taus, and it is the same starvation the degenerate
-flag marks: at target 1.0 one institution holds a whole campaign
-and the rest see almost nothing, their validation F1 curves are
-nearly flat, and the F1 rule hands them a very permissive
-threshold - 0.05 at `t100_s2` institution 1, 0.1 at `t100_s0`
-institution 3 and `t100_s1` institution 4. The union inherits the
-flood: on `t100_s2`, institution 1 alone raises **1,956.0 of the
-2,119.4** summed false alarms a day, 92% of the total.
+targets, because its cost is not.** Measured over all twelve
+cells, as summed false alarms a day at the F1 point:
+
+| target | cheapest cell | dearest cell | union recall |
+|---:|---:|---:|---|
+| 1.00 | **1,321.5** | **2,119.4** | 0.446-0.571 |
+| 0.75 | 39.0 | 74.5 | 0.500-0.625 |
+| 0.50 | 61.1 | 86.7 | 0.518-0.607 |
+| 0.25 | 53.3 | 252.6 | 0.518-0.696 |
+
+The factor between target 1.0 and the rest runs from **5.2** -
+its cheapest cell against the dearest cell elsewhere - to
+**54.4**, its dearest against the cheapest elsewhere. Union
+recall sits in the same 0.45-0.70 band at every target, so the
+recall column looks comparable and is not.
+
+**The price is not stable within a target either.** Target 0.25
+spans 53.3 to 252.6 a day across its three seeds, a 4.7x range
+at one visibility level - `t025_s0` is the outlier, and it is why
+no single number can stand for a target's cost. Target 0.75
+spans 1.9x and target 1.0 itself 1.6x.
+
+The cause is in the taus, and it is the same starvation the
+degenerate flag marks: at target 1.0 one institution holds a
+whole campaign and the rest see almost nothing, their validation
+F1 curves are nearly flat, and the F1 rule hands them a very
+permissive threshold - 0.05 at `t100_s2` institution 1, 0.1 at
+`t100_s0` institution 3 and `t100_s1` institution 4. The union
+inherits the flood: on `t100_s2`, institution 1 alone raises
+**1,956.0 of the 2,119.4** summed false alarms a day, 92% of the
+total.
 
 Two consequences, in this order. **A union F1 number is never
 quoted without its realised false-alarm rate** - that is what

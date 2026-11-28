@@ -466,14 +466,39 @@ def dry_run(checker: Checker) -> None:
 
 
 def _cell_wall_ratios() -> list[float]:
-    """A cell's isolated wall time over the sum of its eight eval_seconds.
+    """A cell's isolated wall time over the sum of its eight `eval_seconds`.
 
-    The factor every per-cell wall time derived from `eval_seconds` rests on,
-    including the two that settled why session B stopped. Returns an empty
-    list when the development artifacts are absent, in which case the caller
-    lists the figure instead of checking it.
+    The calibration factor every per-cell wall figure derived from
+    `eval_seconds` rests on, including the two that settled why session B
+    stopped. Both numbers were recorded together on **one** run - the 1%
+    sample dry run of 2026-11-16, `total_seconds` 1,311.3 - and the four
+    pairs are committed as
+    `docs/reference/phase4_chain_sample_wall_calibration.csv` so the factor
+    is re-derivable from the repository rather than from whatever happens to
+    be in `backend/artifacts/phase4_dev/`.
+
+    The committed `phase4_chain_sample.json` is a DIFFERENT run (2026-11-15,
+    `total_seconds` 2,608.6) and carries the step wall times but not the
+    per-institution `eval_seconds`, so pairing the two files gives ratios of
+    1.7-2.8 and means nothing. The ratio is only a ratio within one run.
     """
     import csv
+
+    committed = REFERENCE / "phase4_chain_sample_wall_calibration.csv"
+    if committed.exists():
+        ratios = []
+        with io.open(committed, encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                try:
+                    summed = float(row["summed_eval_seconds"])
+                    if summed > 0:
+                        ratios.append(
+                            float(row["isolated_step_wall_seconds"]) / summed
+                        )
+                except (KeyError, TypeError, ValueError):
+                    continue
+        if ratios:
+            return ratios
 
     chain = BACKEND / "artifacts" / "phase4_dev" / "phase4_chain.json"
     rows = BACKEND / "artifacts" / "phase4_dev" / "phase4_isolated_institutions.csv"
@@ -505,7 +530,6 @@ def _cell_wall_ratios() -> list[float]:
         for name in sorted(set(wall) & set(summed))
         if summed[name] > 0
     ]
-
 
 def twelve_cell_report(checker: Checker) -> None:
     """The stage 4.1 report over all twelve cells, section 5d.
@@ -796,6 +820,7 @@ def twelve_cell_report(checker: Checker) -> None:
     # --- 5. the report's own prose, figure by figure ---------------------
     how = "the committed rows the report was written from"
     training = REFERENCE / "train_isolated.csv"
+    wins = None
     if training.exists():
         tr = pd.read_csv(training)
         wins, pos, nrows = 0, [], []
@@ -830,32 +855,61 @@ def twelve_cell_report(checker: Checker) -> None:
         return (float(row.mean_over_all_institutions.iloc[0]),
                 int(row.n_institutions_in_mean.iloc[0]))
 
-    # the exclusion-direction derivation: the mean as published, and the mean
-    # the excluded institution would produce if it entered at recall 0
-    for split, published_mean, with_zero in (
-        ("test", 0.0944, 0.0826), ("val", 0.0824, 0.0721),
-        ("stress", 0.0583, 0.0510),
+    # the exclusion-direction derivation, for BOTH excluded cells: the mean
+    # as published, and the mean the excluded institution would produce if it
+    # entered at recall 0. Until 2026-11-28 the report stated only t100_s2's.
+    for seed, rows in (
+        (2, (("test", 0.0944, 0.0826), ("val", 0.0824, 0.0721),
+             ("stress", 0.0583, 0.0510))),
+        (0, (("test", 0.0663, 0.0580), ("val", 0.0659, 0.0577),
+             ("stress", 0.0395, 0.0345))),
     ):
-        mean, n = pooled_f1(1.0, 2, split)
-        checker.check(f"prose: t100_s2 F1 mean on {split}", published_mean,
-                      mean, source, how, tol=5e-3)
+        for split, published_mean, with_zero in rows:
+            mean, n = pooled_f1(1.0, seed, split)
+            checker.check(f"prose: t100_s{seed} F1 mean on {split}",
+                          published_mean, mean, source, how, tol=5e-3)
+            checker.check(
+                f"prose: t100_s{seed} F1 mean on {split}, excluded zero entered",
+                with_zero, mean * n / (n + 1), source,
+                "the 7/8 scaling the prose derives it by", tol=5e-3,
+            )
+        drops = sorted({
+            round(100 * (1 - n / (n + 1)), 4)
+            for n in (pooled_f1(1.0, seed, sp)[1]
+                      for sp in ("test", "val", "stress"))
+        })
         checker.check(
-            f"prose: t100_s2 F1 mean on {split}, excluded zero entered",
-            with_zero, mean * n / (n + 1), source,
-            "the 7/8 scaling the prose derives it by", tol=5e-3,
+            f"prose: t100_s{seed} is 12.5% relative on EVERY split", "12.5",
+            ",".join(str(d) for d in drops), source,
+            "one value across the three splits, or it is not 'every split'",
         )
-    drops = sorted({
-        round(100 * (1 - n / (n + 1)), 4)
-        for n in (pooled_f1(1.0, 2, s)[1] for s in ("test", "val", "stress"))
-    })
+        checker.check(f"prose: t100_s{seed}'s F1 mean is over 7 of 8", 7,
+                      pooled_f1(1.0, seed, "test")[1], source,
+                      "n_institutions_in_mean")
+    over_seven = pooled[(pooled.operating_point == "f1")
+                        & (pooled.n_institutions_in_mean != 8)]
     checker.check(
-        "prose: 12.5% relative on EVERY split", "12.5",
-        ",".join(str(d) for d in drops), source,
-        "one value across the three splits, or it is not 'every split'",
+        "prose: exactly two cells have an F1 mean over fewer than 8",
+        "t100_s0,t100_s2",
+        ",".join(sorted({cellname(t, sd) for t, sd in
+                         zip(over_seven.visibility_target, over_seven.seed)})),
+        source, "the two the report now derives the direction for",
     )
-    checker.check("prose: t100_s2's F1 mean is over 7 of 8", 7,
-                  pooled_f1(1.0, 2, "test")[1], source,
-                  "n_institutions_in_mean")
+    # the hub observation the report makes about t100_s0's excluded institution
+    if training.exists():
+        checker.check(
+            "prose: the institution excluded at t100_s0 IS the hub", 12, wins,
+            "docs/reference/train_isolated.csv",
+            "institution 0 holds the most training positives in every cell, "
+            "so this exclusion is not a data-poverty case",
+        )
+        checker.check(
+            "prose: and its validation oracle still reached no campaign", 0,
+            int(val[(val.visibility_target == 1.0) & (val.seed == 0)
+                    & (val.institution == 0)].n_oracle_reachable.iloc[0]),
+            source,
+            "the best-resourced institution in the panel, unreachable anyway",
+        )
     budgets = taus[(taus.visibility_target == 1.0) & (taus.seed == 2)
                    & (taus.institution == 2) & (taus.operating_point != "f1")]
     checker.check(
@@ -904,33 +958,61 @@ def twelve_cell_report(checker: Checker) -> None:
     t100_s2_cost = float(uf1[(uf1.visibility_target == 1.0)
                              & (uf1.seed == 2)]
                          .summed_false_alarms_per_day.iloc[0])
+    # the factor the prose states, over all four targets. Until 2026-11-28 it
+    # read 24-54 against the one target-1.0 cell, with 0.25 missing entirely.
     checker.check(
-        "prose: union F1 cost at targets 0.75 and 0.50, as the report says it",
-        "39-87", "%.0f-%.0f" % (quiet.min(), quiet.max()), source,
-        "the two targets the prose names",
-    )
-    checker.check(
-        "prose: the factor against the one cell, low", 24.0,
-        t100_s2_cost / quiet.max(), source,
-        "2,119.4 over the dearest cell at 0.75 or 0.50", tol=2e-2,
-    )
-    checker.check(
-        "prose: the factor against the one cell, high", 54.0,
-        t100_s2_cost / quiet.min(), source,
-        "2,119.4 over the cheapest cell at 0.75 or 0.50", tol=2e-2,
-    )
-    checker.check(
-        "the factor over ALL FOUR targets, low", 5.23,
+        "prose: the factor over all four targets, low", 5.2,
         float(at_100.min() / others.max()), source,
-        "the cheapest target-1.0 cell over the dearest cell elsewhere - the "
-        "range the prose does not yet state, because 0.25 is missing from it",
-        tol=5e-3,
+        "the cheapest target-1.0 cell over the dearest cell elsewhere",
+        tol=1e-2,
     )
     checker.check(
-        "the factor over ALL FOUR targets, high", 54.41,
+        "prose: the factor over all four targets, high", 54.4,
         float(at_100.max() / others.min()), source,
         "the dearest target-1.0 cell over the cheapest cell elsewhere",
-        tol=5e-3,
+        tol=1e-2,
+    )
+    checker.check(
+        "prose: union recall sits in one band at every target", "0.45-0.70",
+        "%.2f-%.2f" % (uf1.campaign_recall.min(), uf1.campaign_recall.max()),
+        source, "which is why the recall column looks comparable and is not",
+    )
+    # the within-target spreads, the stronger form of the same claim
+    for target, claimed in ((0.25, 4.7), (0.75, 1.9), (1.0, 1.6)):
+        g = cost.get_group(target)
+        checker.check(
+            f"prose: the price spread WITHIN target {target}", claimed,
+            float(g.max() / g.min()), source,
+            "no single number stands for a target's cost", tol=2e-2,
+        )
+    checker.check(
+        "prose: t025_s0 is the dear cell inside target 0.25", 252.63,
+        float(uf1[(uf1.visibility_target == 0.25)
+                  & (uf1.seed == 0)].summed_false_alarms_per_day.iloc[0]),
+        source, "the outlier the prose names",
+    )
+    checker.check(
+        "prose: and t025_s2 the cheap one", 53.26,
+        float(uf1[(uf1.visibility_target == 0.25)
+                  & (uf1.seed == 2)].summed_false_alarms_per_day.iloc[0]),
+        source, "the other end of that 4.7x range",
+    )
+    checker.text(
+        "the report states the cost at all FOUR targets, not two",
+        "| 0.25 | 53.3 | 252.6 |", source,
+        "target 0.25 was missing from the prose until 2026-11-28",
+        haystack=report,
+    )
+    checker.text(
+        "the report derives the direction for BOTH exclusions",
+        "on `t100_s0`, institution 0 is out on the same rule", source,
+        "only t100_s2's was stated until 2026-11-28", haystack=report,
+    )
+    checker.text(
+        "the report says the excluded hub is not a data-poverty case",
+        "is not a data-poverty case", source,
+        "institution 0 holds the most training positives in 12 of 12 cells",
+        haystack=report,
     )
     members = summary[(summary.visibility_target == 1.0) & (summary.seed == 2)
                       & (summary.operating_point == "f1")
@@ -1108,6 +1190,81 @@ def uncommitted_session_b(checker: Checker) -> None:
         "50/56 is the union ceiling session B reported", 0.8928571, 50 / 56,
         "arithmetic", "50 / 56",
     )
+    for label, raw, claimed in (
+        ("union seed 0", 0.446, 0.4995), ("union seed 1", 0.536, 0.6003),
+        ("centralized five-seed", 0.679, 0.7605),
+    ):
+        checker.check(
+            f"{label}: raw / ceiling reproduces the relative value", claimed,
+            raw / (50 / 56), "arithmetic", f"{raw} / (50/56)", tol=1e-3,
+        )
+    # The calibration factor itself, as an INTERVAL rather than a point. It
+    # was measured - both numbers recorded on one run - and the committed
+    # pairs make it re-derivable here rather than on whoever's machine has
+    # backend/artifacts/phase4_dev/. 1.08 was the point estimate the README
+    # carried until 2026-11-28; the measured maximum is 1.074, so it sat
+    # marginally ABOVE the range it was supposed to summarise.
+    ratios = _cell_wall_ratios()
+    if ratios:
+        source = "docs/reference/phase4_chain_sample_wall_calibration.csv"
+        checker.check("wall-to-eval calibration, cells measured", 4,
+                      len(ratios), source,
+                      "the four isolated cells of the 1% sample dry run")
+        checker.check("wall-to-eval calibration, mean", 1.069,
+                      sum(ratios) / len(ratios), source,
+                      "mean of the four per-cell ratios", tol=1e-3)
+        checker.check("wall-to-eval calibration, lowest", 1.058, min(ratios),
+                      source, "t100_s0, the tightest cell", tol=1e-3)
+        checker.check("wall-to-eval calibration, highest", 1.074, max(ratios),
+                      source, "t050_s0, the loosest cell", tol=1e-3)
+        checker.check(
+            "the retired 1.08 point estimate sits above that range", "True",
+            str(1.08 > max(ratios)), source,
+            "why the two cells are now published as intervals",
+        )
+        # session B's two cells under the whole calibrated range, which is
+        # the form the conclusion is stated in: the 12 h limit is excluded
+        # at the unscaled sum and at the scaled one alike
+        for seed, summed, lo_min, hi_min in (
+            (0, 2568.51, 45.3, 46.0), (1, 2464.99, 43.5, 44.1),
+        ):
+            checker.check(
+                f"t100_s{seed} calibrated wall, lower end (minutes)", lo_min,
+                summed * min(ratios) / 60, source,
+                "the eval sum under the lowest measured ratio", tol=5e-3,
+            )
+            checker.check(
+                f"t100_s{seed} calibrated wall, upper end (minutes)", hi_min,
+                summed * max(ratios) / 60, source,
+                "the eval sum under the highest measured ratio", tol=5e-3,
+            )
+        unscaled = (2568.51 + 2464.99 + (2568.51 + 2464.99) / 2) / 3600
+        scaled = unscaled * max(ratios)
+        checker.check(
+            "two cells plus one in flight, UNSCALED sums (hours)", 2.1,
+            unscaled, source,
+            "the measured sums alone, with the cell in flight at their mean",
+            tol=2e-2,
+        )
+        checker.check(
+            "the same, at the top of the calibrated range (hours)", 2.25,
+            scaled, source,
+            "the conclusion has to hold across the range, not at a point; "
+            "the ~2.3 h once quoted came from the retired 1.08 estimate",
+            tol=1e-2,
+        )
+        checker.check(
+            "the 12 h session limit is excluded across the whole range",
+            "True", str(scaled < 12.0 and unscaled < 12.0), source,
+            "which is why the low-edge rule is the only cause that fits",
+        )
+    else:
+        checker.skip(
+            "wall-to-eval calibration", "1.058-1.074",
+            "docs/reference/phase4_chain_sample_wall_calibration.csv",
+            "the committed calibration pairs are missing, and so are the "
+            "development artifacts they were taken from",
+        )
 
 def session_c1(checker: Checker) -> None:
     """C1's gate evidence: outcome (a), and the cell that produced the

@@ -3381,8 +3381,9 @@ replacement plan opens with a **diagnostic session that costs seconds**
 ([§5n](backend/scripts/kaggle/run_on_kaggle.md)). **The discriminator is the
 per-cell wall time**, and it is recoverable from B's own cells: the
 `eval_seconds` column of each `*_institutions.csv`, summed over the eight
-institutions and scaled by **1.08** — the cell-wall-to-eval-sum ratio measured
-across all four cells of the sample dry run, where it ranged 1.05-1.11.
+institutions and scaled by the **measured cell-wall-to-eval-sum ratio**,
+**1.058-1.074** across the four isolated cells of the 1% sample dry run (see
+[the calibration](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range)).
 
 * per-cell **under ~1 h** → two cells plus part of a third cannot reach 12 h,
   so B stopped on the **low-edge rule**;
@@ -3390,30 +3391,99 @@ across all four cells of the sample dry run, where it ranged 1.05-1.11.
   **killed by the limit** and the 25-55 min estimate was 5-10× low.
 
 **SETTLED — it was the low-edge rule.** The derivation was run on B's own
-`*_institutions.csv` files rather than by re-measuring anything: summing
-`eval_seconds` over the eight institutions and scaling by 1.08 gives
+`*_institutions.csv` files rather than by re-measuring anything. The **only
+measured quantity** is the eval sum; everything in the right-hand columns is
+a **calibrated estimate**, because B's true per-cell wall clock was never
+recorded:
 
-| Cell | sum(`eval_seconds`) | × 1.08 | |
+| Cell | sum(`eval_seconds`), **measured** | calibrated wall, × 1.058-1.074 | |
 |---|---:|---:|---:|
-| `t100_s0` | 2,568.5s | **2,774.0s** | 46.2 min |
-| `t100_s1` | 2,465.0s | **2,662.2s** | 44.4 min |
+| `t100_s0` | **2,568.5s** | 2,717-2,759s | 45.3-46.0 min |
+| `t100_s1` | **2,465.0s** | 2,608-2,647s | 43.5-44.1 min |
 
-**Corrected 2026-11-28**: the two columns used to be one, headed
+**Corrected 2026-11-28, twice.** First, the columns used to be one, headed
 *sum(`eval_seconds`) × 1.08* but holding the **unscaled** sum beside the
-**scaled** minutes — so 2,568.5s was labelled a wall time and read against
-46.2 min, which is 2,774.0s. The minutes were right and the conclusion below
-is unchanged; only the seconds were mislabelled. Found by the cross-check
-when these figures became re-derivable, which is what that script is for.
+**scaled** minutes — so 2,568.5s was labelled a *wall time* and read against
+46.2 min, which is a different quantity. Second, **1.08 was a point estimate
+sitting just above the range it summarised**: the ratio is measured at
+**1.058-1.074** (mean 1.0687) and 1.08 exceeds its maximum, so the two cells
+are published as intervals and the word "wall time" is replaced by
+*calibrated estimate* throughout. The previous 46.2 and 44.4 min become
+**45.3-46.0** and **43.5-44.1**.
 
-Two finished cells plus one in flight is **~2.3 h**, so the 12 h limit is
-excluded and nothing else on the list fits the evidence. The second branch
+**The conclusion holds across the whole range, which is how it is now
+stated.** Two finished cells plus one in flight is **~2.10 h at the measured
+sums alone** and **~2.25 h at the top of the calibration**. The 12 h limit is
+excluded at every point in between, so the verdict does not depend on which
+estimate anyone writes down — and nothing else on the list fits the
+evidence. The second branch
 above is therefore wrong on both counts, and the diagnostic session written to
 test it is unnecessary: **the 25-55 min per-cell estimate was right**, not
-5-10× low, and the two measurements are 44-46 min, consistent to within 4%.
+5-10× low, and the two calibrated estimates are 43.5-46.0 min, consistent to
+within 4% of each other at either end of the range.
 
 That also removes the only reason the replacement plan was capped at three
-cells a session. 46 min a cell means 10 h of headroom is **13 cells**, so the
+cells a session. ~46 min a cell means 10 h of headroom is **13 cells**, so the
 ten remaining cells fit in far fewer sessions — see [§5n](backend/scripts/kaggle/run_on_kaggle.md).
+
+#### The 1.08 factor is a measurement, and is now published as a range
+
+Asked directly, 2026-11-28: **was 1.08 measured, or assumed?** Measured — and
+the session and both numbers are nameable.
+
+It comes from the **Phase 4 dry run on the 1% sample of 2026-11-16**
+(`scripts/run_phase4_chain.py --config configs/local.yaml`, `total_seconds`
+1,311.3), the one run where **both** quantities were recorded for the same
+cell: the isolated step's wall clock, from the chain payload's `timings`, and
+the sum of the eight per-institution `eval_seconds`, from that run's
+`phase4_isolated_institutions.csv`. Four cells, four pairs:
+
+| Cell | isolated step, wall | sum(`eval_seconds`) | ratio |
+|---|---:|---:|---:|
+| `t025_s0` | 75.5s | 70.44s | 1.0718 |
+| `t050_s0` | 70.5s | 65.64s | **1.0740** |
+| `t075_s0` | 70.5s | 65.79s | 1.0716 |
+| `t100_s0` | 66.2s | 62.60s | **1.0575** |
+
+Mean **1.0687**, range **1.0575-1.0740**. So **1.08 was a point estimate just
+above the maximum of the range it summarised**, and the previously stated
+range of *1.05-1.11* is not reproducible from anything in this repository or
+from the artifacts of either dry run. Both are retired in favour of the
+measured interval.
+
+**Three things follow, and they are why this is a section rather than a
+footnote.**
+
+**It is a calibrated estimate, not a wall time.** B's own per-cell wall clock
+was never recorded; what exists is the eval sum and a ratio measured on a
+different scale. Every figure derived this way now says so.
+
+**The calibration is measured on the 1% sample and applied to full-data
+cells.** That is a cross-scale borrow, and it is the weakest link in the
+derivation — not the spread of the ratio, which is tight, but the assumption
+that per-cell overhead scales the same way on 2M rows as on 20k. Stated,
+not quantified: nothing in the repository can quantify it, because no
+full-data cell's wall clock was recorded either.
+
+**The conclusion is robust to all of it.** Two cells plus one in flight is
+**2.10 h at the measured sums with no scaling at all** and **2.25 h at the
+top of the calibration**. The 12 h session limit is excluded at every point
+in that interval and would be excluded at five times the ratio, so the
+verdict — B stopped on the low-edge rule, not on the limit — does not rest
+on the calibration at all. A conclusion that survives the whole range of an
+uncertainty is better stated that way than pinned to whichever point estimate
+was written down first.
+
+**The evidence is committed now.** The four pairs are
+[`phase4_chain_sample_wall_calibration.csv`](docs/reference/phase4_chain_sample_wall_calibration.csv),
+so the ratio is re-derivable from the repository. It was not: the cross-check
+read `backend/artifacts/phase4_dev/`, which is gitignored, so that one figure
+passed or skipped depending on whose machine ran it — the same defect found
+and fixed for the dry-run figures on 2026-11-16, left in place here for one
+figure. The committed `phase4_chain_sample.json` cannot serve: it is the
+**2026-11-15** run (`total_seconds` 2,608.6) and carries the wall times but
+not the `eval_seconds`, and pairing the two files gives ratios of 1.7-2.8,
+which is a provenance error rather than a measurement.
 
 #### If it is the low-edge rule: why, when it was supposed to be impossible
 
@@ -3902,9 +3972,9 @@ Two institutions out of seven account for 98.8% of the cost.
   that a quotation which drops them is reporting a recall at an unstated and
   wildly varying price. Every union F1 figure in this README carries its cost.
 - **Cross-target comparison at the F1 point is confounded by cost and must
-  not be made.** `total_10` holds alert volume fixed by construction — 1.9 to
-  4.0 a day at every target, against a budget of 10 — and is the point that
-  supports a cross-target reading.
+  not be made.** `total_10` holds alert volume fixed by construction — 1.7 to
+  4.0 a day across all twelve cells, against a budget of 10 — and is the
+  point that supports a cross-target reading.
 - **Which points are primary does NOT change.** `f1` and `total_10` were
   designated in advance. Re-designating them now, on the strength of a result,
   is exactly the post-hoc move the pre-registration exists to prevent. The F1
@@ -4053,10 +4123,12 @@ The two primary points, as pooled means over all institutions, test split,
 8 everywhere else, so a down-the-column reading of `f1` is a comparison across
 panels — the consequence recorded on 2026-11-18, now visible in the report it
 was written for. And the union `f1` column's cost spans a factor of
-[5 to 54](#known-limitations-and-open-questions) across targets, so it does not support a
+[5.2 to 54.4](#known-limitations-and-open-questions) across targets, so it does not support a
 cross-target reading either. `total_10` is the point that does, on both
 numbers: volume-matched by construction, 1.7 to 4.0 alarms a day at every one
-of the twelve cells.
+of the twelve cells. The report states all four targets' prices and both
+exclusion derivations as of 2026-11-28; it stated two targets and one
+exclusion when C3 wrote it.
 
 #### The full-data run, sessions A to C3: the plan, and what each returned
 
@@ -4126,6 +4198,10 @@ rather than the run.
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
 | 2026-11-28 | **The twelve-cell report is filed under the PLAIN `phase4_isolated.*` names**, which is what C1's and C2's session-scoped names were reserved for | It is the stage 4.1 result rather than one session's evidence, and every existing pointer to "the report" — `phase4_crosscheck.md`, the run sheet's §5n, the artifacts index — was written against the plain names. The session-scoped files stay: they are the evidence for the gate verdict and for C2's two findings, and they are what `assembly_path` re-derives the reload path from | `docs/reference/phase4_isolated.*`; §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
+| 2026-11-28 | **The report's two incomplete prose blocks are rewritten, in the generator and in the committed report identically.** The union-cost claim now states all **four** targets and the factor **5.2-54.4** over them, where it stated two targets and 24-54; the exclusion-direction derivation now covers **both** excluded cells, where it covered `t100_s2` only. No figure in any table or CSV moves, and no evaluation was re-run | Both were the same defect: prose written for one instance of a case that has two. Target 0.25 was missing and `t025_s0` at **252.6** a day falls outside the range the prose gave, so the stated range excluded a real cell; and `t100_s0` institution 0 is the same 7/8 scaling, **0.0663 → 0.0580** on test and 12.5% relative on every split, unstated. The report now also says that **`t100_s0`'s excluded institution is the hub** — most training positives in 12 of 12 cells, 44% above the panel mean — whose validation oracle still reached no campaign, because a reader who is not told that assumes the exclusion was a data-poverty case and has the mechanism backwards. Two figures emerge that the two-target version hid: the price is unstable **within** a target (0.25 spans 4.7x), and the isolated floor at target 1.0 is overstated in two of its three cells rather than one | `command_evaluate_isolated`'s report writer; `docs/reference/phase4_isolated.md`; `verify_phase4_crosscheck.py` section `twelve_cell_report` |
+| 2026-11-28 | **The 1.08 wall-time factor was MEASURED, is now published as the interval it was measured over, and its evidence is committed.** The session: the 1% sample dry run of 2026-11-16 (`total_seconds` 1,311.3), the one run that recorded both an isolated step's wall clock and the sum of its eight `eval_seconds`. Four pairs, ratios **1.0575-1.0740**, mean **1.0687**, committed as `phase4_chain_sample_wall_calibration.csv`. Session B's two cells become **calibrated estimates** of 45.3-46.0 and 43.5-44.1 min, not wall times | 1.08 was a point estimate **above the maximum** of its own range, and the previously stated range of 1.05-1.11 is not reproducible from any artifact; both are retired. The factor is also measured on the 1% sample and applied to full-data cells, which is a cross-scale borrow that nothing in the repository can quantify, because no full-data cell's wall clock was recorded either — stated rather than hidden. **The conclusion is stated across the whole range because it survives all of it**: two cells plus one in flight is 2.10 h at the unscaled sums and 2.25 h at the top of the calibration, so the 12 h limit is excluded at every point between, and the verdict does not rest on the calibration at all. Before this the cross-check read the factor from gitignored `backend/artifacts/phase4_dev/`, so that one figure passed or skipped depending on whose machine ran it — the same defect fixed for the dry-run figures on 2026-11-16, left in place for one figure | §[the 1.08 factor](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `_cell_wall_ratios` |
+| 2026-11-28 | **REGRESSION, found and reverted: four cross-check checks were dropped when `uncommitted_session_b` was rewritten.** Replacing that function by its line range removed its tail — the wall-to-eval calibration check and the three raw ÷ ceiling arithmetic identities — and the count still rose, from 167 to 258, so nothing in the output said anything was missing | A rising total hides a removal, which is the whole difficulty: 87 checks were added and 6 names disappeared, 2 of them renames. Found by diffing the check names between the two commits rather than the counts, which is now the thing to do whenever a section is replaced wholesale. All four are restored and the calibration one is strengthened into five interval checks. **A count is not a coverage measure**; the names are | `uncommitted_session_b`; the name diff between `2693314` and `55f57af` |
+| 2026-11-28 | **KNOWN GAP, not fixed: a cross-check section that RAISES is not reported as a failure — it aborts the run.** The section calls in `main()` are unguarded, so an exception kills the current section, every later section and the summary line. Exit code is 1, the same as a FAIL, and the only signal is a traceback and the **absence** of the `N passed, M failed` line | A check that dies is not distinguishable from a suite that never ran it by exit code alone, and every check after the crash point is silently not run. This was not hypothetical: one of 2026-11-28's new checks crashed rather than failed on a missing flag, and it only surfaced because it was run deliberately against mutated inputs. The fix is to wrap each section call and record the exception as a FAIL row naming the section, so the summary still prints and the count still drops. Logged for the next change to this script, with no code today at the user's instruction | `main()` in `verify_phase4_crosscheck.py` |
 | 2026-11-28 | **The cross-check covers the twelve-cell report: 81 new checks, and the skip list is empty for the first time.** New section `twelve_cell_report` over the nine committed files, covering every figure the report's own prose quotes, the D6 rename, both exclusions and the degeneracy count each cell publishes. `uncommitted_session_b` now re-derives session B's ten figures instead of listing them | Three of the four were unreachable until the report existed, and the fourth — the published degeneracy count — is the 2026-11-18 near-miss, where the corrected count reached the computation and not the report; this checks the **published** value rather than the helper. Verified by reinstating twelve defects one at a time against a copy of `docs/reference/`: every one turns at least one check red, from 1 (an exclusion with a reachable validation campaign, which only the set-equality check sees) to 8 (the D6 rename skipped). A skipped figure is a figure the README asserts on trust, and that list is now empty: **258 passed, 0 failed, 0 skipped**, up from 167/0/10 | §[5d](docs/reference/phase4_crosscheck.md); `verify_phase4_crosscheck.py` sections `twelve_cell_report` and `uncommitted_session_b` |
 | 2026-11-28 | **CORRECTED: session B's per-cell figure was the sum of `eval_seconds`, not the wall time it was labelled.** `t100_s0` read *2,568.5s (46.2 min)* in the README, the run sheet and the cross-check table; 2,568.5s is the unscaled sum and 46.2 min is that sum scaled by 1.08, which is **2,774.0s**. Now stated as two numbers, and both are pinned along with the minutes | Found by the cross-check on its first run over the twelve-cell report, which is exactly when a figure that was asserted on trust becomes re-derivable. The minutes were right and the conclusion is unchanged — two cells plus one in flight is still ~2.3 h, so the 12 h limit is still excluded and the low-edge rule is still the only cause that fits. What was wrong was a label on a quantity, which is the kind of defect only re-derivation finds: nothing about *2,568.5s (46.2 min)* looks wrong until someone divides | §[session B stopped on the low-edge rule](#session-b-produced-2-of-6-cells-and-what-that-means--2026-11-16); `uncommitted_session_b` |
 | 2026-11-28 | **Nine of the report's ten files are committed, the full outcome rows among them.** Only `phase4_isolated_complete.tar.gz` is gitignored. **This is the convention, not a break with it: the authoritative report's full rows are tracked.** An earlier instruction in this session to leave `phase4_isolated_outcomes.csv` out, and the entry here that recorded it as a deliberate divergence, were both written on an unchecked premise — that `docs/reference/` ignored outcome rows — and that premise was wrong: C1's and C2's `_outcomes.csv` were already tracked | The 23 MB buys the only per-campaign evidence there is: which campaign each institution detected at each tau, which is what a lead-time, a relative-recall or a counterfactual re-derivation has to be taken from. The 2026-11-18 union proposal was recomputed from outcome rows, and could not have been without them. The tarball is excluded on a different ground entirely — it is a `.tar.gz` of the nine files now tracked individually, so committing it would store each of them twice. **Established before this was written, not assumed:** the twelve-cell file is an exact superset of both legacy files. Merged on the natural key, all 9,796 of C1's rows and all 59,724 of C2's matched 1:1 with no row on either side unmatched, and every field agrees except `duration_h`, which differs by **1 ULP** (max 2.8e-14 absolute, 1.5e-16 relative) in 124 of C1's rows and 756 of C2's, because `pd.read_csv` on the reload path does not round-trip that value bit-exactly. `duration_h` is a campaign property no metric reads. The same holds for the other six file kinds, where C2's are identical field for field and C1's differ only in the two intended assembly corrections. **So C1's and C2's artifacts are now legacy rather than independent evidence**, and `verify_phase4_crosscheck.py`'s one outcome-reading check could be repointed at the twelve-cell file. It is deliberately **not** repointed yet | `.gitignore`; §[Repository structure](#repository-structure); §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
@@ -4938,6 +5014,7 @@ project-root/
       phase4_chain_sample.{md,json}   the Phase 4 dry run on the 1% sample, DEVELOPMENT ONLY: evidence the chain runs end to end and its checks hold
       phase4_compare_sample.csv       every paired contrast from that dry run, with its denominators and seed-noise flags (sample, not a result)
       phase4_compare_sample_headline.csv  the primary-point view of the same
+      phase4_chain_sample_wall_calibration.csv  the four (step wall, summed eval_seconds) pairs behind the 1.058-1.074 calibration: DEVELOPMENT ONLY, and the only evidence any derived per-cell wall figure rests on
       --- phase 4 stage 4.1, session C1 (2026-11-18): the gate evidence ---
       phase4_isolated_c1_t100_s2.{md,json}  the one cell C1 evaluated, and the validation tau curves behind outcome (a)
       phase4_isolated_c1_t100_s2_taus.csv   the chosen taus, f1_best_value and f1_degenerate per institution
@@ -6742,12 +6819,15 @@ is recorded here rather than in the suite.
   measured ceiling, and stage 4.1 is what measures the real one.
 - **The union's F1 point is priced differently at every visibility target, so
   a cross-target reading of it is confounded by cost and is not made.**
-  Measured on the full data 2026-11-18: the union's F1 point costs
-  **1,321-2,119 false alarms a day at target 1.0** against **39-87 at targets
-  0.75 and 0.50** — a factor of 15 to 54, and 24 to 54 against the one
-  target-1.0 cell whose artifacts are committed — for union recall in the
-  same 0.50-0.63 range at all three. The recall numbers therefore look
-  comparable and are not. The cause is the target-1.0 starvation regime: an
+Measured over all twelve cells: the union's F1 point costs
+  **1,321-2,119 false alarms a day at target 1.0** against **39-75 at 0.75,
+  61-87 at 0.50 and 53-253 at 0.25** — a factor of **5.2 to 54.4** between
+  target 1.0 and the rest — for union recall in the same 0.45-0.70 band at
+  every target. The recall numbers therefore look comparable and are not.
+  **The price is not stable within a target either**: target 0.25 spans
+  **4.7x** across its three seeds (252.6 a day at `t025_s0` against 53.3 at
+  `t025_s2`), 0.75 spans 1.9x and target 1.0 itself 1.6x, so no single number
+  stands for a target's cost. The cause is the target-1.0 starvation regime: an
   institution that sees almost nothing has a nearly flat validation F1 curve
   and is handed a very permissive threshold — 0.05 at `t100_s2` institution
   1, where it alone raises 1,956 of the union's 2,119 summed alarms a day —
@@ -6902,6 +6982,82 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-28 (the report's prose catches up with its own rows; the 1.08
+  factor becomes an interval; four dropped checks restored)** — no evaluation
+  re-run, no figure in any table or CSV moved. The cross-check goes from
+  **258** to **290 passed, 0 failed, 0 skipped**.
+
+  **The report's union-cost claim now states all four targets.** It read
+  *"1,321-2,119 at target 1.0 against 39-87 at targets 0.75 and 0.50 - a
+  factor of 24 to 54"*; target 0.25 was missing and `t025_s0` at **252.6** a
+  day falls outside the range given. Re-derived over all twelve cells:
+  **1,321-2,119** at 1.0, **39-75** at 0.75, **61-87** at 0.50, **53-253** at
+  0.25, a factor of **5.2 to 54.4**, for union recall in the same 0.45-0.70
+  band throughout. Two things the two-target version hid are now stated: the
+  price is unstable **within** a target — 0.25 spans **4.7x** across its
+  seeds, 0.75 spans 1.9x, 1.0 itself 1.6x — so no single number stands for a
+  target's cost.
+
+  **And the exclusion-direction derivation now covers both excluded cells.**
+  It covered `t100_s2` only. `t100_s0` institution 0 is the same 7/8 scaling:
+  **0.0663 → 0.0580** on test, 0.0659 → 0.0577 on validation, 0.0395 →
+  0.0345 on stress, **12.5% relative on every split**. So the isolated floor
+  at target 1.0 is overstated in **two of its three cells**, by a known and
+  identical factor. The report also now says that `t100_s0`'s excluded
+  institution **is the hub** — the dataset's largest bank by construction,
+  most training positives in 12 of 12 cells, 44% above the panel mean — whose
+  validation oracle still reached no campaign. A reader not told that assumes
+  a data-poverty case and has the mechanism backwards: what target 1.0
+  concentrates is a campaign's edges, not volume, and the hub is not exempt
+  from being on the wrong side of that. Both rewrites went into the
+  **generator and the committed report identically**, so the next run writes
+  what is published.
+
+  **The 1.08 wall-time factor: measured, and now published as the interval it
+  was measured over.** Asked directly, answered from the artifacts. The
+  session is the 1% sample dry run of **2026-11-16** (`total_seconds`
+  1,311.3), the one run that recorded both quantities for the same cell — the
+  isolated step's wall clock and the sum of its eight `eval_seconds`. Four
+  pairs, ratios **1.0575-1.0740**, mean **1.0687**. So 1.08 was a point
+  estimate **above its own maximum**, and the previously quoted range of
+  1.05-1.11 is not reproducible from any artifact; both are retired. Session
+  B's two cells are now **calibrated estimates** — 45.3-46.0 and 43.5-44.1
+  min, not 46.2 and 44.4 — because B's true per-cell wall clock was never
+  recorded. The four pairs are committed as
+  `phase4_chain_sample_wall_calibration.csv`, since the cross-check had been
+  reading them from gitignored `backend/artifacts/phase4_dev/`, so that one
+  figure passed or skipped depending on whose machine ran it.
+
+  **The conclusion is now stated across the range, because it survives all of
+  it**: two cells plus one in flight is **2.10 h at the unscaled sums** and
+  **2.25 h at the top of the calibration**, and the 12 h session limit is
+  excluded at every point between — it would be excluded at five times the
+  ratio. The verdict that B stopped on the low-edge rule does not rest on the
+  calibration at all. Also stated and not quantified: the ratio is measured
+  on the 1% sample and applied to full-data cells, which nothing in the
+  repository can check, because no full-data cell's wall clock was recorded
+  either.
+
+  **A regression of my own, found and reverted.** Rewriting
+  `uncommitted_session_b` by line range on 2026-11-27 removed its tail — the
+  calibration check and three `raw ÷ ceiling` arithmetic identities — and the
+  **total still rose**, 167 to 258, so nothing in the output said anything
+  had gone. Found by diffing the check **names** between the two commits
+  rather than the counts: 87 added, 6 names gone, 2 of those renames. All
+  four are restored, and the calibration one is strengthened into five
+  interval checks. A count is not a coverage measure; the names are.
+
+  **One gap logged and deliberately not fixed:** a section that raises is not
+  reported as a failure. The section calls in `main()` are unguarded, so an
+  exception kills the section, every later section and the summary line —
+  exit code 1, the same as a FAIL, with the only signal being a traceback and
+  the *absence* of the count. One of this week's new checks did exactly that
+  on a missing flag. Logged for the next change to this script.
+
+  Verification: `verify_phase4_crosscheck.py` **290 passed, 0 failed, 0
+  skipped**; the twelve reinstated bugs still all go red; backend **471
+  passed, 25 skipped**; README anchors and relative links clean.
 
 - **2026-11-28 (the cross-check covers the twelve-cell report, and the skip
   list is empty)** — `verify_phase4_crosscheck.py` goes from **167 passed, 0
@@ -7424,7 +7580,7 @@ Tagged points in the repository, newest first. Check one out with
   stage 4.1 cells are re-planned from measured timings.
 
   *Why B stopped: settled from its own output.* Summing `eval_seconds` over
-  each finished cell's eight institutions and scaling by the measured 1.08
+  each finished cell's eight institutions and scaling by the measured ratio
   cell-wall ratio gives `t100_s0` = 2,774.0s (**46.2 min**) and `t100_s1` =
   2,662.2s (**44.4 min**), from eval sums of 2,568.5s and 2,465.0s.
   (Corrected 2026-11-28: the sum and the scaled wall were quoted as one

@@ -1,0 +1,5 @@
+cell,n_institutions,isolated_step_wall_seconds,summed_eval_seconds,ratio,scope,run_total_seconds
+t025_s0,8,75.5,70.44,1.071834,1pct_sample_dry_run,1311.3
+t050_s0,8,70.5,65.64,1.07404,1pct_sample_dry_run,1311.3
+t075_s0,8,70.5,65.79,1.071591,1pct_sample_dry_run,1311.3
+t100_s0,8,66.2,62.6,1.057508,1pct_sample_dry_run,1311.3

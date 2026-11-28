@@ -336,7 +336,10 @@ check red:
 **What this section found on its first run.** Two figures the README and the
 run sheet had carried since 2026-11-16 were mislabelled: `t100_s0`'s per-cell
 wall time read **2,568.5s (46.2 min)**, but 2,568.5s is the *unscaled* sum of
-`eval_seconds` and 46.2 min is the sum *scaled* by 1.08, which is 2,774.0s.
+`eval_seconds` while 46.2 min is a *scaled* figure. And 1.08 itself was a
+point estimate above the maximum of the range it summarised — the ratio is
+measured at **1.058-1.074** — so the two cells are now published as
+**calibrated estimates** of 45.3-46.0 and 43.5-44.1 min.
 The minutes were right, the conclusion drawn from them is unchanged, and the
 seconds were a different quantity wearing the same label. Both are corrected,
 and both numbers are now pinned separately along with the minutes. A figure
@@ -374,12 +377,27 @@ B's hand-off and is now pinned — the **`f1`** point, test split, subset `all`
 — and **seed 2** is still absent from them because B stopped before reaching
 it; C1 evaluated that cell instead.
 
-The two timings are the figures that settled **why** B stopped: at 44-46
-minutes a cell, two cells plus one in flight is ~2.3 h, which excludes the
-12 h session limit and leaves the low-edge F1 tau rule as the only cause that
-fits. The 1.08 ratio between a cell's wall time and the sum of its
-per-institution `eval_seconds` is itself from the committed dry run, where it
-ranged 1.05-1.11 across four cells.
+The two timings are the figures that settled **why** B stopped. Only the eval
+sums are measured; B's true per-cell wall clock was never recorded. The
+calibration factor comes from the 1% sample dry run of **2026-11-16**, the
+one run that recorded both the isolated step's wall clock and the summed
+per-institution `eval_seconds` for the same cell — four pairs, ratios
+**1.0575-1.0740**, mean **1.0687**, committed as
+`phase4_chain_sample_wall_calibration.csv` and checked here as an interval
+rather than a point. The previously quoted 1.08 is above that maximum and the
+previously quoted range of 1.05-1.11 is not reproducible from any artifact;
+both are retired.
+
+**The conclusion is stated across the range, because it survives all of it**:
+two cells plus one in flight is **2.10 h at the unscaled sums** and **2.25 h
+at the top of the calibration**, so the 12 h session limit is excluded at
+every point in between and the low-edge F1 tau rule remains the only cause
+that fits. Three checks pin exactly that.
+
+Note the provenance trap the helper now documents: the committed
+`phase4_chain_sample.json` is the **2026-11-15** run and carries the wall
+times but not the `eval_seconds`, so pairing it with the later run's CSV gives
+ratios of 1.7-2.8. A ratio is only a ratio within one run.
 
 **The committed twelve-cell files are an exact superset of C1's and C2's.**
 Established 2026-11-28 by merging on the natural key: every legacy row matched
