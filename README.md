@@ -4200,6 +4200,10 @@ rather than the run.
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
 | 2026-11-28 | **The twelve-cell report is filed under the PLAIN `phase4_isolated.*` names**, which is what C1's and C2's session-scoped names were reserved for | It is the stage 4.1 result rather than one session's evidence, and every existing pointer to "the report" — `phase4_crosscheck.md`, the run sheet's §5n, the artifacts index — was written against the plain names. The session-scoped files stay: they are the evidence for the gate verdict and for C2's two findings, and they are what `assembly_path` re-derives the reload path from | `docs/reference/phase4_isolated.*`; §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
+| 2026-11-28 | **The 0.0357 decision threshold is named a RESOLUTION floor, not a seed-noise floor: it is 2/56, two campaigns, twice the smallest difference campaign recall can express.** The Phase 3 five-model-seed coincidence is recorded separately, as is 4.1's own across-seed spread | Campaign recall is `k / 56`, so the smallest expressible difference is **1/56 = 0.0179** and the floor is two of them — no estimation needed. It also equals the Phase 3 five-model-seed spread exactly, because that spread was **37, 39, 37, 39, 38 of 56** campaigns and any spread in a 1/56-quantised metric is a whole number of campaigns; the two readings are the same number written twice. **But the code's `SEED_NOISE_FLOOR` names a provenance that does not transfer to Phase 4**, which fixes model seed 0 and varies the *visibility assignment* instead, so the Phase 3 quantity is held invisible here. The corroboration that does come from Phase 4's own seeds is 4.1's across-seed spread of the pooled `total_10` mean — **0.0134 / 0.0223 / 0.0357 / 0.0223** at targets 1.0 / 0.75 / 0.50 / 0.25 — so the floor sits **at the top of the observed spread**. For a paired Δ it is deliberately **conservative**: those spreads carry assignment variance, and a paired difference is taken within a seed, where both arms share the assignment, the views, the ceilings and the boosters, so that variance cancels from the difference but not from the spreads. Erring that way can only call a real effect inconclusive, never the reverse | §[4a](#4a-what-the-00357-floor-is-and-what-it-is-not); `compare.SEED_NOISE_FLOOR`; `evaluate_baseline.csv` |
+| 2026-11-28 | **TICKET, not done: rename `SEED_NOISE_FLOOR` and `below_seed_noise_floor` to say *resolution floor*.** To be done with 4.2's reporting code, not in a proposal | The name asserts the number was estimated from the seeds this phase varies, and it was not — it was estimated from Phase 3's **model** seeds, which Phase 4 holds at 0. The number itself does not change, and nor does any result; only the claim the column name makes about where it came from | `federation/compare.py` |
+| 2026-11-28 | **Equal averaging weights are kept for a second and stronger reason than 'unweighted is untuned': any weighting requires the institutions to disclose training statistics, which D2's coordination does not grant** | The question is the first a reader will ask, because **institution 0 holds 44% more training positives than the panel mean** — the most in 12 of 12 cells — on 2% more rows, so an unweighted mean looks like it is discarding information. But weighting by `n_positive` publishes every institution's laundering-positive count, a **label-derived** figure, and weighting by `n_rows` publishes its volume. The condition's invariant is that models move and data does not; a weight vector computed from eight institutions' label counts is a second channel, and a condition that needs it is not the FedAvg analogue. `train_isolated.csv` carries those counts — which is why 44% can be quoted — but that is the researcher's view of a simulation, not something an institution in the condition is modelled as knowing. Reported instead: the hub's own paired difference sits in the per-institution sign count like any other, so 'averaging helps the thin and hurts the hub' is directly visible | §[3a](#3a-equal-weights-and-why-not-weighted-by-positives-or-rows); D2; `train_isolated.csv` |
+| 2026-11-28 | **CONFIRMED against the code, not assumed: `fedavg` implements §1's order exactly — mask first, featurise once, eight predicts, per-edge mean, then threshold and cluster downstream. One runtime conditional is named, and NO code has to change before 4.2 runs** | Read rather than inferred: `averaged_scorer` wraps `isolated.masked_scorer`, which slices the visible rows and hands only those to the inner scorer; `predict_window_multi` returns an (8, n_visible) matrix and `.mean(axis=0)` takes the per-edge mean; the scatter back is 4.1's own code; thresholding, components and matching are all downstream. **The conditional**: `build_window_features_multi` shares the raw featurisation only when `vocabularies_agree(specs)`, and each institution's spec is fitted on its **own view**, so agreement is an empirical property of the data. Measured on the 1% sample at all four targets: all eight views carry all 15/15/7 values, so the fast path is the one the 1.03-1.12 ratio was timed on. Full-data agreement is more likely still — thickening a view can only add vocabulary — but unproven, since the 96 specs live with the boosters on Kaggle. If it failed, the fallback is **bit-identical** but up to ~8x the featurisation cost, which would break the 8.5-10.3 h estimate; the mitigation is one run-sheet line printing `vocabularies_agree` in D1's pre-flight, and no code. **The 'no code changed' status survives**: since the ratio was measured, no commit touches `fedavg.py`, `xgb_baseline.py` or `features.py`, and the one touching `isolated.py` (`531c9d1`) changed reporting downstream of scoring, not the compute path | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `fedavg.averaged_scorer`; `features.vocabularies_agree` |
 | 2026-11-28 | **PROPOSED, NOT RUN: stage 4.2's full-data run, with its outcomes pre-registered.** 12 cells, no training (session A's 96 boosters reused), **8.5-10.3 h** over **two sessions of six cells** cut at the target boundary, **exit 3 expected**. Thresholds stay **K local taus**, not one global tau on the averaged score. `total_10` stays primary | Written before anything runs so the framing cannot follow the number. Three answers that were in code but not in prose: the averaged quantity is the **per-edge score**, averaged over all eight boosters inside one institution's masked view, **before** clustering; **nothing abstains** — every booster scores every edge in `i`'s view, including boosters that cannot see it, which is what makes it FedAvg rather than 4.1; and a global tau is rejected on three grounds, the binding one being that six of seven operating points are per-institution alert budgets a global tau cannot meet. Pre-registered: **works** = mean paired Δ recall at `total_10` above **+0.0357** (the seed-noise floor, 2 campaigns of 56) in most cells with a consistent sign and no higher realised cost; **does not work** = inside that floor, which was declared an expected outcome on 2026-11-14 because the union's ceiling already equals the centralized one; **harmful** = below −0.0357, a real result since seven of eight boosters never saw `i`'s edges; **mis-specified** = six named conditions, among them a ceiling differing between arms or the two `VAL_UNREACHABLE` exclusions failing to recur, since reason (D) is oracle-driven and no scorer may touch it. **And the target-1.0 framing is fixed in advance**: all five degenerate curves and both exclusions sit at target 1.0, so if the benefit concentrates there the claim is *"score averaging compensates for starvation"*, not *"score averaging works"* | §[stage 4.2's full-data run](#stage-42s-full-data-run--proposed-2026-11-28-not-run); `federation/fedavg.py`; `federation/compare.py` |
 | 2026-11-28 | **The cross-check now compares the check NAMES it ran against a committed manifest, and fails on any difference in either direction.** `scripts/verify_phase4_crosscheck_manifest.txt` lists all **292** expected names by section. A manifested name that did not run is a FAIL; a name that ran unmanifested is a FAIL. `--write-manifest` regenerates it, and refuses to write from a crashed run | **One mechanism closes both of the day's logged gaps.** The crash gap: a section that raises takes its own checks and every later section's with it, and the old output was a traceback with no summary — indistinguishable from a suite never asked to run them. Now one guard around the section sequence lets the audit run, so the output names the section that raised AND every check lost with it. The `55f57af` regression: four checks were deleted while 87 were added, the total rose, and nothing said anything was gone. Now a deletion fails unless the manifest is edited in the same commit, which puts the removal in the diff where a reviewer sees it. Adding a check costs a manifest line as well as the check, and that friction is the point. **Verified both ways**: deleting *t100_s2 publishes the panel denominator* gives `290 passed, 1 failed` naming exactly that check; making `twelve_cell_report` raise gives `163 passed, 2 failed` — one FAIL naming the section and its exception, one naming **128** missing checks, which is `twelve_cell_report`'s 98 plus `uncommitted_session_b`'s 30. **A count is not a coverage measure; the names are** | `scripts/verify_phase4_crosscheck_manifest.txt`; `manifest_audit` and `main()` |
 | 2026-11-28 | **The report's two incomplete prose blocks are rewritten, in the generator and in the committed report identically.** The union-cost claim now states all **four** targets and the factor **5.2-54.4** over them, where it stated two targets and 24-54; the exclusion-direction derivation now covers **both** excluded cells, where it covered `t100_s2` only. No figure in any table or CSV moves, and no evaluation was re-run | Both were the same defect: prose written for one instance of a case that has two. Target 0.25 was missing and `t025_s0` at **252.6** a day falls outside the range the prose gave, so the stated range excluded a real cell; and `t100_s0` institution 0 is the same 7/8 scaling, **0.0663 → 0.0580** on test and 12.5% relative on every split, unstated. The report now also says that **`t100_s0`'s excluded institution is the hub** — most training positives in 12 of 12 cells, 44% above the panel mean — whose validation oracle still reached no campaign, because a reader who is not told that assumes the exclusion was a data-poverty case and has the mechanism backwards. Two figures emerge that the two-target version hid: the price is unstable **within** a target (0.25 spans 4.7x), and the isolated floor at target 1.0 is overstated in two of its three cells rather than one | `command_evaluate_isolated`'s report writer; `docs/reference/phase4_isolated.md`; `verify_phase4_crosscheck.py` section `twelve_cell_report` |
@@ -4467,6 +4471,69 @@ So **clustering is after the averaging, on the averaged score, inside the
 institution's own view**. There is no cross-institution clustering anywhere in
 4.2, and no averaging of anything downstream of a threshold.
 
+##### 1a. CONFIRMED: the implementation is that order, with one conditional
+
+Checked against the code rather than assumed, because the 1.03-1.12 runtime
+ratio is only meaningful if the thing timed is the thing described.
+
+**Step for step, §1's order is what runs.** `fedavg.averaged_scorer` wraps
+`isolated.masked_scorer`, which computes the positional visibility mask over
+the global window rows, slices `visible = window_transactions[mask]`, and
+hands **only those rows** to the inner scorer — so the mask is applied
+first, before any model sees anything. The inner scorer calls
+`xgb_baseline.predict_window_multi(boosters, visible, t)`, which featurises
+the visible window through `features.build_window_features_multi` and returns
+an `(8, n_visible)` matrix, then takes `.mean(axis=0)` — the per-edge mean
+over the eight boosters. `masked_scorer` scatters that back into a
+zero-filled array in the global window's own row order. Thresholding,
+component extraction and campaign matching all happen **downstream**, in the
+same evaluation code 4.1 uses, after the scorer has returned. Nothing is
+averaged after a threshold and nothing is clustered before the average.
+
+**The one conditional, and it is a runtime conditional rather than a
+numerical one.** `build_window_features_multi` shares the raw featurisation
+across the eight boosters **only when `features.vocabularies_agree(specs)`**
+— when all eight specs carry identical payment-currency, receiving-currency
+and payment-format vocabularies. When they do not, it falls back to
+featurising once per spec. The fallback returns **bit-identical** matrices, so
+no number changes either way; what changes is the cost, from roughly one
+featurisation per window to eight.
+
+**That matters because each institution's spec is fitted on its own view.**
+`fit_feature_spec` builds each vocabulary as the sorted unique values present
+in that institution's training windows, so agreement across the eight is an
+**empirical property of the data**, not a design guarantee.
+
+**Measured on the 1% sample, at all four targets, seed 0: the eight views
+agree.** Every view carries all 15 payment currencies, all 15 receiving
+currencies and all 7 payment formats, so `vocabularies_agree` is true and the
+fast path is the one the 1.03-1.12 ratio was measured on. On the full data
+each view holds ~37x more rows, so agreement is *more* likely, not less — a
+vocabulary is missed by a view only when a value never appears in it, and
+thickening the view can only add values. **But it is not proven for the full
+data**, because the 96 full-data specs live with the boosters on Kaggle.
+
+**Named now rather than discovered in session D1.** If the full-data specs
+disagree, the ratio above is wrong by up to ~8x on the featurisation half and
+the 8.5-10.3 h estimate does not hold. The mitigation costs one line in the
+run sheet and no code: print
+`features.vocabularies_agree([m.spec for m in models.values()])` per cell in
+D1's pre-flight, beside the scope assertions, so which path the run will take
+is known in the first minute instead of inferred from the clock at hour four.
+`vocabularies_agree` is already public API and already has a test pinning the
+two paths to bit equality.
+
+**No code has to change before 4.2 runs, and the "no code changed" status
+survives.** Since the ratio was measured on 2026-11-16, `git log` shows **no
+commit touching** `fedavg.py`, `xgb_baseline.py` or `features.py`, and exactly
+one touching `isolated.py` — `531c9d1`, which added `high_edge_reason` and
+widened `degenerate_summary`'s denominator. Both are **reporting** changes
+downstream of scoring; neither touches `masked_scorer`, the scorer path or the
+featurisation, so the per-edge compute path is unchanged from the one that was
+timed. What `531c9d1` does change is that 4.2's cells will carry the
+three-reason exclusion split and the panel denominator, which is the intended
+behaviour and costs nothing measurable.
+
 ##### 2. What an institution contributes for an edge it cannot see
 
 **All eight boosters score every edge in institution `i`'s view, including
@@ -4504,9 +4571,8 @@ exactly what makes **4.2 − 4.1 a measurement of scoring alone**.
 **Frozen before the first fit** (none of it is touched by 4.2): the visibility
 assignment and its three seeds; K = 8; L = 48; the 22-point tau grid and its
 top; the seven operating points with **`f1` and `total_10` primary**; equal
-averaging weights, with no weighted variant (D2 — unweighted is *untuned*, and
-fitting a weighting would hand this arm an advantage the isolated floor never
-had); the degeneracy epsilon 0.01; the matching rule; the 6-hour detection
+averaging weights, with no weighted variant (D2, and see §3a); the
+degeneracy epsilon 0.01; the matching rule; the 6-hour detection
 grid and the campaign deadlines; and **the boosters themselves**, since 4.2
 retrains nothing and reuses session A's 96.
 
@@ -4536,6 +4602,46 @@ identical to 4.1's**, point for point, so a paired 4.2 − 4.1 difference at
 `total_10` is a difference in detection at a matched alert volume rather than
 a difference in how many alerts each arm raised.
 
+##### 3a. Equal weights, and why not weighted by positives or rows
+
+This is the first thing a reader will ask, because **institution 0 holds 44%
+more training positives than the cross-institution mean** — the most in 12 of
+12 cells — on only 2% more rows. An average that treats its booster as
+interchangeable with the thinnest institution's looks like it is discarding
+information, and a weighting by `n_positive` or `n_rows` looks like the
+obvious fix.
+
+**Two reasons it is not taken, and the second is the binding one.**
+
+* **Unweighted is untuned.** Any weighting is a quantity someone chooses, and
+  choosing it on validation performance would fit this arm against the
+  measurement it is about to be judged on. The isolated floor was never given
+  that, so a weighted 4.2 would beat 4.1 partly because it had an extra fit,
+  and the paired difference would stop being a measurement of score averaging.
+* **Any weighting requires the institutions to disclose training statistics,
+  and D2's coordination does not include that.** Weighting by positives means
+  every institution publishes its laundering-positive count; by rows, its
+  volume. Both are exactly the figures a bank treats as confidential, and both
+  are *derived from the labels* in the first case. The condition's invariant is
+  that **models move and data does not** — a booster is the only thing that
+  crosses an institution boundary. A weight vector computed from eight
+  institutions' label counts is a second channel, and a condition that needs
+  it is not the FedAvg analogue but a different and more permissive one.
+
+`train_isolated.csv` does carry those counts, which is why the 44% figure can
+be quoted at all — but that is **the researcher's view of a simulation**, not
+something any institution in the condition is modelled as knowing. Quoting it
+to motivate a weighting would be using information the condition does not
+grant to the thing being measured.
+
+**What is reported instead**, so the asymmetry is visible rather than
+averaged away: the hub's own paired difference appears in the per-institution
+spread like every other institution's, and because it sits on **both** sides
+of a paired difference its level cancels while its *change* does not. If
+averaging helps the thin institutions and hurts the hub, the sign count across
+the eight will say so directly, and that is a more informative result than any
+single weighted mean.
+
 ##### 4. The comparison, stated before the numbers exist
 
 **Paired per-institution differences on the fixed panel of eight**, per
@@ -4554,14 +4660,14 @@ The level of the isolated mean is not interpretable on its own; the hub sits
 on both sides of a paired difference and cancels, which is why the difference
 is the reportable quantity and the level is not.
 
-Every difference also carries **`below_seed_noise_floor`**, true when its
-absolute value is under **0.0357 campaign recall** — 2 campaigns of 56, the
-spread of the Phase 3 centralized recall over five *model* seeds, a quantity
-Phase 4 holds fixed and therefore cannot see — or under 0.04 relative.
+Every difference also carries the flag the code calls
+**`below_seed_noise_floor`**, true when its absolute value is under **0.0357
+campaign recall** or 0.04 relative. §4a says exactly what that number is.
 
 **The headline I will report, fixed now:** the mean paired Δ campaign recall
 at **`total_10`, test, subset `all`, per visibility target**, each with its
-median, range and sign count, and each flagged against the seed-noise floor.
+median, range and sign count, and each flagged against the resolution floor
+of §4a.
 The same at `f1`, **with the realised false-alarm rate of both arms printed
 beside it**. The union difference is reported separately and is never averaged
 with the per-institution one.
@@ -4575,6 +4681,62 @@ institutions. The **degeneracy flags may differ**, because a nearly flat
 validation F1 curve can become non-flat under averaging; that is informative
 about the mechanism, not a defect, and both arms' counts are reported side by
 side.
+
+##### 4a. What the 0.0357 floor is, and what it is not
+
+**It is 2/56 — two campaigns — twice the metric's resolution.** Campaign
+recall on the test split is `k / 56`, so it can only take 57 values and the
+smallest non-zero difference expressible is **1/56 = 0.0179**. The floor is
+two of those: `2/56 = 0.0357142857…`. A difference below it is a difference of
+less than two campaigns, and one campaign is the unit this metric counts in.
+That is the primary reading and it needs no estimation at all.
+
+**It coincides exactly with the Phase 3 five-model-seed spread, and the
+coincidence is not an accident.** Over five model seeds the centralized arm
+detected **37, 39, 37, 39, 38 of 56** campaigns — 0.661, 0.696, 0.661, 0.696,
+0.679 — a spread of **2 campaigns**. Because recall is quantised in 1/56, any
+observed spread is a whole number of campaigns, so a seed spread of 2 and a
+resolution step of 2 are the same number written twice. Both readings are
+recorded; neither is doing work the other is not.
+
+**But the code's name for it is wrong for Phase 4, and the number must not be
+leaned on as a noise estimate here.** That spread was measured over **model**
+seeds, at the **centralized** arm, on **Phase 3's** setup. Phase 4 trains every
+booster at model seed 0 and varies the *visibility assignment* instead, so the
+quantity the Phase 3 spread estimates is held fixed and invisible in this
+phase. Calling the constant `SEED_NOISE_FLOOR`, and the column
+`below_seed_noise_floor`, therefore names a provenance that does not transfer.
+**Logged, not changed**: renaming them belongs with 4.2's reporting code, not
+with this proposal, and the rename will say *resolution floor* and carry this
+paragraph.
+
+**The corroboration that does come from Phase 4's own seeds**, recorded
+separately because it is a different measurement: 4.1's across-seed spread of
+the pooled `total_10` mean — test, subset `all`, campaign recall, max − min
+over the three assignment seeds — is
+
+| target | across-seed spread | in campaigns |
+|---:|---:|---:|
+| 1.00 | 0.0134 | 0.75 |
+| 0.75 | 0.0223 | 1.25 |
+| 0.50 | **0.0357** | **2.00** |
+| 0.25 | 0.0223 | 1.25 |
+
+so the resolution floor sits **at the top of the observed spread**, equalling
+the largest of the four and exceeding the other three. A difference that
+clears it clears every across-seed spread 4.1 actually measured.
+
+**And for a paired difference the floor is conservative, deliberately.** Those
+spreads are *across* seeds, so they contain the variance of the visibility
+assignment itself — a different seed is a different assignment of banks to
+institutions and a different set of visible edges. A paired 4.2 − 4.1
+difference is taken **within** a seed: both arms share the assignment, the
+same eight views, the same per-institution ceilings and the same boosters. The
+assignment variance therefore **cancels from the difference** while remaining
+in the spreads above. Judging a within-seed difference against an across-seed
+spread sets the bar above where the noise of the paired quantity actually
+sits, which is the direction to err in: it can only cause a real effect to be
+called inconclusive, never the reverse.
 
 ##### 5. `total_10` stays primary, and why
 
@@ -4604,7 +4766,10 @@ Against 4.1's measured per-cell evaluation sums on the full data, 2,465-2,755
 s, that gives **2,540-3,085 s a cell, 42-51 min**, and **8.5-10.3 h for
 twelve cells**. This is a calibrated estimate carrying the same caveat as
 4.1's: the ratio is measured on the 1% sample and applied to full-data cells,
-a cross-scale borrow nothing in the repository can quantify.
+a cross-scale borrow nothing in the repository can quantify. **It also assumes
+the shared-featurisation path**, which [§1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional)
+shows holds on the sample at all four targets but is an empirical property of
+the full-data specs; D1's pre-flight prints which path the run will take.
 
 **Two sessions of six cells**, ~4.3-5.2 h each, cut at the target boundary:
 
@@ -4640,7 +4805,7 @@ before the number is known:**
 * **the three target-1.0 cells are reported separately** and labelled the
   starved regime, with both arms' degenerate-curve counts beside them;
 * if the mean Δ at target 1.0 exceeds the mean Δ over the other nine cells by
-  more than the seed-noise floor, the write-up says *"the benefit is
+  more than the resolution floor, the write-up says *"the benefit is
   concentrated at target 1.0, the regime where isolated scoring was starved"*
   and reports the other nine separately. It does not average the two together
   and call the result score averaging's effect;
@@ -4656,14 +4821,16 @@ before the number is known:**
 ##### 8. Pre-registered outcomes
 
 **Score averaging WORKS** if the mean paired Δ campaign recall at `total_10`,
-test, subset `all`, is **above +0.0357** in a majority of the twelve cells,
+test, subset `all`, is **above +0.0357** — two campaigns, the floor of §4a —
+in a majority of the twelve cells,
 with the sign consistent inside the cells (Δ > 0 in at least five of eight
 institutions in most of them), the union difference positive, and the `f1`
 difference of the same sign **at a realised false-alarm rate no higher than
 4.1's**. A recall gain bought with more alerts is not a gain.
 
 **Score averaging DOES NOT WORK** if `|mean Δ| ≤ 0.0357` at `total_10` in most
-cells — inside the noise of a quantity the design holds fixed. **This is an
+cells — under two campaigns, and under or at every across-seed spread 4.1
+measured. **This is an
 expected possible outcome, declared on 2026-11-14 and not retrofitted**: the
 union's ceiling already equals the centralized ceiling exactly, so there is no
 *structural* headroom for coordination to recover, and a null here is a
@@ -7262,6 +7429,74 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-28 (three amendments to §4.2 before it runs: the floor is named
+  for what it is, equal weights get their binding reason, and the
+  implementation is confirmed against the written order)** — still a
+  proposal. No code changed, nothing implemented, no session started.
+
+  **The 0.0357 threshold is a RESOLUTION floor: 2/56, two campaigns.**
+  Campaign recall is `k / 56`, so the smallest difference it can express is
+  **1/56 = 0.0179** and the floor is two of those — no estimation required.
+  It *also* equals the Phase 3 five-model-seed spread exactly, because that
+  spread was **37, 39, 37, 39, 38 of 56** campaigns and any spread in a
+  1/56-quantised metric is a whole number of campaigns. Both readings are
+  recorded; neither does work the other does not. **The code's
+  `SEED_NOISE_FLOOR` names a provenance that does not transfer**, since Phase
+  4 fixes model seed 0 and varies the visibility assignment instead — logged
+  as a rename to be done with 4.2's reporting code, with the number and every
+  result unchanged.
+
+  **The corroboration from Phase 4's own seeds, recorded separately.** 4.1's
+  across-seed spread of the pooled `total_10` mean — test, subset `all`, max −
+  min over the three assignment seeds — is **0.0134, 0.0223, 0.0357, 0.0223**
+  at targets 1.0, 0.75, 0.50, 0.25, or 0.75 to 2.00 campaigns. The resolution
+  floor therefore sits **at the top of the observed spread**, equalling the
+  largest and exceeding the other three. And for a paired difference it is
+  **conservative on purpose**: those spreads contain the variance of the
+  assignment itself, while a paired 4.2 − 4.1 difference is taken within a
+  seed, where both arms share the assignment, the views, the ceilings and the
+  boosters — so assignment variance cancels from the difference but not from
+  the spreads. Erring that way can only call a real effect inconclusive.
+
+  **Equal weights get the reason that actually binds.** "Unweighted is
+  untuned" was the stated ground; the stronger one is that **any weighting
+  requires the institutions to disclose training statistics, which D2's
+  coordination does not grant**. Weighting by positives publishes every
+  institution's laundering-positive count — a label-derived figure — and by
+  rows, its volume. The condition's invariant is that models move and data
+  does not, so a weight vector built from eight institutions' label counts is
+  a second channel. The question is the first a reader will ask, because
+  institution 0 holds **44% more training positives than the panel mean** in
+  12 of 12 cells on 2% more rows; `train_isolated.csv` is why that can be
+  quoted at all, and it is the researcher's view of a simulation, not
+  something any institution in the condition knows. What is reported instead:
+  the hub's own paired difference sits in the per-institution sign count like
+  everyone else's, so "averaging helps the thin and hurts the hub" is directly
+  visible rather than averaged away.
+
+  **The implementation is confirmed to be §1's order, read rather than
+  assumed.** `averaged_scorer` → `isolated.masked_scorer` slices the visible
+  rows and hands only those onward; `predict_window_multi` returns an
+  `(8, n_visible)` matrix and `.mean(axis=0)` takes the per-edge mean; the
+  scatter back into global row order is 4.1's own code; thresholding,
+  component extraction and campaign matching are all downstream. **One
+  conditional found**: the shared featurisation is taken only when
+  `vocabularies_agree(specs)`, and each spec is fitted on its own view, so
+  agreement is empirical. Measured on the 1% sample at all four targets — all
+  eight views carry all 15/15/7 values, so the fast path is what the 1.03-1.12
+  ratio was timed on. Full-data agreement is likelier still but unproven; the
+  fallback is bit-identical and up to ~8× the featurisation cost, which would
+  break the 8.5-10.3 h estimate. **Named now**: one run-sheet line printing
+  `vocabularies_agree` in D1's pre-flight, no code. And **"no code changed"
+  survives** — since the ratio was measured, no commit touches `fedavg.py`,
+  `xgb_baseline.py` or `features.py`, and the one touching `isolated.py`
+  (`531c9d1`) changed reporting downstream of scoring, not the compute path.
+
+  Verification: `verify_phase4_crosscheck.py` **292 passed, 0 failed, 0
+  skipped**; the four across-seed spreads and the five model-seed campaign
+  counts re-derived from committed rows; README anchors and relative links
+  clean.
 
 - **2026-11-28 (stage 4.2's full-data run is proposed, with its outcomes
   pre-registered; nothing is implemented and no session is started)** — the
