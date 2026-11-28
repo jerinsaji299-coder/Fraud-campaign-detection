@@ -1830,22 +1830,184 @@ def assembly_path(checker: Checker) -> None:
     )
 
 
+SECTIONS = (
+    "phase3_centralized", "session_a", "float32_grid", "sample_runs",
+    "dry_run", "session_c1", "session_c2", "assembly_path",
+    "twelve_cell_report", "uncommitted_session_b",
+)
+
+MANIFEST = BACKEND / "scripts" / "verify_phase4_crosscheck_manifest.txt"
+
+# The audit's own two rows. They are manifested like any others, but they are
+# appended AFTER the audit has compared, so the audit counts them as produced
+# by the fact of its running.
+AUDIT_NAMES = (
+    "manifest: every manifested check ran",
+    "manifest: every executed check is manifested",
+)
+
+
+def _read_manifest() -> list[tuple[str, str]]:
+    """The manifest as (section, check name) pairs, in file order."""
+    if not MANIFEST.exists():
+        return []
+    pairs, section = [], "(before any section)"
+    for line in io.open(MANIFEST, encoding="utf-8"):
+        line = line.rstrip("\n")
+        if line.startswith("## "):
+            section = line[3:].strip()
+        elif line.startswith("#") or not line.strip():
+            continue
+        else:
+            pairs.append((section, line))
+    return pairs
+
+
+def _write_manifest(by_section: dict[str, list[str]]) -> None:
+    lines = [
+        "# Expected check names for scripts/verify_phase4_crosscheck.py.",
+        "#",
+        "# Every check the suite is supposed to run, by name, in section",
+        "# order. The script compares the names it actually produced against",
+        "# this list on every run and FAILS on any difference in either",
+        "# direction: a manifested name that did not run, and a name that ran",
+        "# without being manifested.",
+        "#",
+        "# Why it exists, from two defects on 2026-11-28:",
+        "#   * a section that RAISES takes its own checks and every later",
+        "#     section's with it. Without this list the run exits 1 with a",
+        "#     truncated summary, which looks like a suite that was never",
+        "#     asked to run those checks. With it, every lost name is named.",
+        "#   * commit 55f57af deleted four checks while adding 87. The total",
+        "#     rose, so nothing in the output said anything was gone. A",
+        "#     deletion is now a FAIL unless this file is edited in the same",
+        "#     commit, which puts the removal in the diff where a reviewer",
+        "#     sees it.",
+        "#",
+        "# Adding a check costs a line here as well as the check. That is",
+        "# deliberate: removing coverage should cost a visible edit, and",
+        "# adding it should not be free of one either.",
+        "#",
+        "# Regenerate with `python scripts/verify_phase4_crosscheck.py",
+        "# --write-manifest`, and read the diff before committing it: that",
+        "# diff is the only record of what the suite stopped checking.",
+        "",
+    ]
+    for section in SECTIONS + ("manifest_audit",):
+        names = by_section.get(section)
+        if not names:
+            continue
+        lines.append(f"## {section}")
+        lines.extend(names)
+        lines.append("")
+    io.open(MANIFEST, "w", encoding="utf-8", newline="\n").write(
+        "\n".join(lines).rstrip("\n") + "\n"
+    )
+
+
+def manifest_audit(checker: Checker, executed: list[tuple[str, str]]) -> None:
+    """Compare the names that ran against the committed manifest.
+
+    `executed` is (section, name) in run order. This is the one check that
+    can fail because of something that did NOT happen, which is why it runs
+    last and why its own two rows are in the manifest like any others.
+    """
+    expected = _read_manifest()
+    if not expected:
+        checker.skip(
+            "manifest: every manifested check ran", 0,
+            "scripts/verify_phase4_crosscheck_manifest.txt",
+            "the manifest is missing; regenerate it with --write-manifest "
+            "and commit it, or this script cannot tell a check that was "
+            "removed from one that died",
+        )
+        return
+    ran = {name for _, name in executed} | set(AUDIT_NAMES)
+    listed = {name for _, name in expected}
+    missing = [(s, n) for s, n in expected if n not in ran]
+    extra = [(s, n) for s, n in executed if n not in listed]
+
+    def describe(pairs, limit=8):
+        shown = ", ".join(f"{s}/{n}" for s, n in pairs[:limit])
+        return shown + (f", and {len(pairs) - limit} more"
+                        if len(pairs) > limit else "")
+
+    checker.check(
+        "manifest: every manifested check ran", 0, len(missing),
+        "scripts/verify_phase4_crosscheck_manifest.txt",
+        ("all " + str(len(listed)) + " manifested names were produced")
+        if not missing else
+        ("MISSING - a check was removed, renamed, or never reached because "
+         "its section raised: " + describe(missing)),
+    )
+    checker.check(
+        "manifest: every executed check is manifested", 0, len(extra),
+        "scripts/verify_phase4_crosscheck_manifest.txt",
+        "no unmanifested names" if not extra else
+        ("UNMANIFESTED - add these to the manifest in the same commit as the "
+         "check: " + describe(extra)),
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
+    ap.add_argument(
+        "--write-manifest", action="store_true",
+        help="rewrite the expected-check-name manifest from this run and "
+             "exit; the resulting diff is the record of what changed",
+    )
     args = ap.parse_args()
 
     checker = Checker()
-    phase3_centralized(checker)
-    session_a(checker)
-    float32_grid(checker)
-    sample_runs(checker)
-    dry_run(checker)
-    session_c1(checker)
-    session_c2(checker)
-    assembly_path(checker)
-    twelve_cell_report(checker)
-    uncommitted_session_b(checker)
+    executed: list[tuple[str, str]] = []
+    crashed = None
+    # ONE guard around the sequence, not one per section. Its only job is to
+    # let `manifest_audit` run, so a section that raises is reported as every
+    # name it and the sections after it failed to produce, instead of a
+    # traceback and a truncated summary. Per-section wrapping - which would
+    # continue past a bad section and keep a proper traceback - is a separate
+    # change, deliberately not made here.
+    try:
+        for name in SECTIONS:
+            before = len(checker.rows)
+            globals()[name](checker)
+            executed.extend(
+                (name, row["figure"]) for row in checker.rows[before:]
+            )
+    except Exception as exc:  # noqa: BLE001
+        crashed = (name, f"{type(exc).__name__}: {exc}")
+        checker.rows.append({
+            "figure": f"section {name} RAISED instead of failing",
+            "claimed": "no exception", "recomputed": crashed[1],
+            "status": "FAIL",
+            "source": f"{name} in scripts/verify_phase4_crosscheck.py",
+            "how": "every check this section and the ones after it would "
+                   "have produced is reported missing by the manifest audit "
+                   "below; re-run with a traceback to find the line",
+        })
+
+    if args.write_manifest:
+        if crashed:
+            print(f"REFUSING to write the manifest: section {crashed[0]} "
+                  f"raised ({crashed[1]}). A manifest written from a crashed "
+                  "run would record the truncated set as correct.")
+            return 1
+        by_section: dict[str, list[str]] = {}
+        for section, figure in executed:
+            by_section.setdefault(section, []).append(figure)
+        by_section["manifest_audit"] = list(AUDIT_NAMES)
+        _write_manifest(by_section)
+        print(f"wrote {MANIFEST.relative_to(ROOT)} with {len(executed)} "
+              f"names over {len(by_section) - 1} sections, plus the audit's "
+              "own two. Read the diff before committing it.")
+        return 0
+
+    before = len(checker.rows)
+    manifest_audit(checker, executed)
+    executed.extend(
+        ("manifest_audit", row["figure"]) for row in checker.rows[before:]
+    )
 
     frame = pd.DataFrame(checker.rows)
     if args.json:
@@ -1861,8 +2023,8 @@ def main() -> int:
                 print(f"          source: {row['source']} -- {row['how']}")
 
     counts = frame.status.value_counts().to_dict()
-    print()
     skipped = counts.get("SKIPPED", 0)
+    print()
     print(f"{counts.get('PASS', 0)} passed, {counts.get('FAIL', 0)} failed, "
           f"{skipped} skipped"
           f"{' (not committed yet)' if skipped else ''}")
@@ -1877,8 +2039,11 @@ def main() -> int:
             "Nothing is skipped: every Phase 4 figure in the README and in "
             "the stage 4.1 report is re-derived here from a committed file."
         )
+    if crashed:
+        print(f"\nSection {crashed[0]} raised: {crashed[1]}. The counts above "
+              "are of the checks that DID run; the manifest audit names what "
+              "did not.")
     return 1 if counts.get("FAIL") else 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

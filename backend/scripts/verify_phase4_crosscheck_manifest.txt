@@ -1,0 +1,340 @@
+# Expected check names for scripts/verify_phase4_crosscheck.py.
+#
+# Every check the suite is supposed to run, by name, in section
+# order. The script compares the names it actually produced against
+# this list on every run and FAILS on any difference in either
+# direction: a manifested name that did not run, and a name that ran
+# without being manifested.
+#
+# Why it exists, from two defects on 2026-11-28:
+#   * a section that RAISES takes its own checks and every later
+#     section's with it. Without this list the run exits 1 with a
+#     truncated summary, which looks like a suite that was never
+#     asked to run those checks. With it, every lost name is named.
+#   * commit 55f57af deleted four checks while adding 87. The total
+#     rose, so nothing in the output said anything was gone. A
+#     deletion is now a FAIL unless this file is edited in the same
+#     commit, which puts the removal in the diff where a reviewer
+#     sees it.
+#
+# Adding a check costs a line here as well as the check. That is
+# deliberate: removing coverage should cost a visible edit, and
+# adding it should not be free of one either.
+#
+# Regenerate with `python scripts/verify_phase4_crosscheck.py
+# --write-manifest`, and read the diff before committing it: that
+# diff is the only record of what the suite stopped checking.
+
+## phase3_centralized
+centralized recall, model seed 0
+centralized recall, model seed 1
+centralized recall, model seed 2
+centralized recall, model seed 3
+centralized recall, model seed 4
+centralized relative, model seed 0
+centralized relative, model seed 1
+centralized relative, model seed 2
+centralized relative, model seed 3
+centralized relative, model seed 4
+Phase 3 headline recall (five-seed mean)
+Phase 3 headline relative (five-seed mean)
+centralized, Phase 4's three seeds as model seeds (rejected)
+centralized relative, three seeds (rejected)
+PHASE 4 COMPARATOR recall (matched_seed0)
+PHASE 4 COMPARATOR relative (matched_seed0)
+centralized ceiling at L=48
+centralized ceiling is identical at every model seed
+model-seed spread, recall
+model-seed spread, relative (THE FLOOR)
+model-seed spread as campaigns of 56
+floor as a fraction of the union -> centralized gap (narrow end)
+floor as a fraction of the union -> centralized gap (wide end)
+floor as a fraction of the lone institution -> centralized gap (narrow end)
+floor as a fraction of the lone institution -> centralized gap (wide end)
+room for 4.2 against the matched comparator, narrow end
+room for 4.2 against the matched comparator, wide end
+
+## session_a
+session A institution-cells
+session A cells with tier=normal
+session A untrained cells
+thinnest cell, positives
+mean positives per cell
+mean rows per cell
+class weight, min
+class weight, max
+n_windows per cell
+train_seconds mean
+train_seconds min
+train_seconds max
+thinnest cell target
+thinnest cell seed
+thinnest cell institution
+full-data spread at target 1.0
+full-data spread at target 0.75
+full-data spread at target 0.5
+full-data spread at target 0.25
+the three fragmented targets are within 2.1% of each other
+target 1.0 is this % above the highest of the three
+target 1.0 is this % above the lowest of the three
+institution 0 positives vs the cross-institution mean
+institution 0 rows vs the cross-institution mean
+institution 0 holds the most positives in how many of 12 cells
+
+## float32_grid
+tau grid points
+tau grid top
+1.0 excluded from the grid
+float32 values strictly between the grid top and 1.0
+that one value is 1 - 6.0e-8
+1 - 1e-8 collapses to 1.0 in float32
+
+## sample_runs
+stage 4.0 sample spread (L=48) at 1.0
+stage 4.0 sample spread (L=48) at 0.75
+stage 4.0 sample spread (L=48) at 0.5
+stage 4.0 sample spread (L=48) at 0.25
+stage 4.1 sample spread (seed 0) at 1.0
+stage 4.1 sample spread (seed 0) at 0.75
+stage 4.1 sample spread (seed 0) at 0.5
+stage 4.1 sample spread (seed 0) at 0.25
+
+## dry_run
+ceilings agree across all four per-institution conditions
+union ceiling equals centralized ceiling
+fedavg cost ratio to isolated
+evidence cost ratio to isolated
+fedavg_evidence cost ratio to isolated
+train-evidence cost ratio to train-isolated
+
+## session_c1
+C1 low-edge F1 taus
+C1 low-edge institution
+C1 institution 1 f1_best_value
+C1 institution 1 is degenerate
+C1 high-edge F1 taus
+C1 high-edge institution
+C1 institution 2 f1_best_value
+C1 institution 2 budget points defined
+C1 institution 2 curve points
+C1 institution 2 curve maximum
+C1 institution 2 campaigns ever detected on val
+C1 institution 1 curve maximum
+C1 institution 1 curve is 0 from tau 0.3 up
+C1 institution 2 val oracle recall
+C1 institution 2 val campaigns reachable
+C1 institutions with a zero val ceiling
+C1 F1 mean over 7 (val)
+C1 F1 mean with institution 2 at recall 0 (val)
+C1 relative change from including it (val)
+C1 F1 mean over 7 (test)
+C1 F1 mean with institution 2 at recall 0 (test)
+C1 relative change from including it (test)
+C1 F1 mean over 7 (stress)
+C1 F1 mean with institution 2 at recall 0 (stress)
+C1 relative change from including it (stress)
+C1 institution 1 test recall at f1 (highest of the seven)
+C1 F1 mean if institution 1 were dropped too
+C1 institution 2 test recall at total_10
+C1 institutions beating it at total_10 (so: second best)
+C1 degenerate curves in the cell (2 of 8)
+C1 panel size the count is now over
+C1 degenerate count as the cell SHIPPED it (1 of 7)
+C1 n_institutions_in_mean at f1, as shipped
+C1 n_f1_degenerate at f1, as shipped
+
+## session_c2
+C2 institution-cells
+C2 cells evaluated
+C2 targets
+C2 degenerate F1 curves
+C2 F1 points with no flag at all (would hide a degeneracy)
+C2 undefined F1 points
+C2 tau rows at a grid edge
+C2 lowest F1 tau
+C2 highest F1 tau
+C2 lowest f1_best_value
+C2 highest f1_best_value
+C2 budget points
+C2 budget points that bind
+C2 edge taus in its own report (so: exit 0)
+C2 cells in its own report
+C2 union F1 cheapest cell
+C2 union F1 dearest cell
+C2 union F1 lowest recall
+C2 union F1 highest recall
+C2 union total_10 cheapest cell
+C2 union total_10 dearest cell
+t100_s2 union F1 cost
+t100_s2 union F1 recall
+the factor between target 1.0 and the dearest C2 cell
+the factor between target 1.0 and the cheapest C2 cell
+t100_s2 institution 1's F1 tau
+t100_s2 institution 1's own false alarms a day
+its share of the union's summed volume
+the union's own detection count, recomputed from members
+the union's F1 recall, recomputed
+campaigns left if the degenerate institution were dropped
+union F1 recall if it were dropped
+the cost left if it were dropped (an upper bound)
+C2 union oracle recall, every cell
+the README states the cross-target confound at the F1 point
+
+## assembly_path
+assembly: reasons re-derived on C1
+assembly: which institution
+assembly: the reason it had
+assembly: the reason it gets
+assembly: row families whose count moves on C1
+assembly: C1 pooled rows re-counted
+assembly: C1 pooled count before
+assembly: C1 pooled count after
+assembly: C1 pooled panel size
+assembly: C1 union rows re-counted
+assembly: C1 union count before
+assembly: C1 union count after
+assembly: C1 union panel size
+assembly: C1 pooled_rows all at one denominator
+assembly: C1 pooled_rows all carry n_institutions
+assembly: C1 union_rows all at one denominator
+assembly: C1 union_rows all carry n_institutions
+assembly: re-running it reports nothing further
+assembly: reasons re-derived on C2
+assembly: counts re-taken on C2
+assembly: C2 pooled rows gain the panel size anyway
+
+## twelve_cell_report
+report cells
+report institution-cells
+report targets
+report seeds
+report taus rows
+report summary rows
+report pooled rows
+report union rows
+report ceilings rows
+D6: committed files still carrying an uncapped_ name
+D6: operating points, exactly the seven designated
+D6: per_inst_* tau rows
+D6: per_inst_* rows with no tau
+D6: per_inst_* tau rows in session B's two cells
+D6: of those, rows with a tau AND a defined flag
+D6: session B's per_inst_* summary rows, total
+D6: of those, rows with no recall where a campaign WAS reachable
+per_inst_* rows with no recall anywhere in the report
+every one of them is a 0-campaign subset, not a missing metric
+and they belong to the two excluded institutions
+report undefined F1 points
+report undefined F1 points, which ones
+institution-cells whose validation oracle reaches no campaign
+both exclusions sit at the top of the grid
+both exclusions give the same reason
+the exclusion reason is the validation-ceiling one
+no reason anywhere claims the optimum lies beyond the grid
+report edge taus
+report edge taus, high and low
+the low-edge institution is KEPT, not excluded
+every cell publishes ONE degeneracy denominator
+t100_s2 publishes the panel denominator
+t100_s0 publishes
+t100_s1 publishes
+cells publishing 0 of 8
+rows missing the panel size
+the panel is one size on every row
+the published fraction equals count / panel
+the degeneracy epsilon on every row
+degenerate F1 curves across the twelve cells
+institution-cells with no f1_best_value
+prose: institution 0 holds the most training positives, in cells
+prose: institution 0's positives, against the panel mean
+prose: institution 0's rows, against the panel mean
+prose: t100_s2 F1 mean on test
+prose: t100_s2 F1 mean on test, excluded zero entered
+prose: t100_s2 F1 mean on val
+prose: t100_s2 F1 mean on val, excluded zero entered
+prose: t100_s2 F1 mean on stress
+prose: t100_s2 F1 mean on stress, excluded zero entered
+prose: t100_s2 is 12.5% relative on EVERY split
+prose: t100_s2's F1 mean is over 7 of 8
+prose: t100_s0 F1 mean on test
+prose: t100_s0 F1 mean on test, excluded zero entered
+prose: t100_s0 F1 mean on val
+prose: t100_s0 F1 mean on val, excluded zero entered
+prose: t100_s0 F1 mean on stress
+prose: t100_s0 F1 mean on stress, excluded zero entered
+prose: t100_s0 is 12.5% relative on EVERY split
+prose: t100_s0's F1 mean is over 7 of 8
+prose: exactly two cells have an F1 mean over fewer than 8
+prose: the institution excluded at t100_s0 IS the hub
+prose: and its validation oracle still reached no campaign
+prose: the excluded institution is IN all six budget points
+prose: at total_10 on test the excluded institution ranks
+prose: the permissive F1 tau at t100_s2 institution 1
+prose: the permissive F1 tau at t100_s0 institution 3
+prose: the permissive F1 tau at t100_s1 institution 4
+prose: union F1 cost/day at target 1.0, cheapest
+prose: union F1 cost/day at target 1.0, dearest
+prose: union F1 cost/day at target 0.75, cheapest
+prose: union F1 cost/day at target 0.75, dearest
+prose: union F1 cost/day at target 0.5, cheapest
+prose: union F1 cost/day at target 0.5, dearest
+prose: union F1 cost/day at target 0.25, cheapest
+prose: union F1 cost/day at target 0.25, dearest
+prose: the factor over all four targets, low
+prose: the factor over all four targets, high
+prose: union recall sits in one band at every target
+prose: the price spread WITHIN target 0.25
+prose: the price spread WITHIN target 0.75
+prose: the price spread WITHIN target 1.0
+prose: t025_s0 is the dear cell inside target 0.25
+prose: and t025_s2 the cheap one
+the report states the cost at all FOUR targets, not two
+the report derives the direction for BOTH exclusions
+the report says the excluded hub is not a data-poverty case
+prose: institution 1's own alarms a day
+prose: the union's summed alarms a day
+prose: institution 1's share of the flood
+the union's summed rate IS the sum of its members
+the volume-matched point IS volume-matched, over all twelve cells
+the union ceiling, one value over all twelve cells
+report cells C3 evaluated itself
+C3's own evaluation, hours
+the report states the F1 point's price beside it
+the report forbids a cross-target reading at the F1 point
+the report keeps the primary points as designated
+
+## uncommitted_session_b
+union test oracle recall (session B)
+lone institution relative, seed 0
+lone institution relative, seed 1
+union relative, seed 0
+union relative, seed 1
+union raw recall, seed 0
+union raw recall, seed 1
+binding_fraction at per_inst_* on full data
+t100_s0 eval_seconds, summed over the eight
+t100_s0 estimated wall, that sum x 1.08
+t100_s0 estimated wall, in minutes
+t100_s1 eval_seconds, summed over the eight
+t100_s1 estimated wall, that sum x 1.08
+t100_s1 estimated wall, in minutes
+50/56 is the union ceiling session B reported
+union seed 0: raw / ceiling reproduces the relative value
+union seed 1: raw / ceiling reproduces the relative value
+centralized five-seed: raw / ceiling reproduces the relative value
+wall-to-eval calibration, cells measured
+wall-to-eval calibration, mean
+wall-to-eval calibration, lowest
+wall-to-eval calibration, highest
+the retired 1.08 point estimate sits above that range
+t100_s0 calibrated wall, lower end (minutes)
+t100_s0 calibrated wall, upper end (minutes)
+t100_s1 calibrated wall, lower end (minutes)
+t100_s1 calibrated wall, upper end (minutes)
+two cells plus one in flight, UNSCALED sums (hours)
+the same, at the top of the calibrated range (hours)
+the 12 h session limit is excluded across the whole range
+
+## manifest_audit
+manifest: every manifested check ran
+manifest: every executed check is manifested

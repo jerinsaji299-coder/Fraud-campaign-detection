@@ -14,12 +14,23 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 258 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 292 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
 it as unchecked. A skipped figure is one the README asserts on trust, and
 that list is empty.
+
+**The script also checks what it is supposed to check.**
+`backend/scripts/verify_phase4_crosscheck_manifest.txt` lists every expected
+check name by section, and each run compares the names it produced against
+that list, failing on a manifested name that did not run and on a name that
+ran unmanifested. Two defects on 2026-11-28 are why: a section that raises
+used to abort the run with a traceback and no summary, and a commit that
+deleted four checks while adding 87 raised the total so that nothing said
+anything had gone. Verified by deleting a check (1 FAIL, named) and by making
+a section raise (2 FAILs, one naming the section, one naming all 128 checks
+lost from that point on).
 
 Last updated 2026-11-28.
 
