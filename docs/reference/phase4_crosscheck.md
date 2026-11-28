@@ -250,15 +250,30 @@ changed nothing in this script's output.
 
 **Not covered, stated rather than implied:** the D6 `uncapped_*` →
 `per_inst_*` rename lives in a C3 notebook cell rather than in code, so
-nothing tests it; and no figure of the twelve-cell report is checked, because
-that report does not exist yet. Both become checkable when C3 writes it.
+nothing tests it; and no figure of the twelve-cell report is checked yet.
+**As of 2026-11-28 the report exists** — C3 wrote it and its nine committed
+files are `docs/reference/phase4_isolated.*` — so both are now checkABLE and
+neither is yet checkED. Extending this script to cover them is the next step
+and is not claimed done here.
 
 ## 6. SKIPPED — the ten figures not reproducible from a committed file
 
 All ten are **session B's**, reported into the README before its CSVs were
-committed. Session B covered targets 1.00 and 0.75 only; the complete report
-lands in `docs/reference/` after stage 4.1 session C, and these are to be
-re-checked against it then.
+committed. Session B covered targets 1.00 and 0.75 only, and these were to be
+re-checked against the complete report once it landed. **It landed on
+2026-11-28** as `docs/reference/phase4_isolated.*`, which carries B's two
+cells among its twelve, so this section is due to shrink in the next step —
+it has not shrunk yet, and the ten figures below are still unchecked.
+
+**The committed twelve-cell file is an exact superset of C1's and C2's**, so
+the §5c checks that read those two could be repointed at it. Established
+2026-11-28 by merging on the natural key: every legacy row matched 1:1 across
+all seven file kinds, nothing unmatched either way, and the only field that
+disagrees anywhere is `duration_h` at 1 ULP in 880 outcome rows — a campaign
+property no metric reads, moved by `pd.read_csv` on the reload path rather
+than by any computation. **Not repointed**, deliberately: C1's and C2's files
+are what the sessions that evaluated those cells actually wrote, which is the
+property §5c tests the reload path against.
 
 | Figure | Value as reported |
 |---|---:|

@@ -62,7 +62,8 @@ git clone https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git
         - [Session A: the 96 boosters](#the-full-data-run-session-a-the-96-boosters--done-2026-11-15)
         - [Session B: the ceiling holds, the recall does not](#the-full-data-run-session-b-the-ceiling-holds-the-recall-does-not--done-2026-11-15)
         - [Session C2: the degenerate regime is target 1.0 only](#the-full-data-run-session-c2-the-degenerate-regime-is-target-10-only-and-the-unions-f1-point-is-not-comparable-across-targets--done-2026-11-18)
-        - [Session C: proposed](#the-full-data-run-session-c-proposed-not-yet-run)
+        - [Session C3: the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28)
+        - [All five sessions: the plan and what each returned](#the-full-data-run-sessions-a-to-c3-the-plan-and-what-each-returned)
         - [What the 96 boosters say](#what-the-96-boosters-say-before-any-detection-is-run)
         - [The institutions are not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank)
 20. [Version history](#version-history)
@@ -120,8 +121,15 @@ approved, built and tested** (2026-11-14). Each institution alone is the floor
 the federated conditions must beat, and it is measured on the sample as a
 development check; the full-data run is a Kaggle session via `train-isolated`
 and `evaluate-isolated`. The frozen scope stands: **3 seeds, L = 48**, 96
-institution-cells. **Next: stage 4.2**, which has to define what "FedAvg"
-means for a tree model. See
+institution-cells.
+
+**The stage 4.1 full-data run is COMPLETE** (2026-11-28, sessions A, B, C1, C2
+and C3). All **twelve cells** — 4 targets x 3 seeds, 96 institution-cells —
+are assembled into one report at `docs/reference/phase4_isolated.*`. It exited
+**3**, the documented code for *report written, and some chosen tau sits at a
+grid edge*: three edge taus, of which the two at the high edge are the
+pre-registered exclusions and the one at the low edge is kept. **Next: stage
+4.2**, which has to define what "FedAvg" means for a tree model. See
 §[stage 4.1](#stage-41-the-isolated-condition--approved-and-implemented-2026-11-14).
 
 Phase 4 is unaffected by the Phase 3 result: it uses XGBoost only, a decision
@@ -3988,11 +3996,67 @@ never wrote.
 well, which is option (C) entire and was rejected on grounds that the cost
 evidence does not touch.
 
-#### The full-data run, session C: proposed, not yet run
+#### The twelve-cell report, session C3 — done 2026-11-28
+
+**Stage 4.1 is measured on the full data.** Session C3 evaluated the three
+target-0.25 cells (2,720.0, 2,634.4 and 2,634.7 seconds, 2.25 h with the
+pipeline build) and assembled the report over all twelve cells from its own
+three plus the nine already on disk — session B's `t100_s0` and `t100_s1`,
+C1's `t100_s2`, and C2's six. **Nine of its ten output files are committed**
+as [`docs/reference/phase4_isolated.*`](docs/reference/phase4_isolated.md) —
+the plain names, which is why C1's and C2's are session-scoped. Only
+`phase4_isolated_complete.tar.gz` is left out, because it is a bundle of the
+nine (see the Decision log, 2026-11-28). Between them they hold **96
+institution-cells, 672 chosen taus, 8,064 summary rows, 1,008 union rows and
+119,132 per-campaign outcome rows**.
+
+**It exited 3, which was predicted before it ran and is not a failure.**
+`tau_at_grid_edge` carries exactly three entries, all from target 1.0 and all
+written by earlier sessions: `t100_s0` institution 0 and `t100_s2` institution
+2 at the high edge, both **excluded** as the zero-validation-ceiling case, and
+`t100_s2` institution 1 at the low edge, **kept and flagged** under the
+2026-11-16 recording policy. C3's own three cells contributed none.
+
+**The three target-0.25 cells came back clean, which C2's evidence had
+predicted rather than assumed.** Zero degenerate curves and zero edge taus in
+all 24 of their institution-cells. Across the twelve cells the degeneracy
+count is now `0 of 8` at targets 0.25, 0.50 and 0.75 — nine cells — and `2 of
+8`, `1 of 8`, `2 of 8` at target 1.0. The **(A)+(D) policy therefore binds on
+2 of the 12 cells**, measured, where it was 2 of 12 with three cells predicted
+on 2026-11-18. No `f1_best_value` is missing anywhere in the 96, and no
+`uncapped_*` column name survives the D6 rename in any of the nine files.
+
+**The union's ceiling is 0.8928571 — 50 of 56 — at all four targets**, one
+value across all twelve cells. The structural argument of §5 rested on target
+1.0 when it was made and on three targets after C2; it now holds at every
+target in the frozen scope, from committed rows.
+
+The two primary points, as pooled means over all institutions, test split,
+`all` subset, campaign recall, given as the range over the three seeds:
+
+| target | `f1` | `total_10` | union `f1` recall (cost/day) | union `total_10` recall (cost/day) |
+|---:|---|---|---|---|
+| 1.00 | 0.0663-0.0944 | 0.0424-0.0558 | 0.446-0.571 (1,321-2,119) | 0.339-0.446 (2.1-3.0) |
+| 0.75 | 0.1094-0.1339 | 0.0536-0.0759 | 0.500-0.625 (39-75) | 0.393-0.446 (1.9-3.6) |
+| 0.50 | 0.1116-0.1228 | 0.0402-0.0759 | 0.518-0.607 (61-87) | 0.268-0.411 (1.9-4.0) |
+| 0.25 | 0.1094-0.1362 | 0.0402-0.0625 | 0.518-0.696 (53-253) | 0.286-0.393 (1.7-3.2) |
+
+**Two things that table is not.** The `f1` column at target 1.0 is a mean over
+**7** institutions in two of its three cells and over 8 in the third, against
+8 everywhere else, so a down-the-column reading of `f1` is a comparison across
+panels — the consequence recorded on 2026-11-18, now visible in the report it
+was written for. And the union `f1` column's cost spans a factor of
+[5 to 54](#known-limitations-and-open-questions) across targets, so it does not support a
+cross-target reading either. `total_10` is the point that does, on both
+numbers: volume-matched by construction, 1.7 to 4.0 alarms a day at every one
+of the twelve cells.
+
+#### The full-data run, sessions A to C3: the plan, and what each returned
 
 Three CPU sessions in commit mode, cell by cell in
 [`scripts/kaggle/run_on_kaggle.md` §5l](backend/scripts/kaggle/run_on_kaggle.md),
-with the estimates below and no GPU quota consumed:
+with the estimates below and no GPU quota consumed. **All of them have now
+run**, and the Status column is observed rather than planned throughout:
 
 | Session | Command | Inputs | Estimate | Status |
 |---|---|---|---:|---|
@@ -4001,10 +4065,10 @@ with the estimates below and no GPU quota consumed:
 | **C** | **superseded.** Its input check asserted six of B's cells and failed in 44s, correctly | — | — | replaced by sessions **C1-C3** in [§5n](backend/scripts/kaggle/run_on_kaggle.md) |
 | **C1** | `evaluate-isolated --targets 1.0 --seeds 2` | dataset + A | **~0.8 h** | **done 2026-11-18 — [outcome (a)](#c1s-verdict-outcome-a-and-the-cell-next-to-it--2026-11-18), the pre-registered verdict that proceeds.** Institution 1 low-edge and degenerate as diagnosed; institution 2 excluded at the grid top with a curve flat at 0 and a **zero validation ceiling**, which is what the 2026-11-18 reason split came out of |
 | **C2** | `evaluate-isolated --targets 0.75,0.5` — 6 cells | dataset + A | **~4.6 h** | **done 2026-11-18 — 6 of 6 cells, 4.4 h, [exit 0](#the-full-data-run-session-c2-the-degenerate-regime-is-target-10-only-and-the-unions-f1-point-is-not-comparable-across-targets--done-2026-11-18).** Zero degeneracy and zero grid edges across all 48 institution-cells, and the union's F1 point costs 39-87 false alarms a day here against 1,321-2,119 at target 1.0 |
-| **C3** | `evaluate-isolated` (plain) — 3 cells **and** the report over all twelve | dataset + A + B + C1 + C2 | **~2.5 h** | last |
+| **C3** | `evaluate-isolated` (plain) — 3 cells **and** the report over all twelve | dataset + A + B + C1 + C2 | **~2.5 h** | **done 2026-11-28 — 12 of 12 cells assembled, [exit 3](#the-twelve-cell-report-session-c3--done-2026-11-28), as predicted.** Its three target-0.25 cells came back clean, as C2's evidence predicted; the three edge taus it reports are all from target 1.0 and were all written before C3 ran |
 
-Session **C3** will exit **3** as well, and that is correct rather than a new
-failure: it assembles its report from the nine reloaded cells together with
+Session **C3** did exit **3**, as predicted here before it ran, and that is
+correct rather than a new failure: it assembles its report from the nine reloaded cells together with
 its own three, so B's excluded cell is part of the report C3 writes and C3
 reports it. That was [a defect until 2026-11-15](#decision-log) — the reload
 path carried the rows but not the exclusions, so the session writing the
@@ -4054,6 +4118,8 @@ rather than the run.
 
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
+| 2026-11-28 | **The twelve-cell report is filed under the PLAIN `phase4_isolated.*` names**, which is what C1's and C2's session-scoped names were reserved for | It is the stage 4.1 result rather than one session's evidence, and every existing pointer to "the report" — `phase4_crosscheck.md`, the run sheet's §5n, the artifacts index — was written against the plain names. The session-scoped files stay: they are the evidence for the gate verdict and for C2's two findings, and they are what `assembly_path` re-derives the reload path from | `docs/reference/phase4_isolated.*`; §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
+| 2026-11-28 | **Nine of the report's ten files are committed, the full outcome rows among them.** Only `phase4_isolated_complete.tar.gz` is gitignored. **This is the convention, not a break with it: the authoritative report's full rows are tracked.** An earlier instruction in this session to leave `phase4_isolated_outcomes.csv` out, and the entry here that recorded it as a deliberate divergence, were both written on an unchecked premise — that `docs/reference/` ignored outcome rows — and that premise was wrong: C1's and C2's `_outcomes.csv` were already tracked | The 23 MB buys the only per-campaign evidence there is: which campaign each institution detected at each tau, which is what a lead-time, a relative-recall or a counterfactual re-derivation has to be taken from. The 2026-11-18 union proposal was recomputed from outcome rows, and could not have been without them. The tarball is excluded on a different ground entirely — it is a `.tar.gz` of the nine files now tracked individually, so committing it would store each of them twice. **Established before this was written, not assumed:** the twelve-cell file is an exact superset of both legacy files. Merged on the natural key, all 9,796 of C1's rows and all 59,724 of C2's matched 1:1 with no row on either side unmatched, and every field agrees except `duration_h`, which differs by **1 ULP** (max 2.8e-14 absolute, 1.5e-16 relative) in 124 of C1's rows and 756 of C2's, because `pd.read_csv` on the reload path does not round-trip that value bit-exactly. `duration_h` is a campaign property no metric reads. The same holds for the other six file kinds, where C2's are identical field for field and C1's differ only in the two intended assembly corrections. **So C1's and C2's artifacts are now legacy rather than independent evidence**, and `verify_phase4_crosscheck.py`'s one outcome-reading check could be repointed at the twelve-cell file. It is deliberately **not** repointed yet | `.gitignore`; §[Repository structure](#repository-structure); §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
 | 2026-11-27 | **C3's cell order is changed: nothing rewrites a staged cell before the scope those rewrites depend on has been verified.** Final order `a, b, c (checks), d (pre-flight), c-rename, c2, e, f, g`. `C3c` becomes checks-only — boosters, the nine staged cells, completeness — and the two **mutating** steps, the D6 rename and the `f1_best_value` backfill, move after `C3d`. The run sheet is updated in the same step | The backfill reads `isolated.F1_DEGENERATE_EPSILON` to set `f1_degenerate`, and `C3d` is what asserts that constant is still 0.01. In the old order a moved epsilon was written into the staged cells and then caught one cell too late, leaving nine rewritten files behind a failed assertion. Cheap assertions before expensive or mutating work is the pattern that has already caught two defects here. *"It deviates from the run sheet" is an argument for updating the sheet* | `scripts/kaggle/run_on_kaggle.md` §5n C3 |
 | 2026-11-27 | **C3b asserts the cloned commit can assemble, by BEHAVIOUR rather than by SHA.** New `C3b2` exercises the two capabilities C3 depends on against a throwaway cell in under a second: `_recount_degenerate_on_reload` and `_reclassify_high_edge_reasons` must exist, and the backfill must fill a gap in a cell that already holds other values while leaving those values alone | `C3b` printed the cloned SHA and asserted nothing, so a stale `--depth 1` clone would have run. The specific failure it now catches: a clone at `881e767` has the assembly recount but **not** the per-row backfill gate, so `C3c2` would leave `t100_s0` institution 0 empty and `C3e` would die at `_require_f1_best_value` **after ~2.3 h** of evaluating the 0.25 cells. SHA ancestry was rejected as the mechanism: `--depth 1` keeps one commit, so `git merge-base --is-ancestor 8017645 HEAD` cannot resolve `8017645` once HEAD has moved past it, and SHA equality would reject every later commit — the opposite of "or later". A behaviour check also cannot drift from the behaviour the way a version marker can. Verified against three commits: passes at `8017645`, rejected at `881e767` naming the per-cell gate, rejected at `c928911` naming the missing recount | `scripts/kaggle/run_on_kaggle.md` §5n C3b2 |
 | 2026-11-27 | **C3c2 ENFORCES "no `f1_best_value` gaps" instead of printing it.** The cell already said `EXPECT NO GAPS`; it now raises, naming each offending `(target, seed, institution)` | The assembly refuses such a report anyway — `_require_f1_best_value` raises — but it does so in `C3e`, after the three 0.25 cells have been evaluated. The same refusal in `C3c2` costs seconds. A message that states an expectation and does not check it is the weakest form of both | `scripts/kaggle/run_on_kaggle.md` §5n C3c2 |
@@ -4875,6 +4941,15 @@ project-root/
       phase4_isolated_c2_union.csv    the union at 0.75 and 0.50, where the F1 point costs 39-87 false alarms a day against 2,119 at target 1.0
       phase4_isolated_c2_{institutions,ceilings,summary,pooled,outcomes}.csv  the rest of the six cells, as written
       (session-scoped for the same reason C1's are)
+      --- phase 4 stage 4.1, session C3 (2026-11-28): THE result, over all twelve cells ---
+      phase4_isolated.{md,json}       the stage 4.1 result: twelve cells, nine reloaded and three evaluated in session, and the three edge taus behind exit 3
+      phase4_isolated_taus.csv        672 rows - 96 institution-cells x 7 operating points - every chosen tau, f1_best_value, f1_degenerate and exclusion reason
+      phase4_isolated_pooled.csv      the two pooled numbers per cell, point and split, each row carrying its own panel denominator
+      phase4_isolated_union.csv       the union per cell and point, with summed_false_alarms_per_day beside every F1 number
+      phase4_isolated_outcomes.csv    119,132 rows: which campaign each institution detected at each tau, an exact superset of C1's and C2's
+      phase4_isolated_{institutions,ceilings,summary}.csv  the rest of the twelve cells, as written
+      (the plain names, which is why C1's and C2's are session-scoped. Only phase4_isolated_complete.tar.gz
+       is gitignored, and only because it bundles the nine files above; see the Decision log, 2026-11-28)
   backend/
     requirements.txt               Python dependencies: pandas, numpy, pyarrow, pyyaml, pytest, fastapi, uvicorn, pydantic
     pyproject.toml                 setuptools packaging for `fraudcamp` (src/ layout) + pytest `fulldata` marker
@@ -6818,6 +6893,56 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-28 (stage 4.1 is measured on the full data: the twelve-cell
+  report is committed)** — session C3 evaluated the three target-0.25 cells in
+  2.25 h and assembled the report over all twelve from its own three and the
+  nine on disk. It **exited 3**, predicted before it ran: three edge taus, all
+  from target 1.0, all written by earlier sessions, two excluded as the
+  zero-validation-ceiling case and one kept and flagged at the low edge. No
+  evaluation was re-run and no research definition moved.
+
+  **Nine of the report's ten files are committed** as
+  `docs/reference/phase4_isolated.*` — the plain names C1's and C2's
+  session-scoped names were reserved for — including the full 23 MB of
+  per-campaign outcome rows, because the convention here is that the
+  authoritative report's full rows are tracked. Only
+  `phase4_isolated_complete.tar.gz` is gitignored, and on its own ground: it
+  is a bundle of the nine files now tracked individually.
+
+  **Checked rather than assumed: the twelve-cell outcomes file is an exact
+  superset of C1's and C2's.** Merged on the natural key, all 9,796 of C1's
+  rows and all 59,724 of C2's matched 1:1 with nothing unmatched on either
+  side, and every field agrees except `duration_h` — 1 ULP apart (2.8e-14
+  absolute, 1.5e-16 relative) in 124 and 756 rows respectively, because
+  `pd.read_csv` does not round-trip that value bit-exactly on the reload path.
+  `duration_h` is a campaign property no metric reads. Across the other six
+  file kinds C2's rows are identical field for field and C1's differ only in
+  the two intended assembly corrections — the re-derived `undefined_reason`
+  and the degeneracy recount. **C1's and C2's artifacts are therefore legacy
+  rather than independent evidence.** The crosscheck's one outcome-reading
+  check could be repointed at the twelve-cell file; it is deliberately not
+  repointed yet.
+
+  **What the assembly did, checked on the committed rows rather than
+  asserted**: each of the twelve cells publishes one degeneracy denominator —
+  `0 of 8` at targets 0.25, 0.50 and 0.75, and `2 of 8`, `1 of 8`, `2 of 8` at
+  target 1.0, so `t100_s2` is published at the panel denominator and not at
+  the `1 of 7` it shipped with; both exclusions are worded as *"no campaign is
+  reachable on validation for this institution, so no threshold is selectable
+  by any rule"* and neither as `TAU_BEYOND_GRID`; no `f1_best_value` is
+  missing in any of the 96 institution-cells; and no `uncapped_*` column
+  survives in any of the nine files, with all 288 `per_inst_*` rows defined.
+  The **(A)+(D) policy binds on 2 of the 12 cells**, measured.
+
+  **One new result**: the union's ceiling is **0.8928571 — 50 of 56 — at all
+  four targets**, one value across all twelve cells. The §5 structural
+  argument rested on target 1.0 when it was made and on three targets after
+  C2.
+
+  Verification: README anchors and relative links clean; the figures above are
+  re-derived from the committed CSVs. The crosscheck's coverage of the
+  twelve-cell report is the next step and is not claimed here.
 
 - **2026-11-27 (C3's run sheet: cheap assertions first, and two expectations
   turned into checks)** — no code outside the run sheet changes, and no

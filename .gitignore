@@ -40,3 +40,9 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# --- phase 4 stage 4.1: the one artifact of the twelve-cell report that is
+# not kept. It is a convenience bundle of files that are all tracked
+# individually under docs/reference/phase4_isolated.*, so committing it would
+# store every one of them twice; see the Decision log, 2026-11-28.
+docs/reference/phase4_isolated_complete.tar.gz

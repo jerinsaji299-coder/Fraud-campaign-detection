@@ -2338,7 +2338,7 @@ against the 12 h limit:
 |---|---|---|---:|---:|---|
 | **C1** | `evaluate-isolated --targets 1.0 --seeds 2` | dataset + **A** | 1 | **~0.8 h** | `t100_s2` — the cell B stopped on — **DONE 2026-11-18: outcome (a)** |
 | **C2** | `evaluate-isolated --targets 0.75,0.5` | dataset + **A** | 6 | **~4.6 h** | all of 0.75 and 0.50 — **DONE 2026-11-18: 6 of 6, 4.4 h, exit 0, no degeneracy and no edge taus anywhere** |
-| **C3** | `evaluate-isolated` (plain) | dataset + **A** + **B** + **C1** + **C2** | 3 + assembly | **~2.5 h** | the three 0.25 cells **and the complete report over all twelve** |
+| **C3** | `evaluate-isolated` (plain) | dataset + **A** + **B** + **C1** + **C2** | 3 + assembly | **~2.5 h** | the three 0.25 cells **and the complete report over all twelve** — **DONE 2026-11-28: 12 of 12 assembled, 2.25 h, exit 3 as predicted, the 0.25 cells clean** |
 
 **Why C1 is alone.** It is the cell the pre-registered rule stopped, and the
 first cell to run under the changed policy. Keeping it in its own ~50-minute
@@ -3008,6 +3008,18 @@ code = subprocess.run(
 ).returncode
 print("evaluate-isolated exit code:", code)
 ```
+
+> **Observed 2026-11-28: exit 3**, which this plan predicted. Twelve cells in
+> the report, the three 0.25 ones evaluated here in 2,720.0 / 2,634.4 /
+> 2,634.7 seconds (2.25 h with the pipeline build). The three edge taus are
+> all from target 1.0 and all written by earlier sessions — `t100_s0`
+> institution 0 and `t100_s2` institution 2 excluded at the high edge as
+> `VAL_UNREACHABLE`, `t100_s2` institution 1 recorded and flagged at the low
+> edge — so **nothing C3 evaluated hit an edge**, as C2's evidence predicted.
+> Nine of the ten output files are committed as
+> `docs/reference/phase4_isolated.*`, the outcome rows among them; only
+> `phase4_isolated_complete.tar.gz` is gitignored, because it bundles the
+> other nine.
 
 ```python
 # C3f - the headline. The mean never prints alone: institution 0 holds the
