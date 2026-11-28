@@ -49,6 +49,7 @@ git clone https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git
     - [Stage 4.0: institution-split data](#stage-40-institution-split-data--done)
     - [Stage 4.1: the isolated condition](#stage-41-the-isolated-condition--approved-and-implemented-2026-11-14)
     - [Stage 4.2: the FedAvg analogue — score averaging](#stage-42-the-fedavg-analogue-for-a-tree-ensemble--implemented-2026-11-15)
+        - [Its full-data run: PROPOSED, not run](#stage-42s-full-data-run--proposed-2026-11-28-not-run)
     - [Stage 4.3: boundary-account evidence](#stage-43-boundary-account-evidence--implemented-2026-11-15)
         - [Result: evidence cannot raise a ceiling](#result-boundary-account-evidence-cannot-raise-an-institutions-ceiling)
     - [Stage 4.4: centralized in the Phase 4 grid](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15)
@@ -184,7 +185,7 @@ feature set only, three seeds, one lookback**. See
 |---|---|---|
 | 4.0 | Institution-split data: per-institution views of every window, and the account features each institution can compute from its own view alone | **done** — `federation/views.py`, 31 tests, per-institution training loads measured on the sample, visibility cross-check exact on all 370 campaigns |
 | 4.1 | **The `isolated` condition**: each institution trained and scoring on its own view alone, with its **own** oracle ceiling per target, and the two pooled numbers (per-institution mean, and the union over institutions) | **built and tested** — `federation/isolated.py`, 63 tests, backend 471 passed / 25 skipped; `train-isolated` and `evaluate-isolated` runner subcommands, resumable. Full-data **session A done 2026-11-15** (96 boosters, exit 0) and **session B 2 of 12 cells**: B wrote `t100_s0` and `t100_s1` — one cell excluded at the grid top — then **stopped on the low-edge F1 tau rule at `t100_s2`**, a pre-registered stop condition now [changed to record and flag](#decided-a-low-edge-f1-tau-is-recorded-and-flagged--2026-11-16). **B's result: the union's ceiling equals the centralized ceiling exactly, and the union still recovers 0.16-0.26 less of it — the deficit is scoring, not visibility** ([session B](#the-full-data-run-session-b-the-ceiling-holds-the-recall-does-not--done-2026-11-15)). **C1 done 2026-11-18** (`t100_s2`, outcome (a)) and **C2 done 2026-11-18** (6 cells, 4.4 h, exit 0): zero degeneracy and zero grid edges at targets 0.75 and 0.50, so the degenerate regime is target 1.0 only — and the union's F1 point is **not comparable across targets**, costing 1,321-2,119 false alarms a day at target 1.0 against 39-87 at the others ([session C2](#the-full-data-run-session-c2-the-degenerate-regime-is-target-10-only-and-the-unions-f1-point-is-not-comparable-across-targets--done-2026-11-18)). **C3**, the three target-0.25 cells and the report over all twelve, is next. §[stage 4.1](#stage-41-the-isolated-condition--approved-and-implemented-2026-11-14) |
-| 4.2 | **The `fedavg` condition**: the FedAvg analogue for a tree ensemble is **score averaging** — each institution scores its own view with all K boosters, equal weights, nothing retrained | **built and tested** 2026-11-15 — `federation/fedavg.py`; the design question that moved here from 4.1 is answered in [stage 4.2](#stage-42-the-fedavg-analogue-for-a-tree-ensemble--implemented-2026-11-15). No numbers yet |
+| 4.2 | **The `fedavg` condition**: the FedAvg analogue for a tree ensemble is **score averaging** — each institution scores its own view with all K boosters, equal weights, nothing retrained | **built and tested** 2026-11-15 — `federation/fedavg.py`; the design question that moved here from 4.1 is answered in [stage 4.2](#stage-42-the-fedavg-analogue-for-a-tree-ensemble--implemented-2026-11-15). **No numbers yet.** Its full-data run is [proposed and not started](#stage-42s-full-data-run--proposed-2026-11-28-not-run) as of 2026-11-28: 12 cells, 8.5-10.3 h over two sessions, no training, outcomes pre-registered |
 | 4.3 | **The `evidence` and `fedavg_evidence` conditions**: boundary accounts receive the window node features computed across the views that hold them; boosters retrained on augmented views; evaluated with own-model scoring (4.3a) and score averaging (4.3b) | **built and tested** 2026-11-15 — `federation/evidence.py`. Under this definition the ceiling cannot move, which is what keeps every comparison paired; see [stage 4.3](#stage-43-boundary-account-evidence--implemented-2026-11-15). No numbers yet |
 | 4.4 | **The `centralized` arm re-reported in the Phase 4 cell grid**, as the `K = 1` case of a per-institution condition | **built and tested** 2026-11-15 — `federation/centralized.py`. **One open decision blocks its number**: which model seed(s) it uses. See [O1](#o1-which-model-seeds-the-centralized-arm-uses) |
 | 4.5 | **The Phase 4 comparison report and the Kaggle runner subcommands**: `evaluate-fedavg`, `train-evidence`, `evaluate-evidence`, `evaluate-centralized`, `compare-conditions`, resumable per (condition, target, seed) | **built and tested** 2026-11-15 — `federation/compare.py` enforces rule 1 rather than assuming it: cells that do not match raise, a cell undefined on one side removes the pair, and the ceilings must agree across all four per-institution conditions. Dry run on the sample passed end to end. Sessions D-J are in [`run_on_kaggle.md` §5m](backend/scripts/kaggle/run_on_kaggle.md) |
@@ -4199,6 +4200,7 @@ rather than the run.
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
 | 2026-11-28 | **The twelve-cell report is filed under the PLAIN `phase4_isolated.*` names**, which is what C1's and C2's session-scoped names were reserved for | It is the stage 4.1 result rather than one session's evidence, and every existing pointer to "the report" — `phase4_crosscheck.md`, the run sheet's §5n, the artifacts index — was written against the plain names. The session-scoped files stay: they are the evidence for the gate verdict and for C2's two findings, and they are what `assembly_path` re-derives the reload path from | `docs/reference/phase4_isolated.*`; §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
+| 2026-11-28 | **PROPOSED, NOT RUN: stage 4.2's full-data run, with its outcomes pre-registered.** 12 cells, no training (session A's 96 boosters reused), **8.5-10.3 h** over **two sessions of six cells** cut at the target boundary, **exit 3 expected**. Thresholds stay **K local taus**, not one global tau on the averaged score. `total_10` stays primary | Written before anything runs so the framing cannot follow the number. Three answers that were in code but not in prose: the averaged quantity is the **per-edge score**, averaged over all eight boosters inside one institution's masked view, **before** clustering; **nothing abstains** — every booster scores every edge in `i`'s view, including boosters that cannot see it, which is what makes it FedAvg rather than 4.1; and a global tau is rejected on three grounds, the binding one being that six of seven operating points are per-institution alert budgets a global tau cannot meet. Pre-registered: **works** = mean paired Δ recall at `total_10` above **+0.0357** (the seed-noise floor, 2 campaigns of 56) in most cells with a consistent sign and no higher realised cost; **does not work** = inside that floor, which was declared an expected outcome on 2026-11-14 because the union's ceiling already equals the centralized one; **harmful** = below −0.0357, a real result since seven of eight boosters never saw `i`'s edges; **mis-specified** = six named conditions, among them a ceiling differing between arms or the two `VAL_UNREACHABLE` exclusions failing to recur, since reason (D) is oracle-driven and no scorer may touch it. **And the target-1.0 framing is fixed in advance**: all five degenerate curves and both exclusions sit at target 1.0, so if the benefit concentrates there the claim is *"score averaging compensates for starvation"*, not *"score averaging works"* | §[stage 4.2's full-data run](#stage-42s-full-data-run--proposed-2026-11-28-not-run); `federation/fedavg.py`; `federation/compare.py` |
 | 2026-11-28 | **The cross-check now compares the check NAMES it ran against a committed manifest, and fails on any difference in either direction.** `scripts/verify_phase4_crosscheck_manifest.txt` lists all **292** expected names by section. A manifested name that did not run is a FAIL; a name that ran unmanifested is a FAIL. `--write-manifest` regenerates it, and refuses to write from a crashed run | **One mechanism closes both of the day's logged gaps.** The crash gap: a section that raises takes its own checks and every later section's with it, and the old output was a traceback with no summary — indistinguishable from a suite never asked to run them. Now one guard around the section sequence lets the audit run, so the output names the section that raised AND every check lost with it. The `55f57af` regression: four checks were deleted while 87 were added, the total rose, and nothing said anything was gone. Now a deletion fails unless the manifest is edited in the same commit, which puts the removal in the diff where a reviewer sees it. Adding a check costs a manifest line as well as the check, and that friction is the point. **Verified both ways**: deleting *t100_s2 publishes the panel denominator* gives `290 passed, 1 failed` naming exactly that check; making `twelve_cell_report` raise gives `163 passed, 2 failed` — one FAIL naming the section and its exception, one naming **128** missing checks, which is `twelve_cell_report`'s 98 plus `uncommitted_session_b`'s 30. **A count is not a coverage measure; the names are** | `scripts/verify_phase4_crosscheck_manifest.txt`; `manifest_audit` and `main()` |
 | 2026-11-28 | **The report's two incomplete prose blocks are rewritten, in the generator and in the committed report identically.** The union-cost claim now states all **four** targets and the factor **5.2-54.4** over them, where it stated two targets and 24-54; the exclusion-direction derivation now covers **both** excluded cells, where it covered `t100_s2` only. No figure in any table or CSV moves, and no evaluation was re-run | Both were the same defect: prose written for one instance of a case that has two. Target 0.25 was missing and `t025_s0` at **252.6** a day falls outside the range the prose gave, so the stated range excluded a real cell; and `t100_s0` institution 0 is the same 7/8 scaling, **0.0663 → 0.0580** on test and 12.5% relative on every split, unstated. The report now also says that **`t100_s0`'s excluded institution is the hub** — most training positives in 12 of 12 cells, 44% above the panel mean — whose validation oracle still reached no campaign, because a reader who is not told that assumes the exclusion was a data-poverty case and has the mechanism backwards. Two figures emerge that the two-target version hid: the price is unstable **within** a target (0.25 spans 4.7x), and the isolated floor at target 1.0 is overstated in two of its three cells rather than one | `command_evaluate_isolated`'s report writer; `docs/reference/phase4_isolated.md`; `verify_phase4_crosscheck.py` section `twelve_cell_report` |
 | 2026-11-28 | **The 1.08 wall-time factor was MEASURED, is now published as the interval it was measured over, and its evidence is committed.** The session: the 1% sample dry run of 2026-11-16 (`total_seconds` 1,311.3), the one run that recorded both an isolated step's wall clock and the sum of its eight `eval_seconds`. Four pairs, ratios **1.0575-1.0740**, mean **1.0687**, committed as `phase4_chain_sample_wall_calibration.csv`. Session B's two cells become **calibrated estimates** of 45.3-46.0 and 43.5-44.1 min, not wall times | 1.08 was a point estimate **above the maximum** of its own range, and the previously stated range of 1.05-1.11 is not reproducible from any artifact; both are retired. The factor is also measured on the 1% sample and applied to full-data cells, which is a cross-scale borrow that nothing in the repository can quantify, because no full-data cell's wall clock was recorded either — stated rather than hidden. **The conclusion is stated across the whole range because it survives all of it**: two cells plus one in flight is 2.10 h at the unscaled sums and 2.25 h at the top of the calibration, so the 12 h limit is excluded at every point between, and the verdict does not rest on the calibration at all. Before this the cross-check read the factor from gitignored `backend/artifacts/phase4_dev/`, so that one figure passed or skipped depending on whose machine ran it — the same defect fixed for the dry-run figures on 2026-11-16, left in place for one figure | §[the 1.08 factor](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `_cell_wall_ratios` |
@@ -4428,6 +4430,277 @@ equality against the obvious implementation. An institution with **no
 booster** is left out of the mean rather than entered at score 0, which would
 claim it predicted "not laundering" and drag every averaged score down by
 `1/K` per missing model.
+
+#### Stage 4.2's full-data run — PROPOSED 2026-11-28, not run
+
+Nothing here is implemented or started. The code has existed since
+2026-11-15; what was missing was a written answer to eight questions about
+what it measures, and a pre-registration of what its result would mean. Every
+quantity below is either already frozen in code or derived from the committed
+stage 4.1 report.
+
+##### 1. Exactly what is averaged, and where clustering sits
+
+The averaged quantity is the **per-edge score**: the booster's laundering
+probability for each edge in one causal detection window. The average is over
+the **K = 8 boosters** trained in stage 4.1 for the same `(target, seed)`,
+with equal weights, and it happens **at scoring time, inside one
+institution's masked view, strictly before clustering**. The order per
+institution per detection time `t` is:
+
+1. apply institution `i`'s visibility mask — `isolated.masked_scorer`, the
+   same code 4.1 uses, so the scatter back into global row order cannot
+   misalign differently;
+2. featurise the visible window **once**, shared across all eight boosters,
+   because the raw features depend on a spec only through its three one-hot
+   vocabularies (this is what makes 4.2 cost ~1.1× 4.1 rather than 8×, and
+   `test_the_fast_and_naive_averaged_scorers_agree_exactly` pins it to bit
+   equality against the naive implementation);
+3. eight `predict_window` passes → an 8 × n_edges matrix → **mean along
+   axis 0**;
+4. threshold the averaged score at institution `i`'s own tau;
+5. extract connected components from the surviving edges;
+6. match components to campaigns by the frozen rule, ≥3 accounts at ≥50%
+   purity.
+
+So **clustering is after the averaging, on the averaged score, inside the
+institution's own view**. There is no cross-institution clustering anywhere in
+4.2, and no averaging of anything downstream of a threshold.
+
+##### 2. What an institution contributes for an edge it cannot see
+
+**All eight boosters score every edge in institution `i`'s view, including
+boosters belonging to institutions that cannot see that edge.** Nothing
+abstains. That is the condition: *models move, data does not* — the booster
+travels to `i`'s view and predicts there, which is precisely what FedAvg's
+weight-averaged model would have done had weight averaging been possible.
+
+`participating()` removes an institution only when it has **no booster at
+all**, and on the full data that never fires: all 96 trained. It exists
+because the 1% sample can starve an institution, and entering a 0 for it
+would claim that institution predicted "not laundering" with confidence and
+drag every averaged score toward the floor by `1/K` per missing model,
+changing the scores of the institutions that did train.
+
+**Why this is not quietly the centralized condition.** The mask is applied
+**first**. Institution `i` scores only its own visible edges, clusters only
+inside its own view, and is measured against **its own** oracle ceiling. The
+union is still a deduplicated union of K per-institution alert streams, which
+no bank can compute. Stage 4.4 — centralized — scores and clusters the whole
+graph with one model trained on everything, against the global ceiling. 4.2
+changes the scoring function and nothing else; the ceilings are identical to
+4.1's by construction, and `compare.paired` **raises** if they ever differ.
+
+**Why it is not quietly stage 4.1 either.** The set of scorable edges *is*
+identical to 4.1's — that is the point of pairing — but the score **value** is
+a mean of eight predictions rather than institution `i`'s own one. An edge is
+scored as 4.1 scores it only if the other seven boosters' predictions happen
+to average to `i`'s, which is numerical coincidence rather than design. The
+combination of identical ceilings, identical row sets and different scores is
+exactly what makes **4.2 − 4.1 a measurement of scoring alone**.
+
+##### 3. What is frozen, what is selected per institution, and the thresholds
+
+**Frozen before the first fit** (none of it is touched by 4.2): the visibility
+assignment and its three seeds; K = 8; L = 48; the 22-point tau grid and its
+top; the seven operating points with **`f1` and `total_10` primary**; equal
+averaging weights, with no weighted variant (D2 — unweighted is *untuned*, and
+fitting a weighting would hand this arm an advantage the isolated floor never
+had); the degeneracy epsilon 0.01; the matching rule; the 6-hour detection
+grid and the campaign deadlines; and **the boosters themselves**, since 4.2
+retrains nothing and reuses session A's 96.
+
+**Selected per institution**, on its own validation view, by exactly 4.1's
+rule: the tau at each of the seven operating points.
+
+**Thresholds: K local taus, not one global tau on the averaged score.** Three
+reasons, in order of force:
+
+* **there is no global score to threshold.** Each institution computes a
+  *different* averaged score vector over a *different* row set — its own
+  masked view. A single tau would be applied to K different score
+  distributions over K different supports, which is not one operating point
+  but eight unlabelled ones;
+* **the budget is defined per institution.** `total_B` gives each institution
+  `B / K` alerts a day so the summed volume meets `B`; `per_inst_B` gives each
+  the full `B`. A global tau cannot be made to meet a per-institution budget,
+  so the budget points — six of the seven, including the primary `total_10` —
+  would have no definition;
+* **a global tau would be a fitted cross-institution quantity.** Selecting it
+  needs someone who sees all K validation score distributions at once. That is
+  both a coordination the condition does not grant and a fit the isolated
+  floor never had, which D2's equal-effort constraint forbids.
+
+The consequence that matters for the comparison: **alert-budget accounting is
+identical to 4.1's**, point for point, so a paired 4.2 − 4.1 difference at
+`total_10` is a difference in detection at a matched alert volume rather than
+a difference in how many alerts each arm raised.
+
+##### 4. The comparison, stated before the numbers exist
+
+**Paired per-institution differences on the fixed panel of eight**, per
+`(target, seed, institution, operating_point, eval_split, test_subset)`, and
+per `(target, seed, operating_point, eval_split, test_subset)` for the union.
+`compare.paired` raises and names the difference if the two sides do not cover
+exactly the same cells, because a comparison over nearly-identical cells is
+the failure mode that looks like a result. When either arm is undefined at a
+cell, **both** sides are dropped and the count is reported — keeping the
+defined side would compare eight institutions against seven.
+
+Every difference is summarised by its **mean over institutions together with
+its median, its range, and the number of institutions in which it has each
+sign** — never by a t-statistic across the eight, which are not exchangeable.
+The level of the isolated mean is not interpretable on its own; the hub sits
+on both sides of a paired difference and cancels, which is why the difference
+is the reportable quantity and the level is not.
+
+Every difference also carries **`below_seed_noise_floor`**, true when its
+absolute value is under **0.0357 campaign recall** — 2 campaigns of 56, the
+spread of the Phase 3 centralized recall over five *model* seeds, a quantity
+Phase 4 holds fixed and therefore cannot see — or under 0.04 relative.
+
+**The headline I will report, fixed now:** the mean paired Δ campaign recall
+at **`total_10`, test, subset `all`, per visibility target**, each with its
+median, range and sign count, and each flagged against the seed-noise floor.
+The same at `f1`, **with the realised false-alarm rate of both arms printed
+beside it**. The union difference is reported separately and is never averaged
+with the per-institution one.
+
+**Two things the 4.1 report lets me predict rather than discover.** The two
+exclusions will **recur identically** — `t100_s0` institution 0 and `t100_s2`
+institution 2 — because reason (D) `VAL_UNREACHABLE` depends on the
+institution's validation *oracle*, which no scorer can change. So the F1
+panel matches between arms and pairing at the F1 point is over the same seven
+institutions. The **degeneracy flags may differ**, because a nearly flat
+validation F1 curve can become non-flat under averaging; that is informative
+about the mechanism, not a defect, and both arms' counts are reported side by
+side.
+
+##### 5. `total_10` stays primary, and why
+
+`f1` and `total_10` were designated in advance, and re-designating a primary
+point on the strength of a result is the post-hoc move this stage exists to
+avoid. Two independent reasons from the 4.1 result reinforce it rather than
+replace it: `total_10` is the only primary point with **complete membership**
+— all eight institutions, where the F1 mean is over seven in two cells — and
+its alert volume is **matched by construction**, 1.7 to 4.0 a day across all
+twelve 4.1 cells against a budget of 10, where the F1 point's realised price
+moves by a factor of 5.2 to 54.4 across targets. A difference at `total_10`
+is a difference in detection; a difference at `f1` is a difference in
+detection *and* in price, and will be reported with the price attached.
+
+##### 6. Scope, runtime, and where the sessions cut
+
+**Scope, unchanged and frozen:** 4 targets × 3 seeds = **12 cells**, 8
+institutions, L = 48, 96 institution-cells. **No training** — session A's 96
+boosters are reused, so session A's 2.25 h is already spent and 4.2's sessions
+attach its output the way C1, C2 and C3 did.
+
+**Runtime, calibrated from the dry run.** The measured per-cell ratio
+`fedavg / isolated` on the 1% sample is **1.03-1.12, mean 1.09** (the
+2026-11-16 re-run, which is the current code; the 2026-11-15 run gives
+1.09-1.48 on the pre-fix code, stated so the choice of run is visible).
+Against 4.1's measured per-cell evaluation sums on the full data, 2,465-2,755
+s, that gives **2,540-3,085 s a cell, 42-51 min**, and **8.5-10.3 h for
+twelve cells**. This is a calibrated estimate carrying the same caveat as
+4.1's: the ratio is measured on the 1% sample and applied to full-data cells,
+a cross-scale borrow nothing in the repository can quantify.
+
+**Two sessions of six cells**, ~4.3-5.2 h each, cut at the target boundary:
+
+| Session | Cells | Estimate |
+|---|---|---:|
+| **D1** | targets 1.0 and 0.75, all three seeds | 4.3-5.2 h |
+| **D2** | targets 0.50 and 0.25, all three seeds, **and the report over all twelve** | 4.3-5.2 h |
+
+One session would fit at the optimistic end and leave no margin at the
+pessimistic end, which is the trap to avoid rather than the risk to take. The
+4.1 lesson — the session that assembles should evaluate the fewest cells,
+because a change to a per-cell figure reaches only the cells that run after it
+— argues for a third, assembly-only session if anything about the reporting
+changes mid-run; at six cells each the cut above keeps D2's own figures and
+its reloaded ones in one session, so the assembly recount applies to six
+reloaded cells exactly as it did to nine.
+
+**Exit code: expect 3**, predicted before the run, because the two
+`VAL_UNREACHABLE` exclusions recur by construction. Exit 0 would mean the
+exclusions did *not* recur, which is a mis-specification signal, not good news
+— see §8.
+
+##### 7. What the 4.1 result changes about what 4.2 should measure
+
+**All five degenerate F1 curves and both exclusions in 4.1 sit at target
+1.0.** Nine cells, at 0.75, 0.50 and 0.25, have none. So if score averaging
+helps most where isolated scoring was starved, a pooled headline would be
+driven by three cells at one visibility target. **The framing is fixed now,
+before the number is known:**
+
+* **every paired difference is reported per target**, and no quantity pooled
+  over targets is presented as the headline;
+* **the three target-1.0 cells are reported separately** and labelled the
+  starved regime, with both arms' degenerate-curve counts beside them;
+* if the mean Δ at target 1.0 exceeds the mean Δ over the other nine cells by
+  more than the seed-noise floor, the write-up says *"the benefit is
+  concentrated at target 1.0, the regime where isolated scoring was starved"*
+  and reports the other nine separately. It does not average the two together
+  and call the result score averaging's effect;
+* **the converse is pre-committed with equal force**: if Δ at 0.75 / 0.50 /
+  0.25 is at or below the floor while target 1.0 is above it, the claim is
+  **not** "score averaging works". It is "score averaging compensates for
+  starvation", a narrower claim about a regime that one visibility setting
+  produces, and it will be written as one;
+* and no 4.2 − 4.1 reading is taken **across** targets at the `f1` point,
+  because the union's realised cost there moves 5.2-54.4× between targets;
+  `total_10` is the point that carries a cross-target reading.
+
+##### 8. Pre-registered outcomes
+
+**Score averaging WORKS** if the mean paired Δ campaign recall at `total_10`,
+test, subset `all`, is **above +0.0357** in a majority of the twelve cells,
+with the sign consistent inside the cells (Δ > 0 in at least five of eight
+institutions in most of them), the union difference positive, and the `f1`
+difference of the same sign **at a realised false-alarm rate no higher than
+4.1's**. A recall gain bought with more alerts is not a gain.
+
+**Score averaging DOES NOT WORK** if `|mean Δ| ≤ 0.0357` at `total_10` in most
+cells — inside the noise of a quantity the design holds fixed. **This is an
+expected possible outcome, declared on 2026-11-14 and not retrofitted**: the
+union's ceiling already equals the centralized ceiling exactly, so there is no
+*structural* headroom for coordination to recover, and a null here is a
+result. What makes it interesting rather than empty is 4.1's own measurement
+that a lone institution reaches only **0.306-0.369** of its own ceiling: there
+is plenty of *scoring* headroom, so a null says sharing models does not
+recover it, and only sharing evidence (4.3) might.
+
+**Score averaging is HARMFUL** if the mean Δ is **below −0.0357**. This is a
+real result and will be reported as one, not treated as a bug, provided the
+checks below pass. It is mechanically plausible: seven of the eight boosters
+averaged into institution `i`'s score were trained on views that do not
+contain `i`'s edges, so they may contribute variance rather than signal.
+
+**The condition is MIS-SPECIFIED rather than ineffective** if any of these
+holds, and in that case no effect of any sign is reported until it is
+resolved:
+
+* **a ceiling differs between arms** for any `(target, seed, institution)`.
+  Impossible by construction and `compare.paired` raises on it; if it ever
+  fires, the scorer has changed what an institution can see;
+* **`participating()` drops an institution on the full data.** All 96
+  boosters trained, so the mean must be over eight everywhere. Fewer means the
+  average is not the average the condition specifies;
+* **the exclusion set differs from 4.1's two.** Reason (D) is oracle-driven,
+  so a difference means something scorer-dependent has reached a decision that
+  must be scorer-independent;
+* **4.2's scores equal 4.1's** for any institution to floating-point
+  tolerance. That means the model list collapsed to one booster, or the mask
+  was applied after the averaging instead of before;
+* **Δ is large and positive only where 4.1 was degenerate, while 4.2's own
+  `f1_degenerate` count is unchanged.** The gain would then have appeared
+  without the mechanism that would explain it;
+* **the averaged score is near-constant across edges**, visible as a collapsed
+  tau curve or a tau at the grid floor in cells where 4.1's was interior.
+  Averaging would then be destroying the ranking rather than improving it, and
+  the `f1_best_value` and low-edge flags already in place will show it.
 
 ### Stage 4.3: boundary-account evidence — implemented 2026-11-15
 
@@ -6989,6 +7262,71 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-28 (stage 4.2's full-data run is proposed, with its outcomes
+  pre-registered; nothing is implemented and no session is started)** — the
+  code has existed since 2026-11-15; what was missing was a written answer to
+  eight questions about what it measures and a pre-registration of what its
+  result would mean. No code changed in this entry.
+
+  **Three answers that were in the code but not in prose.** The averaged
+  quantity is the **per-edge score** — the booster's laundering probability
+  for each edge in one causal window — averaged over all eight boosters with
+  equal weights, **inside one institution's masked view and before
+  clustering**; the order is mask, featurise once, eight predicts, mean,
+  threshold, components, campaign match. **Nothing abstains**: every booster
+  scores every edge in institution `i`'s view, including boosters belonging to
+  institutions that cannot see that edge, which is exactly what makes this
+  FedAvg rather than 4.1 — the models travel, the rows do not.
+  `participating()` drops an institution only when it has no booster at all,
+  which never fires on full data. And **thresholds stay K local taus**, not
+  one global tau on the averaged score: there is no global score vector to
+  threshold, six of the seven operating points are per-institution alert
+  budgets a global tau cannot meet, and selecting one would be a fitted
+  cross-institution quantity the isolated floor never had.
+
+  **The comparison is stated before the numbers exist**: paired differences
+  per `(target, seed, institution, operating_point, eval_split, test_subset)`
+  on the fixed panel of eight, both sides dropped together where either is
+  undefined, summarised by mean **with** median, range and sign count and
+  never by a t-statistic across institutions, every difference flagged against
+  the **0.0357** seed-noise floor. Headline: mean paired Δ campaign recall at
+  `total_10`, test, subset `all`, **per target**. `total_10` stays primary —
+  designated in advance, the only primary point with complete membership, and
+  the only one whose alert volume is matched by construction.
+
+  **Two predictions the 4.1 report makes possible.** The two exclusions will
+  **recur identically**, because reason (D) `VAL_UNREACHABLE` depends on the
+  institution's validation oracle and no scorer can change it — so the F1
+  panel matches between arms and **exit 3 is expected**. The degeneracy flags
+  **may** differ, since a flat validation F1 curve can become non-flat under
+  averaging, and both arms' counts will be reported side by side.
+
+  **The target-1.0 framing is fixed before the number is known.** All five
+  degenerate curves and both exclusions in 4.1 sit at target 1.0; nine cells
+  have none. So if the benefit concentrates there, the claim is **"score
+  averaging compensates for starvation"** — a narrower claim about a regime
+  one visibility setting produces — and **not** "score averaging works". Every
+  difference is reported per target and nothing pooled over targets is a
+  headline.
+
+  **Outcomes pre-registered**: *works* = mean paired Δ at `total_10` above
+  **+0.0357** in most cells, consistent in sign, with no higher realised cost;
+  *does not work* = inside that floor, an expected outcome declared on
+  2026-11-14 because the union's ceiling already equals the centralized one,
+  and interesting because 4.1 measured a lone institution at only 0.306-0.369
+  of its own ceiling; *harmful* = below −0.0357, a real result rather than a
+  bug, since seven of eight boosters never saw institution `i`'s edges;
+  *mis-specified rather than ineffective* = six named conditions, including a
+  ceiling differing between arms, `participating()` dropping an institution,
+  the exclusion set changing, or 4.2's scores equalling 4.1's.
+
+  **Scope and runtime**: 12 cells, 8 institutions, L = 48, no training.
+  Calibrated from the dry run's measured `fedavg / isolated` per-cell ratio of
+  **1.03-1.12** against 4.1's measured eval sums: **42-51 min a cell, 8.5-10.3
+  h for twelve**, split into **two sessions of six** at the target boundary,
+  because one session fits at the optimistic end and leaves no margin at the
+  pessimistic one.
 
 - **2026-11-28 (the cross-check knows which checks it is supposed to
   run)** — a committed manifest of expected check names, compared on every
