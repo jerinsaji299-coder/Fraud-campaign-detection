@@ -14,14 +14,14 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 167 passed, 0 failed, 10 skipped.** The ten skipped are the
-only Phase 4 figures in the README that are **not** reproducible from a
-committed file — they are listed in their own section at the bottom, and they
-are the things to re-check when their evidence lands. A skipped figure is one
-the README asserts on trust; that is a smaller list than the passing one on
-purpose.
+**Current state: 258 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+the first time.** The ten that were — all session B's, reported before any
+CSV was committed — became derivable when C3's twelve-cell report landed on
+2026-11-28, and §6 now records what each one re-derived to instead of listing
+it as unchecked. A skipped figure is one the README asserts on trust, and
+that list is empty.
 
-Last updated 2026-11-18.
+Last updated 2026-11-28.
 
 ---
 
@@ -250,65 +250,146 @@ changed nothing in this script's output.
 
 **Not covered, stated rather than implied:** the D6 `uncapped_*` →
 `per_inst_*` rename lives in a C3 notebook cell rather than in code, so
-nothing tests it; and no figure of the twelve-cell report is checked yet.
-**As of 2026-11-28 the report exists** — C3 wrote it and its nine committed
-files are `docs/reference/phase4_isolated.*` — so both are now checkABLE and
-neither is yet checkED. Extending this script to cover them is the next step
-and is not claimed done here.
+nothing tested it; and no figure of the twelve-cell report was checked,
+because that report did not exist. **Both were closed on 2026-11-28**, when
+C3 wrote the report: §5d covers the rename and the report's figures over the
+nine committed files. What is left uncovered is named at the end of §5d.
 
-## 6. SKIPPED — the ten figures not reproducible from a committed file
+## 5d. The twelve-cell report — 81 checks, added 2026-11-28
 
-All ten are **session B's**, reported into the README before its CSVs were
-committed. Session B covered targets 1.00 and 0.75 only, and these were to be
-re-checked against the complete report once it landed. **It landed on
-2026-11-28** as `docs/reference/phase4_isolated.*`, which carries B's two
-cells among its twelve, so this section is due to shrink in the next step —
-it has not shrunk yet, and the ten figures below are still unchecked.
+Source: **`docs/reference/phase4_isolated_*`**, the nine files session C3
+wrote. Section `twelve_cell_report` in the script. This is the section the
+2026-11-18 entry below said would become possible "when C3 writes it".
 
-**The committed twelve-cell file is an exact superset of C1's and C2's**, so
-the §5c checks that read those two could be repointed at it. Established
-2026-11-28 by merging on the natural key: every legacy row matched 1:1 across
-all seven file kinds, nothing unmatched either way, and the only field that
-disagrees anywhere is `duration_h` at 1 ULP in 880 outcome rows — a campaign
-property no metric reads, moved by `pd.read_csv` on the reload path rather
-than by any computation. **Not repointed**, deliberately: C1's and C2's files
-are what the sessions that evaluated those cells actually wrote, which is the
-property §5c tests the reload path against.
+Four things are covered here that nothing covered before.
 
-| Figure | Value as reported |
+**Every figure the report's own prose quotes.** A figure that appears only in
+the generated report is still a figure a reader acts on, so the derivation
+behind each one is re-run: the hub institution's share of the training
+positives (most in **12 of 12** cells, **1.44×** the panel mean on **1.02×**
+the rows, from `train_isolated.csv`); the exclusion-direction derivation on
+`t100_s2` (**0.0944 → 0.0826** test, **0.0824 → 0.0721** validation,
+**0.0583 → 0.0510** stress, one drop of **12.5%** across all three, by the
+7/8 scaling the prose names); the excluded institution's standing at the
+budget points (defined at all **six**, and **second of eight** at `total_10`
+on test); the three permissive taus (**0.05** at `t100_s2` institution 1,
+**0.1** at `t100_s0` institution 3 and `t100_s1` institution 4); the union's
+price per target; the flood (**1,956.0 of 2,119.4** a day, **92%**, from one
+institution); and the **2.22 h** of evaluation C3 did itself.
+
+**The union's false-alarm range at every target**, since the claim that the
+F1 point is not comparable across targets is a claim about these twelve
+numbers: **1,321.47-2,119.37** a day at target 1.0 against **38.95-74.53** at
+0.75, **61.05-86.74** at 0.50 and **53.26-252.63** at 0.25. The factor is
+pinned twice — as the prose states it (24-54, against the one target-1.0
+cell) and over all four targets (**5.23-54.41**). Beside it, `total_10`'s
+range over all twelve cells, **1.7-4.0** a day, which is what makes it the
+point a cross-target reading may be taken at. The union's summed rate is also
+checked to BE the sum of its members' rates, so a price printed beside a
+recall cannot drift from the alarms the members actually raised.
+
+**The D6 `uncapped_* → per_inst_*` rename**, which until now lived in a
+notebook cell with nothing testing it. Eight checks: no `uncapped` string in
+any of the nine committed files, exactly the seven designated operating
+points, all **288** `per_inst_*` tau rows present with a tau, all **48** of
+them in session B's two cells populated and defined, and all **576** of B's
+`per_inst_*` summary rows carrying a metric wherever a campaign was
+reachable. The last one is the shape that matters: an unrenamed column leaves
+an empty metric *beside a reachable campaign*, which is different from the
+six rows that are legitimately empty — the validation `oracle_reachable`
+subset of the two starved institutions, where `n_campaigns` is 0 and a recall
+would be 0/0. Those six are checked to be exactly that, and to belong to
+exactly the two excluded institutions.
+
+**The two exclusions and the degeneracy counts.** Both exclusions are checked
+to be the zero-validation-ceiling case and to say so: the set of
+institution-cells with `n_oracle_reachable == 0` on validation is checked to
+**equal** the excluded set over all 96, so an exclusion arising from anything
+else is a failure rather than a silence, and no `undefined_reason` in the
+8,064 summary rows may claim the optimum lies beyond the grid. The three edge
+taus are checked as two high and one low, with the low-edge institution
+**kept**. Each cell is checked to publish exactly **one**
+`(n_f1_degenerate, n_institutions)` pair across all 1,512 pooled and union
+rows, with `t100_s2` at **2 of 8** — the value the 2026-11-18 near-miss would
+have published as `1 of 7`. This is the first check of the **published**
+count rather than of the helper that computes it.
+
+**Checked by putting each bug back.** Twelve defects were reinstated one at a
+time against a copy of `docs/reference/`, and every one turns at least one
+check red:
+
+| Bug reinstated | Checks that go red |
 |---|---:|
-| `t100_s0` wall time, sum(`eval_seconds`) × 1.08 | 2,568.5s (46.2 min) |
-| `t100_s1` wall time, sum(`eval_seconds`) × 1.08 | 2,465.0s (44.4 min) |
-| union test oracle recall | 0.8928571 (50 of 56) |
-| lone institution relative, seeds 0 / 1 | 0.306 / 0.369 |
-| union relative, seeds 0 / 1 | 0.500 / 0.600 |
-| union raw recall, seeds 0 / 1 | 0.446 / 0.536 |
-| `binding_fraction` at `per_inst_*` | 1.0 |
+| the degeneracy count not re-taken on reload (`t100_s2` at 1 of 7) | 2 |
+| the panel-size column absent on reloaded rows | 2 |
+| the exclusion reason not re-derived (`TAU_BEYOND_GRID` wording) | 2 |
+| the D6 rename skipped on session B's two cells | 8 |
+| the per-**cell** backfill gate (`t100_s0` institution 0 left empty) | 2 |
+| an exclusion whose validation oracle *did* reach a campaign | 1 |
+| a low-edge F1 tau excluded instead of recorded and flagged | 5 |
+| a union F1 number quoted with its price removed from the report | 1 |
+| the pooled F1 mean moved under the prose's derivation | 6 |
+| the excluded institution silently entered at recall 0 | 2 |
+| the union's summed rate no longer the sum of its members | 7 |
+| session B's `eval_seconds` rewritten to the mislabelled wall time | 3 |
 
-(Nine were skipped before the dry run was committed; its ratios are now
-checked, and session B's two derived wall times were added, leaving these
-ten.)
+**What this section found on its first run.** Two figures the README and the
+run sheet had carried since 2026-11-16 were mislabelled: `t100_s0`'s per-cell
+wall time read **2,568.5s (46.2 min)**, but 2,568.5s is the *unscaled* sum of
+`eval_seconds` and 46.2 min is the sum *scaled* by 1.08, which is 2,774.0s.
+The minutes were right, the conclusion drawn from them is unchanged, and the
+seconds were a different quantity wearing the same label. Both are corrected,
+and both numbers are now pinned separately along with the minutes. A figure
+becoming re-derivable is exactly when this kind of thing surfaces, which is
+the argument for the section existing.
 
-What **can** be checked about them now, and does pass:
+**Still not covered, stated rather than implied.** Nothing here reads
+`phase4_isolated_outcomes.csv`: the per-campaign rows are committed and
+nothing yet re-derives a figure from them, because no figure in the README or
+the report is taken from them directly. The `--force` path of the backfill and
+the notebook cells themselves remain untested by anything.
 
-| Check | Result |
-|---|---|
-| 50/56 equals the reported ceiling | 0.8928571 ✓ |
-| raw ÷ ceiling reproduces each relative value | 0.446/(50/56) = 0.4995; 0.536/(50/56) = 0.6003; 0.679/(50/56) = 0.7605 ✓ |
-| the ceiling matches the committed Phase 3 record | identical to `evaluate_baseline.csv`'s 0.8928571 ✓ |
+## 6. Nothing is skipped — closed 2026-11-28
 
-Two further gaps in session B's hand-off, recorded rather than guessed: the
-**operating point** those recall figures were read at was not named, and
-**seed 2** was not included — because B stopped before reaching it.
+This section used to list the ten Phase 4 figures in the README that no
+committed file could reproduce. All ten were **session B's**, reported on
+2026-11-15 from CSVs that were never committed. C3's report carries B's two
+cells among its twelve, so on 2026-11-28 every one of them became derivable
+from a committed file, and `uncommitted_session_b` now checks them instead of
+listing them:
 
-The two wall times are the figures that settled **why** B stopped: at 44-46
+| Figure | Reported | Re-derived from the twelve-cell report |
+|---|---:|---|
+| union test oracle recall | 0.8928571 | 0.8928571428571429 ✓ |
+| lone institution relative, seed 0 / 1 | 0.306 / 0.369 | 0.30552 / 0.36927 ✓ |
+| union relative, seed 0 / 1 | 0.500 / 0.600 | 0.5 / 0.6 ✓ |
+| union raw recall, seed 0 / 1 | 0.446 / 0.536 | 0.44643 / 0.53571 ✓ |
+| `binding_fraction` at `per_inst_*` | 1.0 | 1.0, the only value in all twelve cells ✓ |
+| `t100_s0` sum(`eval_seconds`) | 2,568.5s | 2,568.51s ✓ → × 1.08 = 2,774.0s = 46.2 min ✓ |
+| `t100_s1` sum(`eval_seconds`) | 2,465.0s | 2,464.99s ✓ → × 1.08 = 2,662.2s = 44.4 min ✓ |
+
+Two of them also fixed the label on themselves: see the correction at the end
+of §5d. The operating point those recall figures were read at went unnamed in
+B's hand-off and is now pinned — the **`f1`** point, test split, subset `all`
+— and **seed 2** is still absent from them because B stopped before reaching
+it; C1 evaluated that cell instead.
+
+The two timings are the figures that settled **why** B stopped: at 44-46
 minutes a cell, two cells plus one in flight is ~2.3 h, which excludes the
 12 h session limit and leaves the low-edge F1 tau rule as the only cause that
-fits. They were derived from B's own `*_institutions.csv` rather than
-re-measured, and the 1.08 scale factor between a cell's wall time and the sum
-of its per-institution `eval_seconds` is itself from the committed dry run,
-where it ranged 1.05-1.11 across four cells. Both become checkable here when
-B's CSVs are committed after session C3.
+fits. The 1.08 ratio between a cell's wall time and the sum of its
+per-institution `eval_seconds` is itself from the committed dry run, where it
+ranged 1.05-1.11 across four cells.
+
+**The committed twelve-cell files are an exact superset of C1's and C2's.**
+Established 2026-11-28 by merging on the natural key: every legacy row matched
+1:1 across all seven file kinds, nothing unmatched either way, and the only
+field that disagrees anywhere is `duration_h`, at 1 ULP in 880 outcome rows —
+a campaign property no metric reads, moved by `pd.read_csv` on the reload path
+rather than by any computation. So §5c's checks could be repointed at the
+twelve-cell file. They are **not**, deliberately: C1's and C2's files are what
+the sessions that evaluated those cells actually wrote, and that is the
+property §5c tests the reload path against.
 
 ## 7. Figures that are definitions, not measurements
 

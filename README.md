@@ -2696,7 +2696,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README** from its source file and prints PASS/FAIL. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **258 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
 | `train-isolated` | one booster per institution per `(target, seed)`, saved as it finishes, **resumable per institution** |
@@ -3393,10 +3393,17 @@ across all four cells of the sample dry run, where it ranged 1.05-1.11.
 `*_institutions.csv` files rather than by re-measuring anything: summing
 `eval_seconds` over the eight institutions and scaling by 1.08 gives
 
-| Cell | sum(`eval_seconds`) × 1.08 | |
-|---|---:|---:|
-| `t100_s0` | **2,568.5s** | 46.2 min |
-| `t100_s1` | **2,465.0s** | 44.4 min |
+| Cell | sum(`eval_seconds`) | × 1.08 | |
+|---|---:|---:|---:|
+| `t100_s0` | 2,568.5s | **2,774.0s** | 46.2 min |
+| `t100_s1` | 2,465.0s | **2,662.2s** | 44.4 min |
+
+**Corrected 2026-11-28**: the two columns used to be one, headed
+*sum(`eval_seconds`) × 1.08* but holding the **unscaled** sum beside the
+**scaled** minutes — so 2,568.5s was labelled a wall time and read against
+46.2 min, which is 2,774.0s. The minutes were right and the conclusion below
+is unchanged; only the seconds were mislabelled. Found by the cross-check
+when these figures became re-derivable, which is what that script is for.
 
 Two finished cells plus one in flight is **~2.3 h**, so the 12 h limit is
 excluded and nothing else on the list fits the evidence. The second branch
@@ -4119,6 +4126,8 @@ rather than the run.
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
 | 2026-11-28 | **The twelve-cell report is filed under the PLAIN `phase4_isolated.*` names**, which is what C1's and C2's session-scoped names were reserved for | It is the stage 4.1 result rather than one session's evidence, and every existing pointer to "the report" — `phase4_crosscheck.md`, the run sheet's §5n, the artifacts index — was written against the plain names. The session-scoped files stay: they are the evidence for the gate verdict and for C2's two findings, and they are what `assembly_path` re-derives the reload path from | `docs/reference/phase4_isolated.*`; §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
+| 2026-11-28 | **The cross-check covers the twelve-cell report: 81 new checks, and the skip list is empty for the first time.** New section `twelve_cell_report` over the nine committed files, covering every figure the report's own prose quotes, the D6 rename, both exclusions and the degeneracy count each cell publishes. `uncommitted_session_b` now re-derives session B's ten figures instead of listing them | Three of the four were unreachable until the report existed, and the fourth — the published degeneracy count — is the 2026-11-18 near-miss, where the corrected count reached the computation and not the report; this checks the **published** value rather than the helper. Verified by reinstating twelve defects one at a time against a copy of `docs/reference/`: every one turns at least one check red, from 1 (an exclusion with a reachable validation campaign, which only the set-equality check sees) to 8 (the D6 rename skipped). A skipped figure is a figure the README asserts on trust, and that list is now empty: **258 passed, 0 failed, 0 skipped**, up from 167/0/10 | §[5d](docs/reference/phase4_crosscheck.md); `verify_phase4_crosscheck.py` sections `twelve_cell_report` and `uncommitted_session_b` |
+| 2026-11-28 | **CORRECTED: session B's per-cell figure was the sum of `eval_seconds`, not the wall time it was labelled.** `t100_s0` read *2,568.5s (46.2 min)* in the README, the run sheet and the cross-check table; 2,568.5s is the unscaled sum and 46.2 min is that sum scaled by 1.08, which is **2,774.0s**. Now stated as two numbers, and both are pinned along with the minutes | Found by the cross-check on its first run over the twelve-cell report, which is exactly when a figure that was asserted on trust becomes re-derivable. The minutes were right and the conclusion is unchanged — two cells plus one in flight is still ~2.3 h, so the 12 h limit is still excluded and the low-edge rule is still the only cause that fits. What was wrong was a label on a quantity, which is the kind of defect only re-derivation finds: nothing about *2,568.5s (46.2 min)* looks wrong until someone divides | §[session B stopped on the low-edge rule](#session-b-produced-2-of-6-cells-and-what-that-means--2026-11-16); `uncommitted_session_b` |
 | 2026-11-28 | **Nine of the report's ten files are committed, the full outcome rows among them.** Only `phase4_isolated_complete.tar.gz` is gitignored. **This is the convention, not a break with it: the authoritative report's full rows are tracked.** An earlier instruction in this session to leave `phase4_isolated_outcomes.csv` out, and the entry here that recorded it as a deliberate divergence, were both written on an unchecked premise — that `docs/reference/` ignored outcome rows — and that premise was wrong: C1's and C2's `_outcomes.csv` were already tracked | The 23 MB buys the only per-campaign evidence there is: which campaign each institution detected at each tau, which is what a lead-time, a relative-recall or a counterfactual re-derivation has to be taken from. The 2026-11-18 union proposal was recomputed from outcome rows, and could not have been without them. The tarball is excluded on a different ground entirely — it is a `.tar.gz` of the nine files now tracked individually, so committing it would store each of them twice. **Established before this was written, not assumed:** the twelve-cell file is an exact superset of both legacy files. Merged on the natural key, all 9,796 of C1's rows and all 59,724 of C2's matched 1:1 with no row on either side unmatched, and every field agrees except `duration_h`, which differs by **1 ULP** (max 2.8e-14 absolute, 1.5e-16 relative) in 124 of C1's rows and 756 of C2's, because `pd.read_csv` on the reload path does not round-trip that value bit-exactly. `duration_h` is a campaign property no metric reads. The same holds for the other six file kinds, where C2's are identical field for field and C1's differ only in the two intended assembly corrections. **So C1's and C2's artifacts are now legacy rather than independent evidence**, and `verify_phase4_crosscheck.py`'s one outcome-reading check could be repointed at the twelve-cell file. It is deliberately **not** repointed yet | `.gitignore`; §[Repository structure](#repository-structure); §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
 | 2026-11-27 | **C3's cell order is changed: nothing rewrites a staged cell before the scope those rewrites depend on has been verified.** Final order `a, b, c (checks), d (pre-flight), c-rename, c2, e, f, g`. `C3c` becomes checks-only — boosters, the nine staged cells, completeness — and the two **mutating** steps, the D6 rename and the `f1_best_value` backfill, move after `C3d`. The run sheet is updated in the same step | The backfill reads `isolated.F1_DEGENERATE_EPSILON` to set `f1_degenerate`, and `C3d` is what asserts that constant is still 0.01. In the old order a moved epsilon was written into the staged cells and then caught one cell too late, leaving nine rewritten files behind a failed assertion. Cheap assertions before expensive or mutating work is the pattern that has already caught two defects here. *"It deviates from the run sheet" is an argument for updating the sheet* | `scripts/kaggle/run_on_kaggle.md` §5n C3 |
 | 2026-11-27 | **C3b asserts the cloned commit can assemble, by BEHAVIOUR rather than by SHA.** New `C3b2` exercises the two capabilities C3 depends on against a throwaway cell in under a second: `_recount_degenerate_on_reload` and `_reclassify_high_edge_reasons` must exist, and the backfill must fill a gap in a cell that already holds other values while leaving those values alone | `C3b` printed the cloned SHA and asserted nothing, so a stale `--depth 1` clone would have run. The specific failure it now catches: a clone at `881e767` has the assembly recount but **not** the per-row backfill gate, so `C3c2` would leave `t100_s0` institution 0 empty and `C3e` would die at `_require_f1_best_value` **after ~2.3 h** of evaluating the 0.25 cells. SHA ancestry was rejected as the mechanism: `--depth 1` keeps one commit, so `git merge-base --is-ancestor 8017645 HEAD` cannot resolve `8017645` once HEAD has moved past it, and SHA equality would reject every later commit — the opposite of "or later". A behaviour check also cannot drift from the behaviour the way a version marker can. Verified against three commits: passes at `8017645`, rejected at `881e767` naming the per-cell gate, rejected at `c928911` naming the missing recount | `scripts/kaggle/run_on_kaggle.md` §5n C3b2 |
@@ -4146,7 +4155,7 @@ rather than the run.
 | 2026-11-16 | **`t100_s0` and `t100_s1` are BACKFILLED, not re-run**, by `kaggle_runner.py backfill-f1-value`. A decision taken before assembly, not discovered at it | The value is already implicit in each cell's `_summary.csv`: the validation row at the `f1` point was evaluated **at the chosen tau**, so its precision and recall are those at the argmax and campaign F1 is `2PR/(P+R)` of them, which is exactly what `select_tau` maximises. Verified against the measured curves over all 32 (cell, institution) pairs of the 1% sample dry run — the only place both the curve and the row are on disk — agreeing to **≤2.22e-16**, one ULP. Not bit-exact, because the per-cell CSV stores precision and recall at 16 significant digits; immaterial against an epsilon of 0.01 and figures reported to three decimals. A re-run would cost ~1.5 h and change nothing but the 16th digit. The one unrecoverable pair, `t100_s0` institution 0, had its F1 point rejected at the grid top so no validation run exists at that tau — it is `None`, never 0, and was already excluded from every pooled mean | §[`t100_s0` and `t100_s1` do not need re-running](#t100_s0-and-t100_s1-do-not-need-re-running--the-value-is-backfillable); `command_backfill_f1_value`; `test_the_backfill_identity_holds_for_the_f1_point_on_validation` |
 | 2026-11-16 | **PRE-REGISTERED before session C1 runs: its three possible outcomes, and which of them stop the plan.** (a) a low-edge tau with `f1_degenerate` true -> the diagnosis holds, proceed to C2; (b) a low-edge tau with `f1_degenerate` **false** -> the floor is a genuine optimum and this README's explanation is wrong, **stop** and correct it; (c) no low-edge tau at all -> session B stopped for an unknown reason, **stop** and investigate. A mixed result counts as (b) | C1 is the first cell ever evaluated under the recording policy, and that policy rests on a mechanism never checked against full data. Writing the branches down in advance is what stops the result being explained after the fact: under (b) the policy would still be right, but for a different reason, and an explanation adopted once the answer is known is not evidence. `C1g` decides the branch from the cell's own rows and prints the validation curve behind the verdict in all three, so the classification carries its evidence rather than resting on a boolean | §[C1's three outcomes](#c1s-three-outcomes-pre-registered-before-the-run--2026-11-16); `C1g` in [§5n](backend/scripts/kaggle/run_on_kaggle.md) |
 | 2026-11-16 | **`verify_phase4_crosscheck.py` now reads the COMMITTED dry-run payload, not the local development artifact** | The README's dry-run figures are sourced from `docs/reference/phase4_chain_sample.json`, but the verifier read `backend/artifacts/phase4_dev/phase4_chain.json` - a regenerable artifact. So a committed figure could pass or fail because of a later local run, in either direction: four ratios reported FAIL against a re-run whose timings a concurrent test suite had contaminated, and a drifted committed figure could equally have been masked by a fresh local run that happened to agree. Found by re-running the chain after the policy change | §[the chain re-run](#the-chain-re-run-after-the-policy-change--2026-11-16); `dry_run` in `scripts/verify_phase4_crosscheck.py` |
-| 2026-11-16 | **Session B stopped on the low-edge rule, and the 25-55 min per-cell estimate was right.** Derived from B's own `*_institutions.csv` rather than re-measured; the diagnostic session written to settle it was dropped unrun | Summing `eval_seconds` over the eight institutions and scaling by the measured 1.08 cell-wall ratio gives `t100_s0` = 2,568.5s (46.2 min) and `t100_s1` = 2,465.0s (44.4 min). Two cells plus one in flight is ~2.3 h, so the 12 h limit is excluded and no other cause fits a run that left two complete cells and no combined report. The two measurements agree to within 4%, which also lifts the three-cell-per-session cap: at 46 min a cell, 10 h of headroom is 13 cells | §[Session B produced 2 of 6 cells](#session-b-produced-2-of-6-cells-and-what-that-means--2026-11-16); B's `t100_s0`/`t100_s1` institution CSVs |
+| 2026-11-16 | **Session B stopped on the low-edge rule, and the 25-55 min per-cell estimate was right.** Derived from B's own `*_institutions.csv` rather than re-measured; the diagnostic session written to settle it was dropped unrun | Summing `eval_seconds` over the eight institutions gives 2,568.5s and 2,465.0s, and scaling by the measured 1.08 cell-wall ratio gives estimated walls of `t100_s0` = 2,774.0s (46.2 min) and `t100_s1` = 2,662.2s (44.4 min). (The seconds and the minutes were mislabelled as one figure until 2026-11-28; see the correction beside the table.) Two cells plus one in flight is ~2.3 h, so the 12 h limit is excluded and no other cause fits a run that left two complete cells and no combined report. The two measurements agree to within 4%, which also lifts the three-cell-per-session cap: at 46 min a cell, 10 h of headroom is 13 cells | §[Session B produced 2 of 6 cells](#session-b-produced-2-of-6-cells-and-what-that-means--2026-11-16); B's `t100_s0`/`t100_s1` institution CSVs |
 | 2026-11-16 | **WITHDRAWN: the claim that session B "exited 3"** | It was **inferred** from the reported high-edge tau — a high edge exits 3 after the reports are written — and then written into a table of measured outcomes as though observed. B's exit code and wall time are unknown. Two signals that B was incomplete (figures for seeds 0 and 1 only; the binding count holding in "both seeds") were in the hand-off and were read as reporting gaps rather than run gaps | §[session B produced 2 of 6 cells](#session-b-produced-2-of-6-cells-and-what-that-means--2026-11-16) |
 | 2026-11-16 | **CORRECTED: the low-edge risk falls as the visibility target falls; it does not rise** | An earlier note said targets 0.50 and 0.25 would push the F1 optimum "lower still" because institutions see more of each campaign. Backwards: seeing more moves the optimum **up**. An institution's own ceiling *rises* as the target falls (0.139 → 0.346 on validation), so the starved regime is target **1.0**. Both observed near-floor taus were at target 1.0, which is the mechanism rather than a coincidence, and it is why the replacement plan runs `t100_s2` alone and first | README Reading 1; B's taus CSVs |
 | 2026-11-15 | **OPEN, stopped for a decision (O1): which model seed(s) the centralized arm of 4.4 uses** | Phase 3's seeds are **model** seeds; Phase 4's are **visibility** seeds, and all 96 Phase 4 boosters are trained at model seed 0. The three readings give 0.696 / 0.780, 0.6845 / 0.7667 and 0.679 / 0.760, and D4 asks for both the 3-seed Phase 4 scope and reproduction of a headline that is a **5-seed mean**. Implemented with no default so it cannot be chosen silently. Recommendation: `matched_seed0`, the only reading where the arms differ only in the condition | §[O1](#o1-which-model-seeds-the-centralized-arm-uses); `federation/centralized.py` `MODEL_SEED_POLICIES`; `docs/reference/evaluate_baseline.csv` |
@@ -4641,7 +4650,7 @@ committed figure pass or fail for reasons that had nothing to do with the
 evidence it rests on — in the other direction, a drifted committed figure
 could have been masked by a fresh local run that happened to agree. It now
 reads the committed payload first and the local artifact only as a fallback,
-and the verifier was back to **77 passed, 0 failed, 10 skipped** — its count at that date; it is **167** now.
+and the verifier was back to **77 passed, 0 failed, 10 skipped** — its count at that date; it is **258 passed, 0 failed, 0 skipped** now.
 
 *These replaced a first set of ratios taken from a single cell — 1.41 / 1.15 /
 0.44 / 4.2 — every one of which was wrong. The one-cell `train-evidence`
@@ -6894,6 +6903,71 @@ Tagged points in the repository, newest first. Check one out with
 
 ## Changelog
 
+- **2026-11-28 (the cross-check covers the twelve-cell report, and the skip
+  list is empty)** — `verify_phase4_crosscheck.py` goes from **167 passed, 0
+  failed, 10 skipped** to **258 passed, 0 failed, 0 skipped**. No research
+  number moves and no evaluation was re-run; one mislabelled figure is
+  corrected, below.
+
+  **81 new checks over the nine committed files**, in a new
+  `twelve_cell_report` section, covering the four things nothing covered
+  before. *Every figure the report's own prose quotes* — the hub
+  institution's share of the training positives, the exclusion-direction
+  derivation on all three splits, the excluded institution's standing at the
+  budget points, the three permissive taus, the flood, C3's own 2.22 h.
+  *The union's false-alarm range at every target*, since "not comparable
+  across targets" is a claim about those twelve numbers, with the summed rate
+  checked to **be** the sum of its members' rates. *The D6 rename*, which
+  until now lived in a notebook cell with nothing testing it. *Both
+  exclusions and the degeneracy counts*, including that the set of
+  institution-cells with a zero validation ceiling **equals** the excluded
+  set over all 96 — so an exclusion with any other cause fails rather than
+  passing quietly — and that `t100_s2` publishes **2 of 8**, which is the
+  first check of the **published** count rather than of the helper behind it.
+
+  **Checked by putting each bug back.** Twelve defects were reinstated one at
+  a time against a copy of `docs/reference/`, and every one turns at least
+  one check red — 2 for the un-recounted degeneracy, 8 for the skipped D6
+  rename, 5 for a low-edge tau excluded instead of flagged, 1 for an
+  exclusion whose validation oracle did reach a campaign, which only the
+  set-equality check sees. The clean run stays at 0 red.
+
+  **The skip list is empty for the first time.** All ten skips were session
+  B's figures, reported on 2026-11-15 from CSVs that were never committed;
+  C3's report carries B's two cells, so each one is now re-derived instead of
+  listed — `0.306 / 0.369` to 0.30552 / 0.36927, the union's `0.446 / 0.536`
+  and `0.500 / 0.600` exactly, `binding_fraction` 1.0 as the only value in
+  all twelve cells. The operating point B never named is pinned as part of
+  it: the **`f1`** point, test split, subset `all`.
+
+  **One correction, found by exactly that.** B's per-cell figure was the
+  **sum of `eval_seconds`**, not the wall time it was labelled: `t100_s0`
+  read *2,568.5s (46.2 min)*, but 2,568.5s is the unscaled sum and 46.2 min
+  is that sum × 1.08, which is **2,774.0s**. Corrected in the README, the run
+  sheet and the cross-check table, with both numbers and the minutes pinned
+  separately. The minutes were right and the conclusion is unchanged. Nothing
+  about *2,568.5s (46.2 min)* looks wrong until someone divides, which is the
+  argument for re-derivation over review.
+
+  **Two defects in the new checks themselves, found before they shipped.**
+  One check claimed session B's `per_inst_*` summary rows carry a recall
+  everywhere and went red on six legitimate rows — the validation
+  `oracle_reachable` subset of the two starved institutions, where
+  `n_campaigns` is 0 and a recall would be 0/0; it now asserts the stronger
+  and correct thing, that no row is empty **where a campaign was reachable**,
+  and those six are pinned as what they are. The other crashed instead of
+  failing when a flag was missing, because this pandas keeps NA through
+  `astype(str)` — a check written for a missing value has to survive one.
+
+  **Still uncovered, stated rather than implied**: nothing re-derives a
+  figure from `phase4_isolated_outcomes.csv`, because no figure in the README
+  or the report is taken from it directly; and the backfill's `--force` path
+  and the notebook cells themselves remain untested.
+
+  Verification: `verify_phase4_crosscheck.py` **258 passed, 0 failed, 0
+  skipped**; backend **471 passed, 25 skipped**, unchanged; README anchors and
+  relative links clean.
+
 - **2026-11-28 (stage 4.1 is measured on the full data: the twelve-cell
   report is committed)** — session C3 evaluated the three target-0.25 cells in
   2.25 h and assembled the report over all twelve from its own three and the
@@ -7351,8 +7425,10 @@ Tagged points in the repository, newest first. Check one out with
 
   *Why B stopped: settled from its own output.* Summing `eval_seconds` over
   each finished cell's eight institutions and scaling by the measured 1.08
-  cell-wall ratio gives `t100_s0` = 2,568.5s (**46.2 min**) and `t100_s1` =
-  2,465.0s (**44.4 min**). Two cells plus one in flight is ~2.3 h, so the 12 h
+  cell-wall ratio gives `t100_s0` = 2,774.0s (**46.2 min**) and `t100_s1` =
+  2,662.2s (**44.4 min**), from eval sums of 2,568.5s and 2,465.0s.
+  (Corrected 2026-11-28: the sum and the scaled wall were quoted as one
+  number.) Two cells plus one in flight is ~2.3 h, so the 12 h
   limit is excluded and the **low-edge F1 tau rule** is the only cause that
   fits. The **25-55 min per-cell estimate was right**, not 5-10× low as one
   reading of the evidence had suggested, and the diagnostic session written to

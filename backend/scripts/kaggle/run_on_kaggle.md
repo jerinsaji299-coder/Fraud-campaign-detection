@@ -2281,7 +2281,7 @@ replaces it.
 | cells missing | `t100_s2`, `t075_s0`, `t075_s1`, `t075_s2` |
 | boosters | all 96, verified loadable at L = 48 with 66 features |
 | **why it stopped** | **the low-edge F1 tau rule, on `t100_s2`** |
-| **per-cell wall time** | `t100_s0` **2,568.5s** (46.2 min), `t100_s1` **2,465.0s** (44.4 min) |
+| **per-cell wall time** | sum(`eval_seconds`) 2,568.5s and 2,465.0s; x 1.08 gives estimated walls `t100_s0` **2,774.0s** (46.2 min), `t100_s1` **2,662.2s** (44.4 min) *(corrected 2026-11-28: the sum was previously labelled the wall time)* |
 
 The cause was settled from B's own output, without re-measuring anything:
 summing `eval_seconds` over the eight institutions of each finished cell and

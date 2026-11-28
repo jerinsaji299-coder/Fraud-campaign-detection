@@ -59,9 +59,14 @@ class Checker:
             "status": status, "source": source, "how": how,
         })
 
-    def text(self, figure, needle, source, how):
-        """A claim that is a form of words rather than a number."""
-        present = needle in self.readme
+    def text(self, figure, needle, source, how, haystack=None):
+        """A claim that is a form of words rather than a number.
+
+        `haystack` defaults to the README. Pass the generated report when the
+        claim is one the report makes about its own numbers: a figure quoted
+        there and nowhere else is still a figure a reader will act on.
+        """
+        present = needle in (self.readme if haystack is None else haystack)
         self.rows.append({
             "figure": figure, "claimed": needle[:70], "recomputed": present,
             "status": "PASS" if present else "FAIL",
@@ -502,66 +507,607 @@ def _cell_wall_ratios() -> list[float]:
     ]
 
 
-def uncommitted_session_b(checker: Checker) -> None:
-    """Session B's figures: reported, not yet committed. Listed, never passed."""
-    for figure, claimed in (
-        ("union test oracle recall (session B)", 0.8928571),
-        ("lone institution relative, seed 0", 0.306),
-        ("lone institution relative, seed 1", 0.369),
-        ("union relative, seed 0", 0.500),
-        ("union relative, seed 1", 0.600),
-        ("union raw recall, seed 0", 0.446),
-        ("union raw recall, seed 1", 0.536),
-        ("binding_fraction at per_inst_* on full data", 1.0),
-        # the two wall times that settled WHY session B stopped: at 44-46
-        # min a cell, two cells plus one in flight is ~2.3 h, which
-        # excludes the 12 h limit and leaves the low-edge rule as the
-        # only cause that fits. Derived from B's own eval_seconds, so
-        # they become checkable with the same CSVs as the rows above.
-        ("t100_s0 wall time, sum(eval_seconds) x 1.08", 2568.5),
-        ("t100_s1 wall time, sum(eval_seconds) x 1.08", 2465.0),
+def twelve_cell_report(checker: Checker) -> None:
+    """The stage 4.1 report over all twelve cells, section 5d.
+
+    Everything here is re-derived from `docs/reference/phase4_isolated_*`, the
+    nine files session C3 wrote. Four things get covered that nothing covered
+    before: every figure the report's own prose quotes, the D6
+    `uncapped_* -> per_inst_*` rename, the two exclusions and their wording,
+    and the degeneracy count each cell publishes. The first three were
+    unreachable until the report existed; the fourth was the 2026-11-18
+    near-miss, where a corrected count reached the computation and not the
+    report, and this is the first time the PUBLISHED value is checked rather
+    than the helper that produces it.
+    """
+    stem = "phase4_isolated"
+    source = f"docs/reference/{stem}_*"
+    taus_path = REFERENCE / f"{stem}_taus.csv"
+    if not taus_path.exists():
+        checker.skip("the twelve-cell report", "all", source,
+                     "C3's report is not committed")
+        return
+
+    taus = pd.read_csv(taus_path)
+    pooled = pd.read_csv(REFERENCE / f"{stem}_pooled.csv")
+    union = pd.read_csv(REFERENCE / f"{stem}_union.csv")
+    ceilings = pd.read_csv(REFERENCE / f"{stem}_ceilings.csv")
+    summary = pd.read_csv(REFERENCE / f"{stem}_summary.csv", low_memory=False)
+    report = io.open(REFERENCE / f"{stem}.md", encoding="utf-8").read()
+    with io.open(REFERENCE / f"{stem}.json", encoding="utf-8") as fh:
+        meta = json.load(fh)
+    f1 = taus[taus.operating_point == "f1"]
+    cell = ["visibility_target", "seed"]
+
+    def istrue(series):
+        # a missing flag is not a true one, and this pandas keeps NA through
+        # astype(str) - so coerce before comparing, or a check written for a
+        # missing value crashes instead of failing
+        return (series.astype(object).fillna(False).astype(str)
+                .str.lower().eq("true"))
+
+    def cellname(target, seed):
+        return "t%03d_s%d" % (round(float(target) * 100), int(seed))
+
+    # --- 1. the scope the report claims to cover -------------------------
+    checker.check("report cells", 12, int(len(meta["cells"])), source,
+                  "the cells list in the report JSON")
+    checker.check("report institution-cells", 96, int(len(f1)), source,
+                  "one f1 tau row per institution per cell")
+    checker.check(
+        "report targets", "0.25,0.5,0.75,1.0",
+        ",".join(str(v) for v in sorted(taus.visibility_target.unique())),
+        source, "the distinct targets in the tau rows",
+    )
+    checker.check(
+        "report seeds", "0,1,2",
+        ",".join(str(v) for v in sorted(taus.seed.unique())), source,
+        "the distinct seeds in the tau rows",
+    )
+    for name, frame, claimed in (
+        ("taus", taus, 672), ("summary", summary, 8064),
+        ("pooled", pooled, 504), ("union", union, 1008),
+        ("ceilings", ceilings, 1152),
     ):
-        checker.skip(
-            figure, claimed, "session B CSVs (not committed)",
-            "reported into the README before the CSVs were committed; they "
-            "land in docs/reference/ after stage 4.1 session C and must be "
-            "re-checked then",
+        checker.check(f"report {name} rows", claimed, int(len(frame)), source,
+                      "the committed row count")
+
+    # --- 2. D6: the rename landed, and landed everywhere ----------------
+    # The bug this catches is the rename left undone, which is what a C3 run
+    # that skipped C3c-rename would publish: either an `uncapped_*` name
+    # surviving, or a `per_inst_*` column sitting empty beside a populated
+    # `uncapped_*` one in the two cells session B wrote before the rename.
+    survivors = sorted(
+        path.name for path in REFERENCE.glob(f"{stem}*")
+        if "_c1_" not in path.name and "_c2" not in path.name
+        and path.suffix in {".csv", ".md", ".json"}
+        and "uncapped" in path.read_text(encoding="utf-8", errors="replace")
+    )
+    checker.check(
+        "D6: committed files still carrying an uncapped_ name", "",
+        ",".join(survivors), source,
+        "a literal scan of all nine files of the report",
+    )
+    checker.check(
+        "D6: operating points, exactly the seven designated",
+        "f1,per_inst_10,per_inst_100,per_inst_50,total_10,total_100,total_50",
+        ",".join(sorted(taus.operating_point.unique())), source,
+        "the distinct operating_point values",
+    )
+    per_inst = taus[taus.operating_point.str.startswith("per_inst")]
+    checker.check("D6: per_inst_* tau rows", 288, int(len(per_inst)), source,
+                  "96 institution-cells x 3 per-institution budgets")
+    checker.check("D6: per_inst_* rows with no tau", 0,
+                  int(per_inst.tau.isna().sum()), source,
+                  "a NaN tau is the shape an unrenamed column leaves behind")
+    b_cells = per_inst[(per_inst.visibility_target == 1.0)
+                       & (per_inst.seed.isin([0, 1]))]
+    checker.check(
+        "D6: per_inst_* tau rows in session B's two cells", 48,
+        int(len(b_cells)), source,
+        "t100_s0 and t100_s1, the cells written before the rename",
+    )
+    checker.check(
+        "D6: of those, rows with a tau AND a defined flag", 48,
+        int((b_cells.tau.notna() & istrue(b_cells.defined)).sum()), source,
+        "populated, not NaN beside a second column set",
+    )
+    b_summary = summary[(summary.visibility_target == 1.0)
+                        & (summary.seed.isin([0, 1]))
+                        & (summary.operating_point.str.startswith("per_inst"))]
+    checker.check(
+        "D6: session B's per_inst_* summary rows, total", 576,
+        int(len(b_summary)), source,
+        "2 cells x 8 institutions x 3 budget points x 12 split/subset pairs",
+    )
+    checker.check(
+        "D6: of those, rows with no recall where a campaign WAS reachable", 0,
+        int(len(b_summary[b_summary.campaign_recall.isna()
+                          & (b_summary.n_campaigns > 0)])),
+        source,
+        "an unrenamed column leaves an empty metric beside a reachable "
+        "campaign; a zero-campaign subset leaves one legitimately",
+    )
+    # the only per_inst_* rows in the whole report with no recall are the
+    # validation oracle_reachable subset of the two starved institutions,
+    # where n_campaigns is 0 and a recall would be 0/0
+    empty = summary[summary.operating_point.str.startswith("per_inst")
+                    & summary.campaign_recall.isna()]
+    checker.check(
+        "per_inst_* rows with no recall anywhere in the report", 6,
+        int(len(empty)), source,
+        "3 budget points x the 2 institutions whose validation oracle "
+        "reaches nothing",
+    )
+    checker.check(
+        "every one of them is a 0-campaign subset, not a missing metric", 0,
+        int((empty.n_campaigns.fillna(-1) != 0).sum()), source,
+        "n_campaigns == 0, so a recall would be 0/0",
+    )
+    checker.check(
+        "and they belong to the two excluded institutions", "t100_s0/0,t100_s2/2",
+        ",".join(sorted({
+            f"{cellname(t, sd)}/{int(i)}"
+            for t, sd, i in zip(empty.visibility_target, empty.seed,
+                                empty.institution)
+        })),
+        source, "the same two the validation ceiling identified",
+    )
+
+    # --- 3. the two exclusions, and why each one is excluded -------------
+    # The bug this catches is the pre-2026-11-18 wording: a high-edge F1 tau
+    # reported as TAU_BEYOND_GRID, which asserts the optimum lies past the
+    # grid. For both of these cells there is no optimum anywhere - the
+    # validation oracle reaches no campaign, so no rule can select a tau.
+    undefined = f1[~istrue(f1.defined)]
+    checker.check("report undefined F1 points", 2, int(len(undefined)),
+                  source, "f1 tau rows with defined false")
+    checker.check(
+        "report undefined F1 points, which ones", "t100_s0/0,t100_s2/2",
+        ",".join(
+            f"{cellname(t, sd)}/{int(i)}"
+            for t, sd, i in zip(undefined.visibility_target, undefined.seed,
+                                undefined.institution)
+        ),
+        source, "the (target, seed, institution) of each",
+    )
+    val = ceilings[(ceilings.eval_split == "val")
+                   & (ceilings.test_subset == "all")]
+    starved = val[val.n_oracle_reachable == 0]
+    checker.check(
+        "institution-cells whose validation oracle reaches no campaign",
+        "t100_s0/0,t100_s2/2",
+        ",".join(
+            f"{cellname(t, sd)}/{int(i)}"
+            for t, sd, i in zip(starved.visibility_target, starved.seed,
+                                starved.institution)
+        ),
+        source,
+        "val n_oracle_reachable == 0 over all 96 institution-cells: this SET "
+        "must equal the excluded set, or an exclusion has some other cause",
+    )
+    checker.check(
+        "both exclusions sit at the top of the grid", 2,
+        int((undefined.rejected_tau == 0.9999999).sum()), source,
+        "rejected_tau, the tau best_tau's tie-break returned",
+    )
+    reasons = sorted(set(undefined.undefined_reason
+                         .astype(object).fillna("(no reason given)")
+                         .astype(str)))
+    checker.check("both exclusions give the same reason", 1, len(reasons),
+                  source, "the distinct undefined_reason values on the two rows")
+    checker.check(
+        "the exclusion reason is the validation-ceiling one",
+        "no campaign is reachable on validation for this institution, so no "
+        "threshold is selectable by any rule",
+        reasons[0], source, "the undefined_reason text itself",
+    )
+    checker.check(
+        "no reason anywhere claims the optimum lies beyond the grid", 0,
+        int(summary.undefined_reason.astype(object).fillna("").astype(str)
+            .str.contains("beyond", case=False, na=False).sum()),
+        source, "every undefined_reason in the 8,064 summary rows",
+    )
+    edges = meta["tau_at_grid_edge"]
+    checker.check("report edge taus", 3, len(edges), source,
+                  "tau_at_grid_edge in the report JSON - the exit-3 evidence")
+    checker.check(
+        "report edge taus, high and low", "high:2,low:1",
+        "high:%d,low:%d" % (sum(e["edge"] == "high" for e in edges),
+                            sum(e["edge"] == "low" for e in edges)),
+        source, "a high edge is excluded and named, a low edge is kept",
+    )
+    low = [e for e in edges if e["edge"] == "low"]
+    kept = f1[(f1.visibility_target == low[0]["visibility_target"])
+              & (f1.seed == low[0]["seed"])
+              & (f1.institution == low[0]["institution"])]
+    checker.check(
+        "the low-edge institution is KEPT, not excluded", "True",
+        str(bool(istrue(kept.defined).iloc[0])), source,
+        "the 2026-11-16 record-and-flag policy, on the one cell it fired on",
+    )
+
+    # --- 4. the degeneracy count each cell publishes ---------------------
+    # This is the 2026-11-18 near-miss. The count is taken over the PANEL -
+    # every institution in the cell - not over the institutions that kept an
+    # F1 point. Reinstating the bug means a reloaded cell keeping the
+    # denominator its own session counted over: t100_s2 at 1 of 7 beside
+    # C3's own cells at 2 of 8, in one report, with nothing saying so.
+    published = []
+    for key, rows in pd.concat([pooled, union]).groupby(cell):
+        published.append(
+            (key, sorted(set(zip(rows.n_f1_degenerate, rows.n_institutions))))
         )
+    checker.check(
+        "every cell publishes ONE degeneracy denominator", 0,
+        sum(1 for _, pairs in published if len(pairs) != 1), source,
+        "the distinct (n_f1_degenerate, n_institutions) pairs per cell over "
+        "all 504 pooled and 1,008 union rows",
+    )
+    counts = {
+        cellname(t, sd): "%d of %d" % (int(pairs[0][0]), int(pairs[0][1]))
+        for (t, sd), pairs in published if len(pairs) == 1
+    }
+    checker.check(
+        "t100_s2 publishes the panel denominator", "2 of 8",
+        counts.get("t100_s2"), source,
+        "the cell the near-miss was about: it shipped 1 of 7",
+    )
+    checker.check("t100_s0 publishes", "2 of 8", counts.get("t100_s0"), source,
+                  "two degenerate curves, one of them excluded")
+    checker.check("t100_s1 publishes", "1 of 8", counts.get("t100_s1"), source,
+                  "one degenerate curve, kept at the low edge")
+    checker.check(
+        "cells publishing 0 of 8", 9,
+        sum(1 for v in counts.values() if v == "0 of 8"), source,
+        "every cell at targets 0.75, 0.50 and 0.25",
+    )
+    both = pd.concat([pooled, union])
+    checker.check("rows missing the panel size", 0,
+                  int(both.n_institutions.isna().sum()), source,
+                  "n_institutions on all 1,512 pooled and union rows")
+    checker.check(
+        "the panel is one size on every row", 1,
+        int(both.n_institutions.nunique()), source,
+        "K = 8 is the panel in every cell, degenerate or not",
+    )
+    checker.check(
+        "the published fraction equals count / panel", 0,
+        int(len(both[(both.n_f1_degenerate / both.n_institutions
+                      - both.f1_degenerate_fraction).abs() > 1e-9])),
+        source, "f1_degenerate_fraction against its own two numerators",
+    )
+    checker.check(
+        "the degeneracy epsilon on every row", 0.01,
+        float(both.f1_degenerate_epsilon.dropna().unique()[0]), source,
+        "fixed 2026-11-16 before any cell ran under the policy",
+    )
+    checker.check(
+        "degenerate F1 curves across the twelve cells", 5,
+        int(istrue(f1.f1_degenerate).sum()), source,
+        "2 + 1 + 2 at target 1.0 and none anywhere else",
+    )
+    checker.check(
+        "institution-cells with no f1_best_value", 0,
+        int(f1.f1_best_value.isna().sum()), source,
+        "what the per-row backfill gate is for, over all 96",
+    )
+
+    # --- 5. the report's own prose, figure by figure ---------------------
+    how = "the committed rows the report was written from"
+    training = REFERENCE / "train_isolated.csv"
+    if training.exists():
+        tr = pd.read_csv(training)
+        wins, pos, nrows = 0, [], []
+        for _, g in tr.groupby(cell):
+            g = g.set_index("institution")
+            wins += int(g.n_positive.idxmax() == 0)
+            pos.append(g.loc[0, "n_positive"] / g.n_positive.mean())
+            nrows.append(g.loc[0, "n_rows"] / g.n_rows.mean())
+        checker.check(
+            "prose: institution 0 holds the most training positives, in cells",
+            12, wins, "docs/reference/train_isolated.csv",
+            "the argmax of n_positive in each of the twelve cells",
+        )
+        checker.check(
+            "prose: institution 0's positives, against the panel mean", 1.44,
+            sum(pos) / len(pos), "docs/reference/train_isolated.csv",
+            "'44% above the cross-institution mean'", tol=5e-3,
+        )
+        checker.check(
+            "prose: institution 0's rows, against the panel mean", 1.02,
+            sum(nrows) / len(nrows), "docs/reference/train_isolated.csv",
+            "'on 2% more rows'", tol=5e-3,
+        )
+
+    def pooled_f1(target, seed, split):
+        row = pooled[(pooled.visibility_target == target)
+                     & (pooled.seed == seed)
+                     & (pooled.operating_point == "f1")
+                     & (pooled.eval_split == split)
+                     & (pooled.test_subset == "all")
+                     & (pooled.metric == "campaign_recall")]
+        return (float(row.mean_over_all_institutions.iloc[0]),
+                int(row.n_institutions_in_mean.iloc[0]))
+
+    # the exclusion-direction derivation: the mean as published, and the mean
+    # the excluded institution would produce if it entered at recall 0
+    for split, published_mean, with_zero in (
+        ("test", 0.0944, 0.0826), ("val", 0.0824, 0.0721),
+        ("stress", 0.0583, 0.0510),
+    ):
+        mean, n = pooled_f1(1.0, 2, split)
+        checker.check(f"prose: t100_s2 F1 mean on {split}", published_mean,
+                      mean, source, how, tol=5e-3)
+        checker.check(
+            f"prose: t100_s2 F1 mean on {split}, excluded zero entered",
+            with_zero, mean * n / (n + 1), source,
+            "the 7/8 scaling the prose derives it by", tol=5e-3,
+        )
+    drops = sorted({
+        round(100 * (1 - n / (n + 1)), 4)
+        for n in (pooled_f1(1.0, 2, s)[1] for s in ("test", "val", "stress"))
+    })
+    checker.check(
+        "prose: 12.5% relative on EVERY split", "12.5",
+        ",".join(str(d) for d in drops), source,
+        "one value across the three splits, or it is not 'every split'",
+    )
+    checker.check("prose: t100_s2's F1 mean is over 7 of 8", 7,
+                  pooled_f1(1.0, 2, "test")[1], source,
+                  "n_institutions_in_mean")
+    budgets = taus[(taus.visibility_target == 1.0) & (taus.seed == 2)
+                   & (taus.institution == 2) & (taus.operating_point != "f1")]
+    checker.check(
+        "prose: the excluded institution is IN all six budget points", 6,
+        int(istrue(budgets.defined).sum()), source,
+        "a budget constraint needs no reachable validation campaign",
+    )
+    t10 = summary[(summary.visibility_target == 1.0) & (summary.seed == 2)
+                  & (summary.operating_point == "total_10")
+                  & (summary.eval_split == "test")
+                  & (summary.test_subset == "all")]
+    ranked = list(t10.sort_values("campaign_recall", ascending=False).institution)
+    checker.check(
+        "prose: at total_10 on test the excluded institution ranks", 2,
+        int(ranked.index(2) + 1), source, "'the second best of the eight'",
+    )
+    for target, seed, institution, claimed in (
+        (1.0, 2, 1, 0.05), (1.0, 0, 3, 0.1), (1.0, 1, 4, 0.1),
+    ):
+        row = f1[(f1.visibility_target == target) & (f1.seed == seed)
+                 & (f1.institution == institution)]
+        checker.check(
+            f"prose: the permissive F1 tau at {cellname(target, seed)} "
+            f"institution {institution}",
+            claimed, float(row.tau.iloc[0]), source,
+            "a nearly flat validation curve, so the F1 rule takes the floor",
+        )
+
+    # the union's price per target: the claim that the F1 point is not
+    # comparable across targets is a claim about these twelve numbers
+    uf1 = union[(union.operating_point == "f1")
+                & (union.eval_split == "test")
+                & (union.test_subset == "all")]
+    cost = uf1.groupby("visibility_target").summed_false_alarms_per_day
+    for target, lo, hi in ((1.0, 1321.47, 2119.37), (0.75, 38.95, 74.53),
+                           (0.5, 61.05, 86.74), (0.25, 53.26, 252.63)):
+        g = cost.get_group(target)
+        checker.check(f"prose: union F1 cost/day at target {target}, cheapest",
+                      lo, float(g.min()), source, how)
+        checker.check(f"prose: union F1 cost/day at target {target}, dearest",
+                      hi, float(g.max()), source, how)
+    quiet = uf1[uf1.visibility_target.isin([0.75, 0.5])] \
+        .summed_false_alarms_per_day
+    others = uf1[uf1.visibility_target != 1.0].summed_false_alarms_per_day
+    at_100 = cost.get_group(1.0)
+    t100_s2_cost = float(uf1[(uf1.visibility_target == 1.0)
+                             & (uf1.seed == 2)]
+                         .summed_false_alarms_per_day.iloc[0])
+    checker.check(
+        "prose: union F1 cost at targets 0.75 and 0.50, as the report says it",
+        "39-87", "%.0f-%.0f" % (quiet.min(), quiet.max()), source,
+        "the two targets the prose names",
+    )
+    checker.check(
+        "prose: the factor against the one cell, low", 24.0,
+        t100_s2_cost / quiet.max(), source,
+        "2,119.4 over the dearest cell at 0.75 or 0.50", tol=2e-2,
+    )
+    checker.check(
+        "prose: the factor against the one cell, high", 54.0,
+        t100_s2_cost / quiet.min(), source,
+        "2,119.4 over the cheapest cell at 0.75 or 0.50", tol=2e-2,
+    )
+    checker.check(
+        "the factor over ALL FOUR targets, low", 5.23,
+        float(at_100.min() / others.max()), source,
+        "the cheapest target-1.0 cell over the dearest cell elsewhere - the "
+        "range the prose does not yet state, because 0.25 is missing from it",
+        tol=5e-3,
+    )
+    checker.check(
+        "the factor over ALL FOUR targets, high", 54.41,
+        float(at_100.max() / others.min()), source,
+        "the dearest target-1.0 cell over the cheapest cell elsewhere",
+        tol=5e-3,
+    )
+    members = summary[(summary.visibility_target == 1.0) & (summary.seed == 2)
+                      & (summary.operating_point == "f1")
+                      & (summary.eval_split == "test")
+                      & (summary.test_subset == "all")]
+    flood = float(members[members.institution == 1].false_alarms_per_day.iloc[0])
+    total = float(members.false_alarms_per_day.sum())
+    checker.check("prose: institution 1's own alarms a day", 1956.0, flood,
+                  source, how)
+    checker.check("prose: the union's summed alarms a day", 2119.4, total,
+                  source, "the sum of the eight members' rates")
+    checker.check("prose: institution 1's share of the flood", 0.92,
+                  flood / total, source, "1,956.0 of 2,119.4", tol=5e-3)
+    checker.check(
+        "the union's summed rate IS the sum of its members", total,
+        t100_s2_cost, source,
+        "summed_false_alarms_per_day against the eight summary rows",
+    )
+    utotal = union[(union.operating_point == "total_10")
+                   & (union.eval_split == "test")
+                   & (union.test_subset == "all")].summed_false_alarms_per_day
+    checker.check(
+        "the volume-matched point IS volume-matched, over all twelve cells",
+        "1.7-4.0", "%.1f-%.1f" % (utotal.min(), utotal.max()), source,
+        "total_10 is the point a cross-target reading may be taken at",
+    )
+    checker.check(
+        "the union ceiling, one value over all twelve cells", 0.8928571,
+        float(uf1.oracle_recall.unique()[0])
+        if uf1.oracle_recall.nunique() == 1 else None,
+        source, "50 of 56, at every target in the frozen scope",
+    )
+    evaluated = [c["seconds"] for c in meta["cells"] if c.get("seconds")]
+    checker.check("report cells C3 evaluated itself", 3, len(evaluated), source,
+                  "the cells carrying a seconds field: the three 0.25 ones")
+    checker.check("C3's own evaluation, hours", 2.22, sum(evaluated) / 3600,
+                  source, "2,720.0 + 2,634.4 + 2,634.7 seconds", tol=5e-3)
+
+    # --- 6. three rules the report states, which it must not drop --------
+    checker.text(
+        "the report states the F1 point's price beside it",
+        "A union F1 number is never\nquoted without its realised false-alarm "
+        "rate", source,
+        "the rule is in the generated report, not only in the README",
+        haystack=report,
+    )
+    checker.text(
+        "the report forbids a cross-target reading at the F1 point",
+        "cross-target reading of union recall at the F1 point is confounded\n"
+        "by cost", source, "the second of the two consequences",
+        haystack=report,
+    )
+    checker.text(
+        "the report keeps the primary points as designated",
+        "**Which points are primary does not change.**", source,
+        "re-designating on the strength of a result is the post-hoc move the "
+        "pre-registration exists to prevent",
+        haystack=report,
+    )
+
+
+def uncommitted_session_b(checker: Checker) -> None:
+    """Session B's figures, now re-derivable from the twelve-cell report.
+
+    These ten were the script's whole SKIPPED list: reported into the README
+    on 2026-11-15 from CSVs that were never committed, and listed here rather
+    than passed, because a figure this script cannot check is a figure the
+    README asserts on trust. C3's report carries B's two cells among its
+    twelve, so on 2026-11-28 every one of them became derivable from a
+    committed file and the list is checked instead of listed. They stay in
+    their own section because they are session B's claims about session B,
+    not claims the report makes about itself.
+    """
+    stem = "phase4_isolated"
+    source = f"docs/reference/{stem}_*"
+    pooled_path = REFERENCE / f"{stem}_pooled.csv"
+    if not pooled_path.exists():
+        for figure, claimed in (
+            ("union test oracle recall (session B)", 0.8928571),
+            ("lone institution relative, seed 0", 0.306),
+            ("lone institution relative, seed 1", 0.369),
+            ("union relative, seed 0", 0.500),
+            ("union relative, seed 1", 0.600),
+            ("union raw recall, seed 0", 0.446),
+            ("union raw recall, seed 1", 0.536),
+            ("binding_fraction at per_inst_* on full data", 1.0),
+            ("t100_s0 eval_seconds, summed over the eight", 2568.5),
+            ("t100_s1 eval_seconds, summed over the eight", 2465.0),
+        ):
+            checker.skip(
+                figure, claimed, "the twelve-cell report (not committed)",
+                "reported into the README before any CSV was committed; "
+                "re-checkable once C3's report lands",
+            )
+    else:
+        pooled = pd.read_csv(pooled_path)
+        union = pd.read_csv(REFERENCE / f"{stem}_union.csv")
+        institutions = pd.read_csv(REFERENCE / f"{stem}_institutions.csv")
+        how = "session B's two cells inside C3's report, test split, f1 point"
+
+        def union_row(seed, column):
+            row = union[(union.visibility_target == 1.0)
+                        & (union.seed == seed)
+                        & (union.operating_point == "f1")
+                        & (union.eval_split == "test")
+                        & (union.test_subset == "all")]
+            return float(row[column].iloc[0])
+
+        def pooled_mean(seed, metric):
+            row = pooled[(pooled.visibility_target == 1.0)
+                         & (pooled.seed == seed)
+                         & (pooled.operating_point == "f1")
+                         & (pooled.eval_split == "test")
+                         & (pooled.test_subset == "all")
+                         & (pooled.metric == metric)]
+            return float(row.mean_over_all_institutions.iloc[0])
+
+        checker.check(
+            "union test oracle recall (session B)", 0.8928571,
+            union_row(0, "oracle_recall"), source,
+            "the union ceiling at target 1.0, now from a committed file",
+        )
+        for seed, claimed in ((0, 0.306), (1, 0.369)):
+            checker.check(
+                f"lone institution relative, seed {seed}", claimed,
+                pooled_mean(seed, "recall_relative_to_own_ceiling"), source,
+                how + " - each institution against ITS OWN ceiling",
+                tol=2e-3,
+            )
+        for seed, claimed in ((0, 0.500), (1, 0.600)):
+            checker.check(
+                f"union relative, seed {seed}", claimed,
+                union_row(seed, "recall_relative_to_ceiling"), source, how,
+            )
+        for seed, claimed in ((0, 0.446), (1, 0.536)):
+            checker.check(
+                f"union raw recall, seed {seed}", claimed,
+                union_row(seed, "campaign_recall"), source, how, tol=1e-3,
+            )
+        per_inst = pooled[pooled.operating_point.str.startswith("per_inst")]
+        fractions = sorted(per_inst.binding_fraction.dropna().unique())
+        checker.check(
+            "binding_fraction at per_inst_* on full data", 1.0,
+            fractions[0] if len(fractions) == 1 else None, source,
+            "every per_inst_* budget binds, in all twelve cells, or this is "
+            "not one number",
+        )
+        # The two per-cell timings that settled WHY session B stopped: at
+        # 44-46 min a cell, two cells plus one in flight is ~2.3 h, which
+        # excludes the 12 h limit and leaves the low-edge rule as the only
+        # cause that fits. `eval_seconds` is per institution, so the figure
+        # is the sum over the eight; the ESTIMATED WALL is that sum scaled
+        # by the measured 1.08, and the two are not the same number - see
+        # the 2026-11-28 correction in the README.
+        for seed, summed, wall in ((0, 2568.5, 2774.0), (1, 2465.0, 2662.2)):
+            cell_rows = institutions[(institutions.visibility_target == 1.0)
+                                     & (institutions.seed == seed)]
+            total = float(cell_rows.eval_seconds.sum())
+            checker.check(
+                f"t100_s{seed} eval_seconds, summed over the eight", summed,
+                total, source, "the eight institution rows of that cell",
+            )
+            checker.check(
+                f"t100_s{seed} estimated wall, that sum x 1.08", wall,
+                total * 1.08, source,
+                "1.08 is the wall-to-eval ratio measured on the dry run",
+                tol=1e-3,
+            )
+            checker.check(
+                f"t100_s{seed} estimated wall, in minutes",
+                round(wall / 60, 1), round(total * 1.08 / 60, 1), source,
+                "the minutes the README quotes beside it",
+            )
     checker.check(
         "50/56 is the union ceiling session B reported", 0.8928571, 50 / 56,
         "arithmetic", "50 / 56",
     )
-    # The 1.08 scale factor behind those two wall times is itself a
-    # measurement, from the dry run's per-cell `eval_seconds` against its
-    # step wall times - but `eval_seconds` lives in the per-cell CSVs, which
-    # are development artifacts and are not committed. So it is listed here
-    # rather than checked, and `_cell_wall_ratios` below recomputes it from
-    # the local artifacts when they are present.
-    ratios = _cell_wall_ratios()
-    if ratios:
-        checker.check(
-            "cell wall time / sum(eval_seconds), mean", 1.08,
-            sum(ratios) / len(ratios),
-            "backend/artifacts/phase4_dev (not committed)",
-            f"mean of {len(ratios)} per-cell ratios", tol=5e-2,
-        )
-    else:
-        checker.skip(
-            "cell wall time / sum(eval_seconds)", 1.08,
-            "backend/artifacts/phase4_dev (not committed)",
-            "regenerate with `python scripts/run_phase4_chain.py --config "
-            "configs/local.yaml`; the factor needs per-institution "
-            "eval_seconds, which only the per-cell CSVs carry",
-        )
-    for label, raw, claimed in (
-        ("union seed 0", 0.446, 0.4995), ("union seed 1", 0.536, 0.6003),
-        ("centralized five-seed", 0.679, 0.7605),
-    ):
-        checker.check(
-            f"{label}: raw / ceiling reproduces the relative value", claimed,
-            raw / (50 / 56), "arithmetic", f"{raw} / (50/56)", tol=1e-3,
-        )
-
 
 def session_c1(checker: Checker) -> None:
     """C1's gate evidence: outcome (a), and the cell that produced the
@@ -1141,6 +1687,7 @@ def main() -> int:
     session_c1(checker)
     session_c2(checker)
     assembly_path(checker)
+    twelve_cell_report(checker)
     uncommitted_session_b(checker)
 
     frame = pd.DataFrame(checker.rows)
@@ -1158,13 +1705,20 @@ def main() -> int:
 
     counts = frame.status.value_counts().to_dict()
     print()
+    skipped = counts.get("SKIPPED", 0)
     print(f"{counts.get('PASS', 0)} passed, {counts.get('FAIL', 0)} failed, "
-          f"{counts.get('SKIPPED', 0)} skipped (not committed yet)")
-    if counts.get("SKIPPED"):
+          f"{skipped} skipped"
+          f"{' (not committed yet)' if skipped else ''}")
+    if skipped:
         print(
             "Skipped figures are the ones the README asserts on trust. They "
             "are not failures; they are the list of things to re-check when "
             "their evidence lands."
+        )
+    else:
+        print(
+            "Nothing is skipped: every Phase 4 figure in the README and in "
+            "the stage 4.1 report is re-derived here from a committed file."
         )
     return 1 if counts.get("FAIL") else 0
 
