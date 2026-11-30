@@ -6771,6 +6771,31 @@ def command_compare_conditions(args: argparse.Namespace) -> int:
             f"{out}. Run evaluate-isolated / evaluate-fedavg first."
         )
 
+    # The floor is two campaigns rendered from each row's own denominator, so
+    # a frame without those columns would produce a report whose every
+    # difference is unflagged. Refused here rather than reported with
+    # `below_resolution_floor` null throughout, for the reason
+    # `_degenerate_counts` refuses a frame missing `f1_degenerate`: a column
+    # of nulls reads as "nothing was over the floor".
+    for label, frame in (
+        [(f"phase4_{c}_summary.csv", f) for c, f in sorted(summaries.items())]
+        + [(f"phase4_{c}_union.csv", f) for c, f in sorted(unions.items())]
+        + ([("phase4_centralized_summary.csv", central)]
+           if central is not None else [])
+    ):
+        absent = [
+            c for c in compare_mod.DENOMINATOR_COLUMNS if c not in frame.columns
+        ]
+        if absent:
+            raise SystemExit(
+                f"{label} is missing {absent}, which the resolution floor is "
+                f"computed from ({compare_mod.FLOOR_CAMPAIGNS} campaigns in "
+                "each metric's own units). Every difference in the report "
+                "would carry below_resolution_floor null, which reads as "
+                "'nothing was under the floor'. Re-run the stage that wrote "
+                "this file."
+            )
+
     try:
         with step("compare conditions"):
             comparison = compare_mod.compare(
@@ -6806,12 +6831,18 @@ def command_compare_conditions(args: argparse.Namespace) -> int:
             "dataset's largest bank - so each difference carries its median,",
             "its range and the number of cells of each sign instead.",
             "",
-            "**The seed-noise floor.** Phase 4's seeds vary visibility only;",
-            "all boosters are model seed 0. Phase 3 measures model-seed noise",
-            "at centralized as 0.661-0.696 recall and 0.74-0.78 relative - a",
-            "spread of ~0.04 relative, about 2 campaigns of 56. Every row",
-            "carries `below_seed_noise_floor`, and a difference flagged there",
-            "must not be written up as an effect.",
+            "**The resolution floor: two campaigns.** Campaign recall is",
+            "`k / n_campaigns`, so one campaign is the smallest difference it",
+            "can express and the floor is two of them. Every row carries",
+            "`resolution_floor`, two campaigns in that row's own units,",
+            "computed from that row's own `n_campaigns` and ceiling rather",
+            "than held as a constant - the denominator runs 2 to 76 across",
+            "the twelve (eval_split, test_subset) slices, so one constant",
+            "would mean a different number of campaigns in each. A difference",
+            "flagged `below_resolution_floor` must not be written up as an",
+            "effect. Corroboration, not the definition: Phase 3's five-model",
+            "seed spread at centralized is 0.661-0.696 recall, which on test",
+            "is exactly two campaigns of 56.",
             "",
             "## Checks that must hold before any difference is read",
             "",

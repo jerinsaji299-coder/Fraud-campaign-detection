@@ -11,8 +11,10 @@ are about the ways a difference could look fine and mean nothing:
    the one number a reader judges weight by, silently inflates;
 4. **a ceiling that moved** - then a condition changed visibility and no
    contrast built on it means anything;
-5. **a difference inside the model-seed noise** - reported, but flagged, since
-   Phase 4 holds the model seed fixed and cannot see it.
+5. **a difference under two campaigns** - reported, but flagged, because one
+   campaign is the smallest difference these metrics can express;
+6. **a floor that means a different number of campaigns in each slice** - the
+   2026-11-30 correction, and the one defect in this list that was shipped.
 """
 
 from __future__ import annotations
@@ -24,23 +26,38 @@ from fraudcamp.federation import compare as compare_mod
 
 
 def row(condition, target, seed, institution, point, recall, relative,
-        split="test", subset="all", defined=True, ceiling=0.8928571428571429):
+        split="test", subset="all", defined=True, ceiling=0.8928571428571429,
+        n_campaigns=56):
+    """One summary row, on the test / subset `all` headline slice by default.
+
+    `n_campaigns=56` and `ceiling=50/56` are that slice's own numbers, which
+    makes the floors here 2/56 raw and 2/(56 x 50/56) = 2/50 = **0.04 exactly**
+    relative - the two constants the 2026-11-30 correction replaced. The tests
+    below therefore pin the same values they pinned before the floor became
+    per-row, which is the point: on this slice nothing changed.
+    """
     return {
         "condition": condition, "visibility_target": target, "seed": seed,
         "institution": institution, "operating_point": point,
         "eval_split": split, "test_subset": subset, "defined": defined,
         "campaign_recall": recall, "recall_relative_to_ceiling": relative,
-        "oracle_recall": ceiling,
+        "oracle_recall": ceiling, "n_campaigns": n_campaigns,
     }
 
 
 def frame(condition, *, n_institutions=2, recall=0.4, relative=0.5,
-          point="total_10", defined=True, ceiling=0.8928571428571429):
+          point="total_10", defined=True, ceiling=0.8928571428571429,
+          n_campaigns=56, split="test", subset="all"):
     return pd.DataFrame([
         row(condition, 1.0, 0, i, point, recall, relative, defined=defined,
-            ceiling=ceiling)
+            ceiling=ceiling, n_campaigns=n_campaigns, split=split,
+            subset=subset)
         for i in range(n_institutions)
     ])
+
+
+GROUP = ("visibility_target", "seed", "operating_point", "eval_split",
+         "test_subset")
 
 
 # ---------------------------------------------------------------------------
@@ -176,39 +193,173 @@ def test_the_union_ceiling_is_checked_against_the_centralized_one():
 
 
 # ---------------------------------------------------------------------------
-# 5. the seed-noise floor, and what is NOT reported across institutions
+# 5. the resolution floor: two campaigns, rendered per row
 # ---------------------------------------------------------------------------
 
 
-def test_a_difference_inside_the_model_seed_noise_is_flagged_not_hidden():
-    """It is still reported - with `below_seed_noise_floor` true."""
+def test_a_difference_under_two_campaigns_is_flagged_not_hidden():
+    """It is still reported - with `below_resolution_floor` true."""
     baseline = frame("isolated", relative=0.50)
-    treatment = frame("fedavg", relative=0.52)      # +0.02, inside the floor
+    treatment = frame("fedavg", relative=0.52)      # +0.02, under the floor
     merged, _ = compare_mod.paired(
         baseline, treatment, compare_mod.PER_INSTITUTION_KEYS,
     )
     rows = compare_mod.summarise_difference(
-        merged, "recall_relative_to_ceiling",
-        ("visibility_target", "seed", "operating_point", "eval_split",
-         "test_subset"),
-        "per_institution",
+        merged, "recall_relative_to_ceiling", GROUP, "per_institution",
     )
     assert len(rows) == 1
     assert rows[0]["mean_difference"] == pytest.approx(0.02)
-    assert rows[0]["seed_noise_floor"] == pytest.approx(0.04)
-    assert rows[0]["below_seed_noise_floor"] is True
+    assert rows[0]["resolution_floor"] == pytest.approx(0.04)
+    assert rows[0]["floor_campaigns"] == 2
+    assert rows[0]["below_resolution_floor"] is True
 
     big = frame("fedavg", relative=0.62)            # +0.12, above the floor
     merged_big, _ = compare_mod.paired(
         baseline, big, compare_mod.PER_INSTITUTION_KEYS,
     )
     rows_big = compare_mod.summarise_difference(
-        merged_big, "recall_relative_to_ceiling",
-        ("visibility_target", "seed", "operating_point", "eval_split",
-         "test_subset"),
-        "per_institution",
+        merged_big, "recall_relative_to_ceiling", GROUP, "per_institution",
     )
-    assert rows_big[0]["below_seed_noise_floor"] is False
+    assert rows_big[0]["below_resolution_floor"] is False
+
+
+def test_the_floor_is_two_campaigns_of_this_rows_denominator_not_a_constant():
+    """The 2026-11-30 correction, and the defect it corrects.
+
+    `n_campaigns` is constant within an `(eval_split, test_subset)` slice and
+    runs 2 to 76 across the twelve of them, so a constant 2/56 means two
+    campaigns on `test`/`all` and something else on every other slice. On
+    `stress`/`fully_observed`, which holds two campaigns in total, it means
+    0.07 of one - a floor no real change can reach.
+    """
+    for subset, n_campaigns, campaigns_at_the_old_constant in (
+        ("all", 56, 2.0),                      # the headline slice: unchanged
+        ("no_shared_accounts", 76, 2.714),     # looser now, not stricter
+        ("fully_observed", 2, 0.0714),         # 14x below its own resolution
+    ):
+        baseline = frame("isolated", recall=0.40, n_campaigns=n_campaigns,
+                         split="stress", subset=subset)
+        treatment = frame("fedavg", recall=0.45, n_campaigns=n_campaigns,
+                          split="stress", subset=subset)
+        merged, _ = compare_mod.paired(
+            baseline, treatment, compare_mod.PER_INSTITUTION_KEYS,
+        )
+        out = compare_mod.summarise_difference(
+            merged, "campaign_recall", GROUP, "per_institution",
+        )[0]
+        assert out["resolution_floor"] == pytest.approx(2.0 / n_campaigns), subset
+        # what the old constant was worth on this slice, for the record
+        assert (2.0 / 56.0) * n_campaigns == pytest.approx(
+            campaigns_at_the_old_constant, abs=1e-3), subset
+
+    # and on the headline slice it is still exactly the two old constants
+    assert compare_mod.resolution_floor(
+        "campaign_recall", n_campaigns=56) == pytest.approx(2 / 56)
+    assert compare_mod.resolution_floor(
+        "recall_relative_to_ceiling", n_campaigns=56,
+        oracle_recall=50 / 56) == pytest.approx(0.04)
+
+
+def test_a_group_floor_is_the_mean_of_its_rows_floors():
+    """Two campaigns PER INSTITUTION, which is what the mean is over.
+
+    `oracle_reachable` is the one subset whose campaign count varies between
+    institution-cells, so the group the mean is taken over can hold several
+    denominators. The floor the mean is judged against is then the mean of
+    the per-row floors: if every institution moved by exactly two campaigns,
+    the mean difference would equal it.
+    """
+    baseline = pd.DataFrame([
+        row("isolated", 1.0, 0, 0, "total_10", 0.0, 0.0, subset="oracle_reachable",
+            n_campaigns=10),
+        row("isolated", 1.0, 0, 1, "total_10", 0.0, 0.0, subset="oracle_reachable",
+            n_campaigns=40),
+    ])
+    treatment = pd.DataFrame([
+        row("fedavg", 1.0, 0, 0, "total_10", 2 / 10, 0.0, subset="oracle_reachable",
+            n_campaigns=10),
+        row("fedavg", 1.0, 0, 1, "total_10", 2 / 40, 0.0, subset="oracle_reachable",
+            n_campaigns=40),
+    ])
+    merged, _ = compare_mod.paired(
+        baseline, treatment, compare_mod.PER_INSTITUTION_KEYS,
+    )
+    out = compare_mod.summarise_difference(
+        merged, "campaign_recall", GROUP, "per_institution",
+    )[0]
+    assert out["resolution_floor"] == pytest.approx((2 / 10 + 2 / 40) / 2)
+    # both institutions moved by exactly two campaigns, so the mean sits ON
+    # the floor and `abs(mean) < floor` is false by a hair, not by accident
+    assert out["mean_difference"] == pytest.approx(out["resolution_floor"])
+    assert out["below_resolution_floor"] is False
+
+
+def test_a_difference_with_no_resolution_raises_rather_than_inventing_a_floor():
+    """`stress`/`fully_observed` has a zero ceiling, so relative is undefined.
+
+    Wherever the metric has no value there is no difference to flag, so this
+    cannot arise from real rows - measured over 4.1's 8,040 defined rows, no
+    row carries a value for a metric and a non-positive denominator for it.
+    The point of raising is that a guard would have to invent a floor: `inf`
+    flags everything, `nan` and 0 flag nothing, and each is a claim about a
+    difference nobody measured.
+    """
+    baseline = frame("isolated", relative=0.5, ceiling=0.0, n_campaigns=2,
+                     split="stress", subset="fully_observed")
+    treatment = frame("fedavg", relative=0.9, ceiling=0.0, n_campaigns=2,
+                      split="stress", subset="fully_observed")
+    merged, _ = compare_mod.paired(
+        baseline, treatment, compare_mod.PER_INSTITUTION_KEYS,
+    )
+    with pytest.raises(compare_mod.NoResolution) as caught:
+        compare_mod.summarise_difference(
+            merged, "recall_relative_to_ceiling", GROUP, "per_institution",
+        )
+    message = str(caught.value)
+    assert "oracle_recall" in message
+    assert "stress" in message and "fully_observed" in message
+    assert "do not relax this into a guard" in message
+
+    # the raw floor on the same rows is fine, because 2 campaigns is 1.0
+    raw = compare_mod.summarise_difference(
+        merged, "campaign_recall", GROUP, "per_institution",
+    )[0]
+    assert raw["resolution_floor"] == pytest.approx(1.0)
+
+
+def test_a_pairing_without_the_denominators_carries_no_floor_rather_than_a_borrowed_one():
+    """None, never 0 - which would flag nothing and read as "nothing was under"."""
+    baseline = frame("isolated", relative=0.50).drop(columns=["n_campaigns"])
+    treatment = frame("fedavg", relative=0.52).drop(columns=["n_campaigns"])
+    merged, provenance = compare_mod.paired(
+        baseline, treatment, compare_mod.PER_INSTITUTION_KEYS,
+    )
+    assert provenance["denominator_disagreement"]["n_campaigns"] is None
+    out = compare_mod.summarise_difference(
+        merged, "recall_relative_to_ceiling", GROUP, "per_institution",
+    )[0]
+    assert out["resolution_floor"] is None
+    assert out["below_resolution_floor"] is None
+
+
+def test_a_campaign_count_that_moved_between_arms_stops_the_code():
+    """It never should: `n_campaigns` is a property of the slice, not of
+    scoring. Unchecked until 2026-11-30, and a gap independent of the floor -
+    two arms counting different campaigns would have produced a difference
+    between two recalls taken over different denominators.
+    """
+    baseline = frame("isolated")
+    treatment = frame("fedavg", n_campaigns=55)
+    with pytest.raises(compare_mod.NonIdenticalCells) as caught:
+        compare_mod.check_ceilings_agree(
+            {"isolated": baseline, "fedavg": treatment}
+        )
+    assert "n_campaigns" in str(caught.value)
+
+    agreeing = compare_mod.check_ceilings_agree(
+        {"isolated": baseline, "fedavg": frame("fedavg")}
+    )
+    assert agreeing["columns_checked"] == ["oracle_recall", "n_campaigns"]
 
 
 def test_a_difference_carries_its_spread_and_sign_counts_not_a_standard_error():
@@ -245,7 +396,8 @@ def test_a_difference_carries_its_spread_and_sign_counts_not_a_standard_error():
         "test_subset", "unit", "metric", "n_pairs", "mean_difference",
         "median_difference", "min_difference", "max_difference",
         "n_positive", "n_zero", "n_negative", "baseline_mean",
-        "treatment_mean", "seed_noise_floor", "below_seed_noise_floor",
+        "treatment_mean", "floor_campaigns", "resolution_floor",
+        "below_resolution_floor",
         "n_f1_degenerate_baseline", "n_f1_degenerate_treatment",
     }, (
         "the per-institution summary gained or lost a field. The eight "

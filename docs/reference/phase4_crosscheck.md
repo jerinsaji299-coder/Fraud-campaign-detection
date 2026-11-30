@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 352 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 386 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -363,7 +363,7 @@ nothing yet re-derives a figure from them, because no figure in the README or
 the report is taken from them directly. The `--force` path of the backfill and
 the notebook cells themselves remain untested by anything.
 
-## 5e. `relative_floor_and_weighting` — the headline deviation's two measured consequences (added 2026-11-30, 60 checks)
+## 5e. `relative_floor_and_weighting` — the headline deviation, and the floor correction (added 2026-11-30, 94 checks)
 
 The headline table is **relative** recall where the 4.2 proposal
 pre-registered campaign recall. That deviation is defended on two claims
@@ -376,11 +376,19 @@ of the committed 4.1 rows:
    since the mean is over the eight institutions of one
    `(target, seed, operating_point, eval_split, test_subset)` group — at most
    **2.67x**, and it does not favour the hub.
-2. **both decision floors are constants where the metric's resolution is
+2. **both decision floors were constants where the metric's resolution is
    not.** `n_campaigns` is constant within a (split, subset) slice and differs
-   across them, 2 to 76, so the 0.0357 floor is two campaigns on the headline
-   slice and 0.07 to 2.71 elsewhere — under one campaign in **4,648 of 8,040**
-   defined rows.
+   across them, 2 to 76, so the 0.0357 constant was two campaigns on the
+   headline slice and 0.07 to 2.71 elsewhere — under one campaign in **4,648
+   of 8,040** defined rows. **Corrected the same day**, and the correction is
+   re-derived here too: `resolution_floor` returns exactly 2/56 and 0.04 on
+   the headline slice, two campaigns at every one of the **35** denominators
+   4.1's rows contain, and the direction per slice is **9 stricter, 1
+   unchanged, 2 looser** with no slice pulling both ways. What it corrects is
+   measured over the real rows: a uniform one-campaign move is now flagged in
+   all **1,008** per-institution groups where the constant flagged **420**,
+   and a uniform 2.5-campaign move is flagged in **0** where the constant
+   flagged **168**.
 
 **The second claim is here because the first version of it was false.** The
 README said every row has `n_campaigns = 56`; the check written to pin that
@@ -394,8 +402,19 @@ includes it is over 46 rows rather than 48 and is no longer balanced across
 institutions. Everything institution-level reads `total_10` alone and says so
 in the check's own text.
 
-Verified by reinstating three bugs — the 56-everywhere claim, the mixed row
-set, and a spread pooled over seeds instead of taken within a group — and by a
+A fourth error was caught live, in the correction's own checks: the per-slice
+direction was first taken from each slice's **minimum** `n_campaigns`, and
+`val`/`oracle_reachable` contains cells where the oracle reaches nothing, so
+that minimum is 0 and `compare.NoResolution` refused it — the assertion firing
+inside the suite that was written to pin it. The direction is now measured per
+row over the **8,028** rows with a positive denominator, with a check that no
+slice's rows pull both ways.
+
+Verified by reinstating four bugs — the 56-everywhere claim, the mixed row
+set, a spread pooled over seeds instead of taken within a group, and the
+floor reverted to a constant, which turns **11** checks red while the
+headline-slice checks stay green because 2/56 is genuinely unchanged there —
+and by a
 deliberate crash at the top of the section, which was reported as a FAIL with
 its full traceback while the manifest audit named all **90** checks lost with
 it (this section's 60 and the 30 in the section after it).

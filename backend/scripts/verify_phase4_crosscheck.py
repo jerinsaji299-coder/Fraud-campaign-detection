@@ -2050,6 +2050,150 @@ def relative_floor_and_weighting(checker: Checker) -> None:
         "the proposed two-campaign relative floor at target 1.0, high end",
         0.3333, float((2.0 / t100.reach).max()), src, "the same at the poorest")
 
+    # --- the CORRECTED floor, applied 2026-11-30 -------------------------
+    # The figures above are the defect as found. These are what the correction
+    # does, re-derived from the same rows: README 4b quotes every one.
+    from fraudcamp.federation import compare as compare_mod
+
+    checker.check(
+        "the floor is a COUNT of campaigns, not a recall",
+        2, compare_mod.FLOOR_CAMPAIGNS, "federation/compare.py",
+        "FLOOR_CAMPAIGNS; the pre-registered quantity is two campaigns and "
+        "the correction is to its rendering, not to it")
+    checker.check(
+        "the raw floor on the headline slice, which the proposal named",
+        0.0357142857,
+        compare_mod.resolution_floor("campaign_recall", n_campaigns=56),
+        "federation/compare.py",
+        "resolution_floor at n_campaigns = 56; the headline slice must be "
+        "numerically unchanged or this is a threshold moved mid-stage")
+    checker.check(
+        "the relative floor on the headline slice, same",
+        0.04,
+        compare_mod.resolution_floor(
+            "recall_relative_to_ceiling", n_campaigns=56,
+            oracle_recall=50 / 56),
+        "federation/compare.py",
+        "resolution_floor at 4.1's own test/all ceiling, 50 of 56")
+
+    counts = sorted({int(n) for n in defined.n_campaigns.dropna() if n > 0})
+    checker.check(
+        "distinct campaign counts across 4.1's defined rows", 35,
+        len(counts), src,
+        "every denominator the floor has to render two campaigns at; the "
+        "twelve slices give ten distinct MINIMA, but oracle_reachable varies "
+        "per institution-cell, so the row-level set is larger")
+    checker.check(
+        "denominators where the floor is NOT two campaigns", 0,
+        sum(1 for n in counts if round(
+            compare_mod.resolution_floor("campaign_recall", n_campaigns=n) * n
+        ) != 2), src,
+        "the whole claim of the correction, over every denominator in the "
+        "data rather than a table that could repeat the same mistake")
+
+    # Direction, against the constant this replaced. Taken PER ROW and then
+    # aggregated, not from a per-slice min(): `val`/`oracle_reachable`
+    # contains cells where the oracle reaches nothing, so its minimum
+    # denominator is 0 and `resolution_floor` rightly refuses it. Those 12
+    # rows carry no value for either metric, so they can never reach a floor
+    # - which is why the direction is measured over the 8,028 that can.
+    live = defined[defined.n_campaigns.fillna(0) > 0].copy()
+    checker.check(
+        "defined rows with a positive denominator, which the direction is "
+        "measured over", 8028, len(live), src,
+        "8,040 minus the 12 val/oracle_reachable rows where the oracle "
+        "reaches nothing, and where campaign_recall is null anyway")
+    live["corrected"] = [
+        compare_mod.resolution_floor("campaign_recall", n_campaigns=n)
+        for n in live.n_campaigns
+    ]
+    def _direction(value):
+        if abs(value - 2 / 56) < 1e-12:
+            return "unchanged"
+        return "stricter" if value > 2 / 56 else "looser"
+    live["direction"] = live.corrected.map(_direction)
+    by_slice = live.groupby(["eval_split", "test_subset"]).direction
+    checker.check(
+        "slices where the direction is not uniform across their rows", 0,
+        int((by_slice.nunique() > 1).sum()), src,
+        "a slice whose rows pulled both ways would make 'stricter in nine, "
+        "looser in two' meaningless; none does")
+    pure = by_slice.first().value_counts().to_dict()
+    for label, claimed_slices, claimed_rows in (
+        ("stricter", 9, 6018), ("unchanged", 1, 670), ("looser", 2, 1340),
+    ):
+        checker.check(
+            f"slices the correction makes {label}", claimed_slices,
+            int(pure.get(label, 0)), src,
+            "per (eval_split, test_subset) slice, corrected floor against "
+            "the 0.0357 constant")
+        checker.check(
+            f"rows the correction makes {label}", claimed_rows,
+            int((live.direction == label).sum()), src,
+            "the same at row level, which is where the floor is applied")
+    checker.check(
+        "the floor on the two LOOSER slices, which hold 76 campaigns",
+        0.0263157895,
+        compare_mod.resolution_floor("campaign_recall", n_campaigns=76), src,
+        "stress/all and stress/no_shared_accounts; the old constant was "
+        "worth 2.71 campaigns there and the floor is now 2.00")
+
+    # what it corrects, over the real rows: move every institution by k
+    # campaigns and compare the two floors over the 1,008 groups
+    group = ("visibility_target", "seed", "operating_point", "eval_split",
+             "test_subset")
+    old_constant = 0.0357142857142857
+    for k, flagged_now, flagged_then in ((1.0, 1008, 420), (1.5, 1008, 336),
+                                         (2.5, 0, 168), (3.0, 0, 0)):
+        moved = summary.copy()
+        moved["condition"] = "fedavg"
+        moved["campaign_recall"] = (
+            moved.campaign_recall + k / moved.n_campaigns
+        )
+        merged, _ = compare_mod.paired(
+            summary, moved, compare_mod.PER_INSTITUTION_KEYS,
+            metrics=("campaign_recall",), label=f"uniform {k}-campaign move",
+        )
+        rows = pd.DataFrame(compare_mod.summarise_difference(
+            merged, "campaign_recall", group, "per_institution"))
+        checker.check(
+            f"groups a uniform {k}-campaign move produces", 1008, len(rows),
+            src, "12 cells x 7 operating points x 12 slices")
+        checker.check(
+            f"flagged under the CORRECTED floor at {k} campaigns",
+            flagged_now, int(rows.below_resolution_floor.astype(bool).sum()),
+            src,
+            "a move of k campaigns must be flagged exactly when k < 2, in "
+            "every slice")
+        checker.check(
+            f"flagged under the 0.0357 CONSTANT at {k} campaigns",
+            flagged_then, int((rows.mean_difference.abs() < old_constant).sum()),
+            src,
+            "what the constant did on the same rows; the gap between these "
+            "two numbers is the defect the correction removes")
+        if k == 2.0:
+            continue
+
+    # the zero-ceiling assertion, which is why NoResolution raises
+    relative_absent = defined.recall_relative_to_ceiling.isna()
+    checker.check(
+        "defined rows carrying NO relative column at all", 718,
+        int(relative_absent.sum()), src,
+        "oracle_recall is 0 on 706 and n_campaigns is 0 on 12, and "
+        "recall_relative_to_ceiling returns None at a zero ceiling, so there "
+        "is no difference there to flag")
+    checker.check(
+        "defined rows with a METRIC VALUE and a non-positive denominator for it",
+        0,
+        int(((~defined.campaign_recall.isna())
+             & (defined.n_campaigns.fillna(0) <= 0)).sum())
+        + int(((~defined.recall_relative_to_ceiling.isna())
+               & ((defined.n_campaigns.fillna(0) <= 0)
+                  | (defined.oracle_recall.fillna(0) <= 0))).sum()),
+        src,
+        "the measurement that lets compare.NoResolution be an assertion "
+        "rather than a guard: a guard would have to invent a floor")
+
     # --- and the words, since the framing is the deliverable -------------
     checker.text(
         "4b records the headline as a DEVIATION, not a correction by the code",
@@ -2064,9 +2208,24 @@ def relative_floor_and_weighting(checker: Checker) -> None:
         "2026-11-30, while D1 was still running, so no 4.2 figure existed",
         "README 4b", "the date is the defence of the deviation")
     checker.text(
-        "4b states the floor fix is recorded and NOT applied",
-        "**Not applied**: it changes a", "README 4b",
-        "a found defect must not read as a fixed one")
+        "4b puts the headline slice being UNCHANGED first",
+        "**The headline slice is numerically unchanged**", "README 4b",
+        "it is what separates a correction from moving a threshold mid-stage, "
+        "so it cannot be a footnote")
+    checker.text(
+        "4b frames it as a correction, not a re-specification",
+        "**It is a correction, not a re-specification.**", "README 4b",
+        "the pre-registered quantity is two campaigns and did not move")
+    checker.text(
+        "4b names the direction, including the slices it made LOOSER",
+        "stricter in nine, unchanged in one, LOOSER in two", "README 4b",
+        "a correction that only ever tightened would be indistinguishable "
+        "from choosing a bar that flags more")
+    checker.text(
+        "4b says a zero ceiling is asserted rather than guarded",
+        "**A zero ceiling is asserted, not guarded.**", "README 4b",
+        "a guard would have to invent a floor for a difference nobody "
+        "measured")
     checker.text(
         "4b owns the false claim the check caught, rather than quietly fixing it",
         "*A false claim of mine, caught by the check written to pin it",
@@ -2074,19 +2233,31 @@ def relative_floor_and_weighting(checker: Checker) -> None:
         "a corrected figure with no record of the correction is the defect "
         "this suite exists to make impossible")
     checker.text(
-        "4b says where the flag IS informative until the fix lands",
-        "the flag is informative on the headline\nslice's raw column and "
-        "nowhere else", "README 4b",
-        "a reader must be told which rows to trust, not only which to doubt")
+        "4b records the rename as the 2026-11-28 ticket being closed",
+        "so it was renamed with the", "README 4b",
+        "the name was imprecise before the correction and false after it")
+    checker.text(
+        "4b records the n_campaigns gap, which is independent of the floor",
+        "And one gap closed that is independent of the floor", "README 4b",
+        "two arms counting different campaigns was never checked")
     checker.text(
         "the pre-registered headline in 4 is marked rather than edited",
         "> **DEVIATED FROM, 2026-11-30,", "README 4",
         "editing a pre-registration in place destroys what it is for")
     checker.text(
-        "the pre-registered floor sentence in 4 carries the same marker",
-        "> **Marked 2026-11-30 — BOTH floors are constants where the "
-        "resolution is", "README 4",
-        "the reader of 4 must be told which rows the flag is sound on")
+        "the pre-registered floor sentence in 4 is marked CORRECTED, not edited",
+        "> **CORRECTED 2026-11-30, before any 4.2 number existed", "README 4",
+        "the pre-registered wording stays as written and the marker carries "
+        "the correction")
+    checker.text(
+        "4a records the rename it logged on 2026-11-28 as done",
+        "**Renamed 2026-11-30**, as logged here on 2026-11-28", "README 4a",
+        "a logged ticket must either be closed in writing or still be open")
+    checker.text(
+        "4a says 2/56 is this floor on one slice and not anywhere else",
+        "is not the floor anywhere else", "README 4a",
+        "4a is where the floor is defined, so it is where the correction has "
+        "to be visible")
 
 
 SECTIONS = (

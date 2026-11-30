@@ -28,13 +28,32 @@ over nearly-identical cells is the failure mode that looks like a result.
    them. Intervals come from the per-seed bootstrap already in the summary
    rows.
 
-**The seed-noise floor.** Phase 4's three seeds vary the visibility assignment
-only: all boosters are trained at model seed 0. Model-seed noise is therefore
-held fixed and invisible here, but Phase 3 measures it at centralized -
-0.661-0.696 recall, 0.74-0.78 relative over five model seeds. Every difference
-this module reports carries ``below_seed_noise_floor``, true when its absolute
-value is under that spread, so a difference smaller than a quantity the design
-cannot see is never presented as an effect.
+**The resolution floor: two campaigns, rendered per slice.** Campaign recall
+is ``k / n_campaigns``, so the smallest difference it can express is one
+campaign and the floor a difference must clear is **two of them** - twice the
+metric's resolution. Every difference this module reports carries
+``below_resolution_floor``, true when its absolute value is under that, so a
+difference smaller than something the design cannot see is never presented as
+an effect. The quantity corroborates independently: Phase 3 measures
+model-seed noise at centralized as 0.661-0.696 recall and 0.74-0.78 relative
+over five model seeds, which on test is a spread of exactly two campaigns of
+56. Phase 4 holds the model seed fixed and varies the visibility assignment
+instead, so that spread is not a noise estimate here - the resolution reading
+is the primary one and needs no estimation at all.
+
+**Corrected 2026-11-30: the floor is computed per row, not held as a
+constant.** Until then the quantity was rendered as the two constants 0.0357
+and 0.04, which is what two campaigns comes to *on the test / subset ``all``
+slice alone*. ``n_campaigns`` is constant within an ``(eval_split,
+test_subset)`` slice and runs from 2 to 76 across the twelve of them, so the
+same constant was worth 0.07 to 2.71 campaigns and sat below **one** campaign
+in 4,648 of the 8,040 defined rows - and on ``stress``/``fully_observed``,
+which holds two campaigns in total, 14x below anything a real change could
+express. :func:`resolution_floor` now renders two campaigns in each metric's
+own units from the row's own denominator, and a group's floor is the mean of
+its rows', which is the exact rendering of *two campaigns per institution*.
+On the headline slice that returns 2/56 and nothing changes. The definition
+did not move; its rendering outside that one slice was wrong.
 """
 
 from __future__ import annotations
@@ -53,14 +72,26 @@ PER_INSTITUTION_CONDITIONS = (
     evidence.CONDITION_FEDAVG_EVIDENCE,
 )
 
-#: Measured at centralized across Phase 3's five MODEL seeds, which is the one
-#: place this project measures model-seed noise at all. 0.035 recall is exactly
-#: 2 campaigns of 56. A Phase 4 difference smaller than this is inside the
-#: noise of a quantity Phase 4 holds fixed, so it is flagged and must not be
-#: written up as an effect.
-SEED_NOISE_FLOOR = {
-    "campaign_recall": 0.0357142857142857,
-    "recall_relative_to_ceiling": 0.04,
+#: **Two campaigns**: twice the resolution of every metric here, and the
+#: quantity a Phase 4 difference must clear before it is written up as an
+#: effect. It is a *count*, not a recall - :func:`resolution_floor` renders it
+#: in a metric's own units from the row's own denominator. See the module
+#: docstring for what holding it as a constant got wrong, and README 4a for
+#: the Phase 3 model-seed spread that independently equals it on test.
+FLOOR_CAMPAIGNS = 2
+
+#: What each metric's resolution is formed from, as column names multiplied
+#: together. ``campaign_recall`` is ``k / n_campaigns``, so one campaign is
+#: ``1 / n_campaigns``. ``recall_relative_to_ceiling`` is that over
+#: ``oracle_recall`` on the same denominator, so its step is one
+#: *oracle-reachable* campaign, ``1 / (n_campaigns x oracle_recall)``.
+#:
+#: A metric absent from here has no floor, and its rows carry
+#: ``resolution_floor`` **None** - never 0, which would flag nothing, and
+#: never a constant borrowed from a metric whose units it does not share.
+FLOOR_DENOMINATOR = {
+    "campaign_recall": ("n_campaigns",),
+    "recall_relative_to_ceiling": ("n_campaigns", "oracle_recall"),
 }
 
 #: The contrasts, in the order the report presents them. Each one answers a
@@ -115,6 +146,68 @@ METRICS = ("campaign_recall", "recall_relative_to_ceiling")
 
 
 # ---------------------------------------------------------------------------
+# the resolution floor
+# ---------------------------------------------------------------------------
+
+
+class NoResolution(RuntimeError):
+    """A difference exists on a row whose metric has no resolution.
+
+    ``2 / n_campaigns`` needs a campaign to count, and
+    ``2 / (n_campaigns x oracle_recall)`` needs an oracle-reachable one. Both
+    denominators are positive wherever the metric itself is defined:
+    :func:`evaluation.evaluate.recall_relative_to_ceiling` returns ``None`` at
+    a zero ceiling, and a slice holding no campaigns has no recall to report.
+    Measured over 4.1's 8,040 defined rows, no row carries a value for either
+    metric alongside a non-positive denominator for it.
+
+    So this is **asserted, not guarded**. A guard would have to invent a floor
+    for such a row - ``inf`` flags everything, ``nan`` and 0 flag nothing -
+    and each of those is a claim about a difference nobody measured. If it
+    ever raises, something upstream produced a number out of an empty
+    denominator, and that is the finding.
+    """
+
+
+def resolution_floor(
+    metric: str,
+    n_campaigns=None,
+    oracle_recall=None,
+    *,
+    where: str = "",
+) -> float | None:
+    """:data:`FLOOR_CAMPAIGNS` campaigns, in ``metric``'s own units.
+
+    Returns ``None`` for a metric with no entry in :data:`FLOOR_DENOMINATOR`,
+    which is how a difference on a metric whose resolution is undefined comes
+    to carry no floor rather than a borrowed one. Raises
+    :class:`NoResolution` on a denominator that is not positive, rather than
+    returning ``inf`` or ``nan``.
+    """
+    columns = FLOOR_DENOMINATOR.get(metric)
+    if columns is None:
+        return None
+    values = {"n_campaigns": n_campaigns, "oracle_recall": oracle_recall}
+    denominator = 1.0
+    for column in columns:
+        value = values[column]
+        denominator *= float("nan") if value is None else float(value)
+    if not denominator > 0:
+        shown = " x ".join(f"{c}={values[c]!r}" for c in columns)
+        raise NoResolution(
+            f"{metric} has a difference at {where or 'an unnamed cell'} but no "
+            f"resolution there: {shown} gives a denominator of {denominator!r}, "
+            f"so {FLOOR_CAMPAIGNS} campaigns cannot be expressed in this "
+            "metric's units. Every row that carries a value for this metric "
+            "has a positive denominator for it, so a difference here means a "
+            "number was produced out of an empty denominator upstream. That is "
+            "the finding; do not relax this into a guard, which would have to "
+            "invent a floor for a difference nobody measured."
+        )
+    return FLOOR_CAMPAIGNS / denominator
+
+
+# ---------------------------------------------------------------------------
 # pairing
 # ---------------------------------------------------------------------------
 
@@ -148,6 +241,20 @@ def usable(frame: pd.DataFrame) -> pd.DataFrame:
 #: real, so the count travels with the difference the way the binding-budget
 #: count travels with a pooled budget number.
 CONTEXT_COLUMNS = ("f1_degenerate",)
+
+#: Columns a pairing carries because the floors are computed from them, and
+#: for no other reason. They describe **visibility** - how many campaigns a
+#: slice holds, and how much of that the oracle reaches - which 4.2 and 4.3
+#: must leave untouched, so :func:`check_ceilings_agree` raises if either
+#: moves between the per-institution arms. :func:`paired` records how far
+#: apart the two sides were instead of asserting it a second time, because
+#: the union-against-centralized pairing compares two differently built
+#: oracles and :func:`check_union_ceiling_matches_centralized` deliberately
+#: *reports* that disagreement rather than stopping on it.
+#:
+#: The floor is read off the **baseline** side, so the quantity a difference
+#: is judged against is the one it was measured *from*.
+DENOMINATOR_COLUMNS = ("n_campaigns", "oracle_recall")
 
 
 def paired(
@@ -217,7 +324,8 @@ def paired(
 
     cols = keys + [m for m in metrics if m in left.columns and m in right.columns]
     cols += [
-        c for c in CONTEXT_COLUMNS if c in left.columns and c in right.columns
+        c for c in CONTEXT_COLUMNS + DENOMINATOR_COLUMNS
+        if c in left.columns and c in right.columns
     ]
     merged = left[cols].merge(
         right[cols], on=keys, suffixes=("_baseline", "_treatment"), how="inner"
@@ -230,12 +338,33 @@ def paired(
                 - pd.to_numeric(merged[a], errors="coerce")
             )
 
+    # How far apart the two sides' floor denominators were. Reported, not
+    # raised: `check_ceilings_agree` stops the per-institution arms if either
+    # moves, and the union-against-centralized pairing is deliberately
+    # allowed to report its ceiling disagreement instead of stopping on it.
+    # 0.0 means they agreed on every paired row; None means the pairing did
+    # not carry that column, which is also what makes the floor unavailable.
+    disagreement = {}
+    for column in DENOMINATOR_COLUMNS:
+        a, b = f"{column}_baseline", f"{column}_treatment"
+        if a not in merged.columns or b not in merged.columns:
+            disagreement[column] = None
+            continue
+        delta = (
+            pd.to_numeric(merged[b], errors="coerce")
+            - pd.to_numeric(merged[a], errors="coerce")
+        ).abs()
+        disagreement[column] = (
+            float(delta.max()) if delta.notna().any() else 0.0
+        )
+
     provenance = {
         "label": label,
         "cells_in_grid": len(left_all),
         "pairs_compared": int(len(merged)),
         "pairs_dropped_undefined_on_one_side": len(dropped),
         "dropped_cells": [list(c) for c in dropped[:20]],
+        "denominator_disagreement": disagreement,
     }
     return merged, provenance
 
@@ -248,22 +377,51 @@ def paired(
 def check_ceilings_agree(
     frames: dict[str, pd.DataFrame], keys=PER_INSTITUTION_KEYS
 ) -> dict:
-    """Every per-institution condition must share every oracle ceiling.
+    """Every per-institution condition must share every oracle ceiling - and
+    every campaign count.
 
     The measurable form of the stage 4.3 result: 4.2 and 4.3 change what a
     model knows, never which rows it has, so the visibility mask - and hence
     the oracle through it - is identical across all four arms. If this ever
     fails, a condition has moved visibility and no contrast built on it means
     anything, so it raises.
+
+    ``n_campaigns`` is checked alongside the ceiling, added 2026-11-30 with
+    the per-slice resolution floor. It is the denominator of
+    ``campaign_recall`` and of that metric's floor, and it is a property of
+    the split and subset rather than of scoring, so it has to agree for the
+    same reason the ceiling does. It was **not** checked before, which was a
+    gap independent of the floor: two arms counting different campaigns would
+    have produced a difference between two recalls taken over different
+    denominators, and nothing would have said so. It is verified constant
+    within a ceiling cell over 4.1's rows, so it adds no duplicate rows to the
+    de-duplicated frame this merges.
+
+    NaN is checked as a *pattern* rather than a value, because ``max()`` skips
+    it: one side missing a ceiling where the other has one is a disagreement
+    that a difference of NaN would otherwise hide.
     """
     keys = [k for k in keys if k != "operating_point"]
+    frames = {
+        condition: frame for condition, frame in sorted(frames.items())
+        if "oracle_recall" in frame.columns
+    }
+    columns = ["oracle_recall"] + (
+        ["n_campaigns"]
+        if frames and all("n_campaigns" in f.columns for f in frames.values())
+        else []
+    )
+    #: What each column is, for a message a reader acts on. The column name
+    #: travels with the words so the reader knows where to look.
+    called = {
+        "oracle_recall": "oracle ceiling",
+        "n_campaigns": "campaign count",
+    }
     reference = None
     report = {}
-    for condition, frame in sorted(frames.items()):
-        if "oracle_recall" not in frame.columns:
-            continue
+    for condition, frame in frames.items():
         ceiling = (
-            usable(frame)[keys + ["oracle_recall"]]
+            usable(frame)[keys + columns]
             .drop_duplicates()
             .sort_values(keys)
             .reset_index(drop=True)
@@ -275,21 +433,40 @@ def check_ceilings_agree(
         merged = reference.merge(
             ceiling, on=keys, suffixes=("_ref", "_this"), how="inner"
         )
-        delta = (
-            pd.to_numeric(merged["oracle_recall_this"], errors="coerce")
-            - pd.to_numeric(merged["oracle_recall_ref"], errors="coerce")
-        ).abs()
-        worst = float(delta.max()) if len(delta) else 0.0
-        if worst > 1e-9:
-            offending = merged.loc[delta.idxmax(), keys].to_dict()
-            raise NonIdenticalCells(
-                f"condition {condition!r} has a different oracle ceiling from "
-                f"{reference_name!r} (max difference {worst:.6g} at "
-                f"{offending}). 4.2 and 4.3 must not change what an "
-                "institution can see; a moved ceiling means the visibility "
-                "mask moved and every contrast built on it is invalid."
-            )
-    return {"n_ceiling_cells": report, "max_disagreement": 0.0}
+        for column in columns:
+            here, there = f"{column}_this", f"{column}_ref"
+            absent = merged[here].isna() != merged[there].isna()
+            if bool(absent.any()):
+                offending = merged.loc[absent.idxmax(), keys].to_dict()
+                raise NonIdenticalCells(
+                    f"condition {condition!r} has a {called[column]} "
+                    f"({column}) on cells where {reference_name!r} does not, "
+                    f"or the reverse "
+                    f"({int(absent.sum())} cell(s), e.g. {offending}). A "
+                    "present-against-absent denominator is a disagreement "
+                    "that a numeric difference would report as NaN and skip."
+                )
+            delta = (
+                pd.to_numeric(merged[here], errors="coerce")
+                - pd.to_numeric(merged[there], errors="coerce")
+            ).abs()
+            worst = float(delta.max()) if delta.notna().any() else 0.0
+            if worst > 1e-9:
+                offending = merged.loc[delta.idxmax(), keys].to_dict()
+                raise NonIdenticalCells(
+                    f"condition {condition!r} has a different "
+                    f"{called[column]} ({column}) from "
+                    f"{reference_name!r} (max difference {worst:.6g} at "
+                    f"{offending}). 4.2 and 4.3 must not change what an "
+                    "institution can see; a moved ceiling or campaign count "
+                    "means the visibility mask moved and every contrast built "
+                    "on it is invalid."
+                )
+    return {
+        "n_ceiling_cells": report,
+        "columns_checked": columns,
+        "max_disagreement": 0.0,
+    }
 
 
 def check_union_ceiling_matches_centralized(
@@ -346,6 +523,20 @@ def _degenerate_counts(chunk: pd.DataFrame) -> dict:
     return out
 
 
+def _denominator(chunk: pd.DataFrame, column: str):
+    """The **baseline** side's floor denominator, or ``None`` if absent.
+
+    :func:`paired` records how far the two sides were apart; the floor is
+    taken from the baseline so the quantity a difference is judged against is
+    the one it was measured *from*. The unsuffixed name is accepted too, for a
+    frame that was never paired.
+    """
+    for name in (f"{column}_baseline", column):
+        if name in chunk.columns:
+            return pd.to_numeric(chunk[name], errors="coerce")
+    return None
+
+
 def summarise_difference(
     frame: pd.DataFrame, metric: str, group, unit: str
 ) -> list[dict]:
@@ -361,7 +552,12 @@ def summarise_difference(
     column = f"d_{metric}"
     if column not in frame.columns:
         return []
-    floor = SEED_NOISE_FLOOR.get(metric)
+    # The floor is two campaigns in this metric's units, so it is read off the
+    # same rows the mean is taken over and averaged with them: the mean of
+    # per-row floors is exactly "two campaigns per institution", and it
+    # reduces to 2/56 wherever every row in the group has 56 campaigns, which
+    # is the whole of the test / subset `all` headline slice.
+    needed = FLOOR_DENOMINATOR.get(metric, ())
     rows = []
     for key, chunk in frame.groupby(list(group), dropna=False, sort=True):
         values = pd.to_numeric(chunk[column], errors="coerce").dropna()
@@ -369,6 +565,19 @@ def summarise_difference(
             continue
         mean = float(values.mean())
         row = dict(zip(group, key if isinstance(key, tuple) else (key,)))
+        denominators = {c: _denominator(chunk, c) for c in needed}
+        if needed and all(d is not None for d in denominators.values()):
+            where = f"{unit} / {metric} at {dict(row)}"
+            floor = float(np.mean([
+                resolution_floor(
+                    metric,
+                    **{c: denominators[c].loc[i] for c in needed},
+                    where=where,
+                )
+                for i in values.index
+            ]))
+        else:
+            floor = None
         row.update({
             "unit": unit,
             "metric": metric,
@@ -393,8 +602,13 @@ def summarise_difference(
             "treatment_mean": float(
                 pd.to_numeric(chunk[f"{metric}_treatment"], errors="coerce").mean()
             ),
-            "seed_noise_floor": floor,
-            "below_seed_noise_floor": (
+            # Two campaigns, and what two campaigns comes to on these rows.
+            # `floor_campaigns` travels with it so a reader of one row can see
+            # the quantity as well as its rendering, the way the degenerate
+            # counts travel with a mean.
+            "floor_campaigns": FLOOR_CAMPAIGNS,
+            "resolution_floor": floor,
+            "below_resolution_floor": (
                 None if floor is None else bool(abs(mean) < floor)
             ),
         })
@@ -520,7 +734,28 @@ def compare(
             centralized_rows is not None and len(centralized_rows)
         ),
         "primary_points": list(isolated.PRIMARY_POINTS),
-        "seed_noise_floor": dict(SEED_NOISE_FLOOR),
+        "floor_campaigns": FLOOR_CAMPAIGNS,
+        # Measured off the rows just produced rather than restated from a
+        # table, because the whole point of the 2026-11-30 correction is that
+        # the floor is not one number. A min equal to a max means every row
+        # this run compared came from one slice.
+        "resolution_floor_observed": {
+            metric: (
+                {
+                    "min": float(
+                        frame.loc[frame.metric == metric, "resolution_floor"].min()
+                    ),
+                    "max": float(
+                        frame.loc[frame.metric == metric, "resolution_floor"].max()
+                    ),
+                }
+                if len(frame)
+                and "resolution_floor" in frame.columns
+                and frame.loc[frame.metric == metric, "resolution_floor"].notna().any()
+                else None
+            )
+            for metric in METRICS
+        },
     }
 
 
@@ -544,16 +779,20 @@ def headline(rows, split: str = "test", subset: str = "all") -> pd.DataFrame:
 __all__ = [
     "CELL_KEYS",
     "CONTRASTS",
+    "DENOMINATOR_COLUMNS",
+    "FLOOR_CAMPAIGNS",
+    "FLOOR_DENOMINATOR",
     "METRICS",
+    "NoResolution",
     "NonIdenticalCells",
     "PER_INSTITUTION_CONDITIONS",
     "PER_INSTITUTION_KEYS",
-    "SEED_NOISE_FLOOR",
     "check_ceilings_agree",
     "check_union_ceiling_matches_centralized",
     "compare",
     "headline",
     "paired",
+    "resolution_floor",
     "summarise_difference",
     "usable",
 ]

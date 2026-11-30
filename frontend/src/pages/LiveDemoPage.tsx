@@ -732,7 +732,7 @@ export function LiveDemoPage() {
                   <th className="pb-1 pr-3">Point</th>
                   <th className="pb-1 pr-3 text-right">Pairs</th>
                   <th className="pb-1 pr-3 text-right">Mean difference</th>
-                  <th className="pb-1 pr-3">Below seed noise?</th>
+                  <th className="pb-1 pr-3">Under 2 campaigns?</th>
                 </tr>
               </thead>
               <tbody>
@@ -758,8 +758,8 @@ export function LiveDemoPage() {
                         : String(row.mean_difference ?? '')}
                     </td>
                     <td className="py-1 pr-3">
-                      {row.below_seed_noise_floor === true ? (
-                        <Pill tone="warning">inside noise</Pill>
+                      {row.below_resolution_floor === true ? (
+                        <Pill tone="warning">under 2 campaigns</Pill>
                       ) : (
                         ''
                       )}
@@ -769,10 +769,15 @@ export function LiveDemoPage() {
               </tbody>
             </table>
             <p className="mt-2 text-xs text-muted">
-              A difference flagged <em>inside noise</em> is smaller than the
-              model-seed spread Phase 3 measured at centralized (~0.04 relative
-              recall, about 2 campaigns of 56). Phase 4 holds the model seed
-              fixed, so it cannot distinguish such a difference from noise.
+              Campaign recall counts whole campaigns, so one campaign is the
+              smallest difference it can express. A difference flagged{' '}
+              <em>under 2 campaigns</em> is below twice that — the floor the
+              artifact records per row as{' '}
+              <code>resolution_floor</code>, computed from that row&apos;s own
+              campaign count rather than held as one constant. Phase 3&apos;s
+              spread across five model seeds at centralized comes to the same
+              two campaigns of 56 on test, which corroborates the floor
+              without being how it is defined.
             </p>
           </div>
         )}

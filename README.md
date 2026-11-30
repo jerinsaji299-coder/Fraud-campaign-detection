@@ -2697,7 +2697,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **352 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **386 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4201,13 +4201,17 @@ rather than the run.
 |---|---|---|---|
 | 2026-11-28 | **The twelve-cell report is filed under the PLAIN `phase4_isolated.*` names**, which is what C1's and C2's session-scoped names were reserved for | It is the stage 4.1 result rather than one session's evidence, and every existing pointer to "the report" — `phase4_crosscheck.md`, the run sheet's §5n, the artifacts index — was written against the plain names. The session-scoped files stay: they are the evidence for the gate verdict and for C2's two findings, and they are what `assembly_path` re-derives the reload path from | `docs/reference/phase4_isolated.*`; §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
 | 2026-11-28 | **The 0.0357 decision threshold is named a RESOLUTION floor, not a seed-noise floor: it is 2/56, two campaigns, twice the smallest difference campaign recall can express.** The Phase 3 five-model-seed coincidence is recorded separately, as is 4.1's own across-seed spread | Campaign recall is `k / 56`, so the smallest expressible difference is **1/56 = 0.0179** and the floor is two of them — no estimation needed. It also equals the Phase 3 five-model-seed spread exactly, because that spread was **37, 39, 37, 39, 38 of 56** campaigns and any spread in a 1/56-quantised metric is a whole number of campaigns; the two readings are the same number written twice. **But the code's `SEED_NOISE_FLOOR` names a provenance that does not transfer to Phase 4**, which fixes model seed 0 and varies the *visibility assignment* instead, so the Phase 3 quantity is held invisible here. The corroboration that does come from Phase 4's own seeds is 4.1's across-seed spread of the pooled `total_10` mean — **0.0134 / 0.0223 / 0.0357 / 0.0223** at targets 1.0 / 0.75 / 0.50 / 0.25 — so the floor sits **at the top of the observed spread**. For a paired Δ it is deliberately **conservative**: those spreads carry assignment variance, and a paired difference is taken within a seed, where both arms share the assignment, the views, the ceilings and the boosters, so that variance cancels from the difference but not from the spreads. Erring that way can only call a real effect inconclusive, never the reverse | §[4a](#4a-what-the-00357-floor-is-and-what-it-is-not); `compare.SEED_NOISE_FLOOR`; `evaluate_baseline.csv` |
-| 2026-11-28 | **TICKET, not done: rename `SEED_NOISE_FLOOR` and `below_seed_noise_floor` to say *resolution floor*.** To be done with 4.2's reporting code, not in a proposal | The name asserts the number was estimated from the seeds this phase varies, and it was not — it was estimated from Phase 3's **model** seeds, which Phase 4 holds at 0. The number itself does not change, and nor does any result; only the claim the column name makes about where it came from | `federation/compare.py` |
+| 2026-11-28 | **TICKET, not done: rename `SEED_NOISE_FLOOR` and `below_seed_noise_floor` to say *resolution floor*.** To be done with 4.2's reporting code, not in a proposal | The name asserts the number was estimated from the seeds this phase varies, and it was not — it was estimated from Phase 3's **model** seeds, which Phase 4 holds at 0. The number itself does not change, and nor does any result; only the claim the column name makes about where it came from. **DONE 2026-11-30**, with the floor correction — see that row | `federation/compare.py` |
 | 2026-11-28 | **Equal averaging weights are kept for a second and stronger reason than 'unweighted is untuned': any weighting requires the institutions to disclose training statistics, which D2's coordination does not grant** | The question is the first a reader will ask, because **institution 0 holds 44% more training positives than the panel mean** — the most in 12 of 12 cells — on 2% more rows, so an unweighted mean looks like it is discarding information. But weighting by `n_positive` publishes every institution's laundering-positive count, a **label-derived** figure, and weighting by `n_rows` publishes its volume. The condition's invariant is that models move and data does not; a weight vector computed from eight institutions' label counts is a second channel, and a condition that needs it is not the FedAvg analogue. `train_isolated.csv` carries those counts — which is why 44% can be quoted — but that is the researcher's view of a simulation, not something an institution in the condition is modelled as knowing. Reported instead: the hub's own paired difference sits in the per-institution sign count like any other, so 'averaging helps the thin and hurts the hub' is directly visible | §[3a](#3a-equal-weights-and-why-not-weighted-by-positives-or-rows); D2; `train_isolated.csv` |
 | 2026-11-28 | **CONFIRMED against the code, not assumed: `fedavg` implements §1's order exactly — mask first, featurise once, eight predicts, per-edge mean, then threshold and cluster downstream. One runtime conditional is named, and NO code has to change before 4.2 runs** | Read rather than inferred: `averaged_scorer` wraps `isolated.masked_scorer`, which slices the visible rows and hands only those to the inner scorer; `predict_window_multi` returns an (8, n_visible) matrix and `.mean(axis=0)` takes the per-edge mean; the scatter back is 4.1's own code; thresholding, components and matching are all downstream. **The conditional**: `build_window_features_multi` shares the raw featurisation only when `vocabularies_agree(specs)`, and each institution's spec is fitted on its **own view**, so agreement is an empirical property of the data. Measured on the 1% sample at all four targets: all eight views carry all 15/15/7 values, so the fast path is the one the 1.03-1.12 ratio was timed on. Full-data agreement is more likely still — thickening a view can only add vocabulary — but unproven, since the 96 specs live with the boosters on Kaggle. If it failed, the fallback is **bit-identical** but up to ~8x the featurisation cost, which would break the 8.5-10.3 h estimate; the mitigation is one run-sheet line printing `vocabularies_agree` in D1's pre-flight, and no code. **The 'no code changed' status survives**: since the ratio was measured, no commit touches `fedavg.py`, `xgb_baseline.py` or `features.py`, and the one touching `isolated.py` (`531c9d1`) changed reporting downstream of scoring, not the compute path | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `fedavg.averaged_scorer`; `features.vocabularies_agree` |
 | 2026-11-29 | **The fallback's cost is MEASURED, not estimated: 1.49-1.64x a cell, not ~8x.** One 1% sample cell run three ways on the same boosters — isolated, fedavg fast, and fedavg with `vocabularies_agree` forced `False` — on two cells. So the full-data fallback is **61-75 min a cell and 6.1-7.5 h for six**, against 42-51 min and 4.2-5.1 h fast | `t100_s0`: 86.9 / 90.9 / 142.7 s. `t050_s0`: 94.0 / 96.2 / 140.4 s. Featurisation is **8.0-8.4%** of a fast cell and **36.5%** of a fallback one, and the featurisation work rises **6.65x** rather than 8x because the per-spec standardisation already repeats on the fast path — only the raw half multiplies. The two paths' summary rows were checked **bit-identical**, as the design claims. **This answers the contingency-split question**: six cells still fit inside 12 h on the slow path with ~4.5 h of margin, so the fallback plan is not three cells a session and not two — it is six cells and a smaller margin | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); §[6](#6-scope-runtime-and-where-the-sessions-cut) |
 | 2026-11-30 | **The COMPUTE PATH is pinned by hash, not trusted: D2's pre-flight asserts its clone scores identically to D1's.** 17 source files that could change a score, a tau, a cluster, a campaign match, a visibility mask or a split, hashed (sha256, CRLF normalised) and recorded at `dad9afc`. `D2b2` fails in minute one on any mismatch, naming each file and both hashes | D1 and D2 together produce the twelve cells the paired 4.2 − 4.1 comparison is taken over. Cells produced by two versions of the scoring code are not a paired comparison, and the difference between the versions would be indistinguishable from the effect being measured. The set is a **decision, not a sweep**: `federation/compare.py` is deliberately excluded because it computes differences *after* both arms exist, and so are the other conditions, the GNN, the Phase 3 reporting modules, `export` and `regression` — each named in §5p. **The manifest holds whatever SHA D1 printed**: the last commit to touch any of the 17 was `531c9d1` (2026-11-18), and all 15 commits from there to `dad9afc` leave every one byte-identical, verified by hashing each file at each commit. No file in the set contains CRLF in git, so the normalised hash equals the blob hash | `D2b2` in §5p; `hashes` evidence in the 2026-11-30 changelog entry |
 | 2026-11-30 | **A DEVIATION from the 4.2 proposal, decided on the merits: the headline table is RELATIVE recall, not campaign recall.** The proposal pre-registered *mean paired Δ campaign recall*; `compare.headline()` emits `recall_relative_to_ceiling`, and the deviation is to keep relative and amend the proposal | **Recorded as a deviation, not as the code correcting the proposal** — *"the implementation wins"* was the wrong framing and is retracted: if the code's behaviour settles what the proposal said, the proposal constrains nothing. Kept because each arm is measured against **its own** ceiling and the ceilings differ across institutions **by construction** of the visibility targets, so a raw difference is not comparable between institutions in the way a relative one is. **The defence is the date**: 2026-11-30, while D1 was still running, so no 4.2 figure existed. **Consequence, measured not asserted**: Δ relative = Δ raw / ceiling_i, so a mean over institutions is a **ceiling-weighted** mean of Δ raw — the spread that bounds it is the **within-group** one, because the mean is over the eight institutions of one `(target, seed, point, split, subset)` group: at most **2.67x** at target 1.0, falling to 1.27–1.67x at target 0.25. It does not favour the hub — read off `total_10` alone, where all eight have three rows and neither F1 exclusion applies, institution 0's target-1.0 mean ceiling **0.1667** is *below* the **0.1882** panel mean. **Across** targets the factor is **2.28x** (0.4353 against 0.1910), which the per-target rule already forbids. Raw is quoted beside it at the same points, and the pre-registered *"compensates for starvation"* framing applies to both | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.headline` |
-| 2026-11-30 | **FOUND, NOT FIXED: BOTH floors are constants where the metric's resolution is not — and the first version of this finding was itself wrong.** I wrote that every row has `n_campaigns = 56`, so 2/56 is two campaigns everywhere. **The check written to pin that sentence went red**: the denominator is constant *within* a (`eval_split`, `test_subset`) slice and differs across them — twelve slices, **ten distinct denominators**, from **2** (`stress`/`fully_observed`) to 76 | So the 0.0357 floor is **2.00 campaigns on the headline slice and something else everywhere else**: 2.71 on `stress`/`all`, 1.61, 1.36, 0.93 on `val`/`all`, 0.21–1.11 on `test`/`oracle_reachable`, and **0.07 campaigns on `stress`/`fully_observed`, where only two campaigns exist and the resolution is 0.5 — a floor 14x below what any real change can express**. It is under one campaign in **4,648 of the 8,040** defined rows, 58%, every one outside the headline slice; 8,040 is `pairs_compared` because the defined rows *are* the pairs. The **relative** column has the same defect *on* the headline slice: its resolution is one oracle-reachable campaign, `1/(n_campaigns x ceiling_i)` = **0.0323–0.1667**, so a flat 0.04 is worth 0.24–1.24 campaigns, under one in **146 of 190** primary-point rows and **46 of 46** at target 1.0, where it fires on everything non-zero. **One fix, not two**: express both in campaign units per row — `2 / n_campaigns` and `2 / (n_campaigns x ceiling_i)`. **Not applied**, because it changes a pre-registered quantity and D1 is in flight; `federation/compare.py` is outside the hashed compute path, so it will touch neither arm's cells. Until then the flag is informative on the headline slice's raw column and nowhere else | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.SEED_NOISE_FLOOR`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
+| 2026-11-30 | **FOUND, NOT FIXED: BOTH floors are constants where the metric's resolution is not — and the first version of this finding was itself wrong.** I wrote that every row has `n_campaigns = 56`, so 2/56 is two campaigns everywhere. **The check written to pin that sentence went red**: the denominator is constant *within* a (`eval_split`, `test_subset`) slice and differs across them — twelve slices, **ten distinct denominators**, from **2** (`stress`/`fully_observed`) to 76 | So the 0.0357 floor is **2.00 campaigns on the headline slice and something else everywhere else**: 2.71 on `stress`/`all`, 1.61, 1.36, 0.93 on `val`/`all`, 0.21–1.11 on `test`/`oracle_reachable`, and **0.07 campaigns on `stress`/`fully_observed`, where only two campaigns exist and the resolution is 0.5 — a floor 14x below what any real change can express**. It is under one campaign in **4,648 of the 8,040** defined rows, 58%, every one outside the headline slice; 8,040 is `pairs_compared` because the defined rows *are* the pairs. The **relative** column has the same defect *on* the headline slice: its resolution is one oracle-reachable campaign, `1/(n_campaigns x ceiling_i)` = **0.0323–0.1667**, so a flat 0.04 is worth 0.24–1.24 campaigns, under one in **146 of 190** primary-point rows and **46 of 46** at target 1.0, where it fires on everything non-zero. **One fix, not two**: express both in campaign units per row — `2 / n_campaigns` and `2 / (n_campaigns x ceiling_i)`. **Not applied**, because it changes a pre-registered quantity and D1 is in flight; `federation/compare.py` is outside the hashed compute path, so it will touch neither arm's cells. Until then the flag is informative on the headline slice's raw column and nowhere else. **APPROVED AND APPLIED the same day — see the next row; this one is left as the record of the finding** | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.SEED_NOISE_FLOOR`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
+| 2026-11-30 | **APPLIED, as a CORRECTION rather than a re-specification: both floors are now two campaigns rendered from each row's own denominator** — `2 / n_campaigns` for raw recall and `2 / (n_campaigns x oracle_recall)` for relative, which is two *oracle-reachable* campaigns. A group's floor is the **mean of its rows' floors**, the exact rendering of *two campaigns per institution*: if every institution moved by exactly two, the mean difference would equal the floor | **The headline slice is numerically unchanged, and that is the point** — `test` / subset `all` holds 56 campaigns, so the correction returns exactly 2/56 = 0.0357 and 0.04 there, and §8's pre-registered *"above +0.0357 at `total_10`, test, subset `all`"* criterion is untouched. That is what separates this from moving a threshold mid-stage. The pre-registered quantity is *two campaigns, twice the metric's resolution*; `0.0357` was that quantity computed at a denominator of 56 and then applied to slices whose denominators run 2 to 76. **Direction: stricter in nine slices, unchanged in one, LOOSER in two** — `stress`/`all` and `stress`/`no_shared_accounts`, both at 76 campaigns, where the constant was worth 2.71 and the floor is now 2.00 — and **no slice's rows pull both ways**. **What it corrects, over 4.1's real rows**: a uniform one-campaign move is flagged in all **1,008** per-institution groups where the constant flagged **420**, and a uniform 2.5-campaign move is flagged in **0** where the constant flagged **168**. **Made before any 4.2 number existed**: D1 does not run `compare-conditions` — D2h is the first and only place a 4.2 − 4.1 difference is computed — and `federation/compare.py` is outside the 17 hashed files, so neither arm's cells or scores are touched | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.FLOOR_CAMPAIGNS`, `compare.resolution_floor` |
+| 2026-11-30 | **A zero denominator is ASSERTED, not guarded: `compare.NoResolution` raises rather than returning `inf` or `nan`.** 718 of the 8,040 defined rows carry no relative column at all — `oracle_recall` is 0 on 706 and `n_campaigns` is 0 on 12 — because `evaluate.recall_relative_to_ceiling` returns `None` at a zero ceiling | **A guard would have to invent a floor**: `inf` flags everything, `nan` and 0 flag nothing, and each is a claim about a difference nobody measured. Asserting is safe because it is measured: over all 8,040 defined rows, **no row carries a value for a metric and a non-positive denominator for it**, so a row that reaches the floor always has one. `stress`/`fully_observed` therefore produces **no relative rows at all**, which is the honest outcome for a slice whose ceiling is zero, and in the thinnest `oracle_reachable` cells the floor runs **above 1.0** — a slice that cannot express two campaigns cannot support the claim, and the flag now says so instead of passing. **The assertion fired once, inside the cross-check written to pin the correction**: the per-slice direction was first taken from each slice's *minimum* `n_campaigns`, and `val`/`oracle_reachable` has cells where the oracle reaches nothing, so that minimum is 0. The direction is now measured per row over the **8,028** rows with a positive denominator | `compare.NoResolution`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
+| 2026-11-30 | **RENAMED with the fix, closing the 2026-11-28 ticket: `SEED_NOISE_FLOOR` → `FLOOR_CAMPAIGNS` (the integer 2) plus `resolution_floor()`; the row fields `seed_noise_floor` / `below_seed_noise_floor` → `resolution_floor` / `below_resolution_floor`, with `floor_campaigns` beside them** | The name was **imprecise** before and **false** after: the quantity is now literally the metric's resolution per slice, and nothing about it is a seed-noise estimate. 4a logged the rename on 2026-11-28 as belonging with 4.2's reporting code, and this is that code. `floor_campaigns` travels on every row so one row states the quantity as well as its rendering, the way the degenerate counts travel with a mean. **Historical artifacts keep the old names** — `backend/artifacts/phase4_*/`, `docs/reference/phase4_chain_sample.md` — because they are records of runs that happened. The one surviving `SEED_NOISE_FLOOR` in the run sheet is `D1d`'s dated note of the assertion the in-flight D1 session actually ran | §[4a](#4a-what-the-00357-floor-is-and-what-it-is-not); `compare.FLOOR_CAMPAIGNS` |
+| 2026-11-30 | **A gap closed that is independent of the floor: `n_campaigns` must agree between arms, and was never checked.** `check_ceilings_agree` now checks it alongside `oracle_recall` and raises `NonIdenticalCells` on a disagreement; both are also checked as a **NaN pattern**, not only as a value | The floor is computed from `n_campaigns`, which brought it into view — but the gap predates the floor. Two arms counting different campaigns would have produced a difference between two recalls taken over **different denominators**, and nothing would have said so. The NaN check matters because `max()` skips NaN: one side missing a ceiling where the other has one would have shown as a difference of NaN and passed. `paired` records the two sides' maximum denominator disagreement in provenance for **every** pairing, including union-against-centralized, where `check_union_ceiling_matches_centralized` deliberately reports rather than raises — so 4.4's existing policy is unchanged | `compare.check_ceilings_agree`; `compare.DENOMINATOR_COLUMNS` |
 | 2026-11-30 | **Exit codes are NOT unique per meaning inside `kaggle_runner.py`: 3 and 4 are each overloaded, between a result command and a hardware or diagnostic one.** **4** = a violated pairing rule in `compare-conditions` *and* a CUDA OOM in `train-gnn`; **3** = a chosen tau at a grid edge in five evaluate commands *and* a failed probe in `gpu-probe-windows`. `2` (bad or missing inputs), `1` (a failed check) and `0` are consistent | **No operational collision for D1 or D2**, which run `evaluate-fedavg` and `compare-conditions` only and can reach neither overloading command, and none for `pytest`'s exit 4 (a missing declared dependency) or `run_phase4_chain.py`'s exit 4 (the same pairing rule as the runner's), which are separate entry points. The cost is to the reader: *"exit 4 means a pairing rule was violated"* is true only of `compare-conditions`, so every statement of an exit code must name its subcommand | `kaggle_runner.py:3899`, `:6783`; `run_phase4_chain.py:253`; `tests/conftest.py` |
 | 2026-11-30 | **`compare-conditions` is specified in writing before it runs**: what it emits and in what order, how an absent cell differs from an undefined one, and exactly which table is the headline. **Pre-registered counts**: `pairs_compared` **8,040** per-institution and **1,008** union, with `pairs_dropped_undefined_on_one_side` **0** on both | Read off the implementation rather than proposed for it, so the specification cannot drift from the code. The two cases that matter are opposite: a cell **absent** on one side raises `NonIdenticalCells` and exits **4**, because a run did not cover it; a cell **present but undefined** removes the pair on **both** sides, because keeping the defined side would compare eight institutions against seven. Both arms exclude the same institutions, so the drops are symmetric and the two exclusions appear as `n_pairs = 7` rather than 8 in the affected `f1` groups — which is why the dropped count should be 0 and 8,064 − 24 = 8,040 | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `federation/compare.py` |
 | 2026-11-30 | **Session D2's notebook is written and not run**: twelve cells, order `a, b, b2, c, d, d2, e, f, g, h, i, j`. Inputs are the IBM dataset, A's 96 boosters **and D1's six staged cells**; the isolated arm is copied from the **committed** twelve-cell report rather than re-run | D1's cells are required rather than optional: D2 assembles the report over all twelve, so `c` asserts the staged set is **exactly** D1's six — fewer would publish a six-cell report as twelve, and extra would mean a cell was reloaded that this session must evaluate for real. Taking the isolated arm from the committed report means the comparison uses exactly the published 4.1 numbers rather than a re-derivation of them. `g` checks all **1,152** ceiling rows against 4.1 and raises if one moved, asserts the exclusion set is exactly the two, and prints 4.2's degeneracy counts against 4.1's with the changed cells marked | §5p |
@@ -4718,17 +4722,19 @@ Every difference also carries the flag the code calls
 **`below_seed_noise_floor`**, true when its absolute value is under **0.0357
 campaign recall** or 0.04 relative. §4a says exactly what that number is.
 
-> **Marked 2026-11-30 — BOTH floors are constants where the resolution is
-> not, so read the flag only on the headline slice's raw column.** `0.0357`
-> is exactly two campaigns where `n_campaigns = 56`, which is `test`/`all`
-> alone; across the twelve (split, subset) slices the denominator runs from
-> **2** to 76, so the same floor is worth 0.07 to 2.71 campaigns and is under
-> **one** campaign in 4,648 of the 8,040 defined rows. The 0.04 relative
-> floor is sub-resolution on the headline slice too — 0.24–1.24 campaigns,
-> and at target 1.0 it fires on every non-zero difference. Found before any
-> 4.2 number existed; the fix is `2 / n_campaigns` and
-> `2 / (n_campaigns x ceiling_i)`, it changes a pre-registered quantity, and
-> it awaits approval. See §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists).
+> **CORRECTED 2026-11-30, before any 4.2 number existed — the two constants
+> above are the floor on the headline slice and nowhere else, and the flag is
+> now computed per row.** The pre-registered quantity is *two campaigns*;
+> `0.0357` is what two campaigns comes to where `n_campaigns = 56`, which is
+> `test`/`all` alone. Across the twelve (split, subset) slices the denominator
+> runs from **2** to 76, so the same constant was worth 0.07 to 2.71
+> campaigns and sat under **one** campaign in 4,648 of the 8,040 defined
+> rows; the 0.04 relative constant was sub-resolution on the headline slice
+> too. The flag is now `2 / n_campaigns` and
+> `2 / (n_campaigns x oracle_recall)`, which returns exactly these two
+> numbers on `test`/`all` and two campaigns everywhere else. The column is
+> `below_resolution_floor`, not `below_seed_noise_floor`. The wording above
+> is left as written. See §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists).
 
 **The headline I will report, fixed now:** the mean paired Δ campaign recall
 at **`total_10`, test, subset `all`, per visibility target**, each with its
@@ -4774,16 +4780,26 @@ observed spread is a whole number of campaigns, so a seed spread of 2 and a
 resolution step of 2 are the same number written twice. Both readings are
 recorded; neither is doing work the other is not.
 
-**But the code's name for it is wrong for Phase 4, and the number must not be
-leaned on as a noise estimate here.** That spread was measured over **model**
-seeds, at the **centralized** arm, on **Phase 3's** setup. Phase 4 trains every
-booster at model seed 0 and varies the *visibility assignment* instead, so the
-quantity the Phase 3 spread estimates is held fixed and invisible in this
-phase. Calling the constant `SEED_NOISE_FLOOR`, and the column
-`below_seed_noise_floor`, therefore names a provenance that does not transfer.
-**Logged, not changed**: renaming them belongs with 4.2's reporting code, not
-with this proposal, and the rename will say *resolution floor* and carry this
-paragraph.
+**But the code's name for it was wrong for Phase 4, and the number must not
+be leaned on as a noise estimate here.** That spread was measured over
+**model** seeds, at the **centralized** arm, on **Phase 3's** setup. Phase 4
+trains every booster at model seed 0 and varies the *visibility assignment*
+instead, so the quantity the Phase 3 spread estimates is held fixed and
+invisible in this phase. Calling the constant `SEED_NOISE_FLOOR`, and the
+column `below_seed_noise_floor`, therefore named a provenance that does not
+transfer. **Renamed 2026-11-30**, as logged here on 2026-11-28: the constant
+is now `compare.FLOOR_CAMPAIGNS`, the integer **2**, and the columns are
+`resolution_floor` and `below_resolution_floor`.
+
+> **Also corrected 2026-11-30: `2/56` is this floor on the `test` / subset
+> `all` slice and is not the floor anywhere else.** Two campaigns is the
+> quantity; `n_campaigns` runs from 2 to 76 across the twelve (`eval_split`,
+> `test_subset`) slices, so `compare.resolution_floor()` renders two campaigns
+> from each row's own denominator — returning exactly `2/56` here, where this
+> section computed it, and `2 / n_campaigns` elsewhere. Everything below about
+> *what the quantity is* stands unchanged; what moved is only that the same
+> two campaigns is a different recall in a slice with a different number of
+> campaigns in it. See §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists).
 
 **The corroboration that does come from Phase 4's own seeds**, recorded
 separately because it is a different measurement: 4.1's across-seed spread of
@@ -4863,7 +4879,8 @@ appear instead as `n_pairs = 7` rather than 8 in the affected `f1` groups.
 
 **Each difference is summarised by** `n_pairs`, mean, median, min, max,
 `n_positive` / `n_zero` / `n_negative`, the degenerate-curve count on each
-side, both arms' means, and `below_seed_noise_floor`. **No standard error and
+side, both arms' means, and `floor_campaigns` / `resolution_floor` /
+`below_resolution_floor`. **No standard error and
 no t-statistic across institutions** — they are not exchangeable. The
 degenerate counts travel with the difference rather than being summarised
 away, because a difference whose cells were chosen out of flat F1 curves on
@@ -4938,9 +4955,15 @@ generous presentation of precisely that regime. So the raw column is the
 immediately beside the relative one at the same points from
 `phase4_compare.csv`, and the starvation framing applies to **both**.
 
-**One defect found while checking the above, and it is larger than the
-weighting: BOTH floors are constants where the metric's resolution is not.**
-It is recorded and **not fixed**.
+**One defect found while checking the above, larger than the weighting, and
+CORRECTED on the same day: BOTH floors were constants where the metric's
+resolution is not.** Approved and applied 2026-11-30, still before any 4.2
+number existed. **The headline slice is numerically unchanged** — `test` /
+subset `all` holds 56 campaigns, so the corrected floor returns exactly 2/56
+= 0.0357 there, and every number this phase reports as its headline is judged
+against the same bar it would have been judged against before. That is what
+separates this from moving a threshold mid-stage. What follows is the defect
+as found, then what the correction does.
 
 *A false claim of mine, caught by the check written to pin it, is part of
 the finding.* The first version of this paragraph said every row in the grid
@@ -4985,17 +5008,93 @@ the smallest possible non-zero |Δ relative| is 1/16 to 1/6 =
 That is sub-resolution exactly where the ceiling weighting is largest, so the
 two compound in the same direction.
 
-**The coherent fix is one change, not two: express both floors in campaign
-units per row** — `2 / n_campaigns` for raw and `2 / (n_campaigns x
-ceiling_i)` for relative — so the flag means *"under two campaigns"* in every
-row of `phase4_compare.csv` instead of in one slice of it. At target 1.0 the
-relative floor would become 0.125–0.333. **Not applied**: it changes a
-pre-registered quantity ([§4a](#4a-what-the-00357-floor-is-and-what-it-is-not)
-fixed 0.0357 as *the* floor), and that is the user's call, not a change to
-make while D1 is in flight. `federation/compare.py` is deliberately outside
-the hashed compute path, so the change would touch neither arm's cells when
-it is made. **Until it is made, the flag is informative on the headline
-slice's raw column and nowhere else**, and §4 carries a marker saying so.
+**The correction is one change, not two: both floors are expressed in
+campaign units per row** — `2 / n_campaigns` for raw and
+`2 / (n_campaigns x oracle_recall)` for relative, the latter being two
+*oracle-reachable* campaigns — so the flag means *"under two campaigns"* in
+every row of `phase4_compare.csv` instead of in one slice of it. A group's
+floor is the **mean of its rows' floors**, which is the exact rendering of
+*two campaigns per institution*: if every institution moved by exactly two,
+the mean difference would equal the floor. At target 1.0 the relative floor
+becomes 0.125–0.333.
+
+**It is a correction, not a re-specification.** The pre-registered quantity
+is *"two campaigns, twice the metric's resolution"*
+([§4a](#4a-what-the-00357-floor-is-and-what-it-is-not)). `0.0357` was that
+quantity computed at a denominator of 56 and then applied to slices whose
+denominators run 2 to 76. The definition did not move; its rendering outside
+`test`/`all` was wrong. `federation/compare.py` is deliberately outside the
+hashed compute path and D1 does not run `compare-conditions` — D2h is the
+first and only place a 4.2 − 4.1 difference is computed — so the change
+touches neither arm's cells and neither arm's scores.
+
+**Direction, per slice: stricter in nine, unchanged in one, LOOSER in two.**
+The two looser ones are `stress`/`all` and `stress`/`no_shared_accounts`,
+both holding 76 campaigns, where the old constant was worth **2.71** campaigns
+and the floor is now **2.00**. `test`/`all` is the unchanged one. Every other
+slice gets stricter, `stress`/`fully_observed` by 14x. Naming the looser
+direction matters: a correction that only ever tightened would be
+indistinguishable from choosing a bar that flags more.
+
+**What it corrects, measured over 4.1's real rows.** Move every institution
+in every cell by exactly *k* campaigns and compare the two floors over the
+1,008 per-institution groups:
+
+| uniform move | flagged, corrected floor | flagged, old constant | verdict |
+|---:|---:|---:|---|
+| 1 campaign | **1,008 / 1,008** | 420 / 1,008 | the constant let **588** one-campaign moves clear a two-campaign bar |
+| 1.5 campaigns | 1,008 / 1,008 | 336 / 1,008 | 672 more |
+| 2.5 campaigns | **0 / 1,008** | 168 / 1,008 | the constant flagged **168** moves that cleared two campaigns, all on the two 76-campaign slices |
+| 3 campaigns | 0 / 1,008 | 0 / 1,008 | agree |
+
+At an exact two-campaign move the corrected floor equals the mean difference
+to within 8e-16 campaigns, which is the float noise of `(x + 2/n) - x` and
+not a property of the floor.
+
+**A zero ceiling is asserted, not guarded.** `2 / (n_campaigns x
+oracle_recall)` needs an oracle-reachable campaign, and 718 of the 8,040
+defined rows have none — `oracle_recall` is 0 across `val`/`all`,
+`val`/`fully_observed`, `val`/`no_shared_accounts` and
+`stress`/`fully_observed`, and `n_campaigns` is 0 on 12 `val`/`oracle_reachable`
+rows. Those rows **carry no relative column at all**:
+`evaluate.recall_relative_to_ceiling` returns `None` at a zero ceiling, so
+there is no difference there to flag and the floor is never asked for. Checked
+over all 8,040: **no row carries a value for a metric and a non-positive
+denominator for it**. So `compare.NoResolution` raises rather than guarding
+the division, because a guard would have to invent a floor — `inf` flags
+everything, `nan` and 0 flag nothing, and each is a claim about a difference
+nobody measured. `stress`/`fully_observed` consequently produces **no relative
+rows at all**, which is the honest outcome for a slice whose ceiling is zero.
+
+**Where the floor cannot be cleared, it now says so.** Two campaigns exceeds
+the whole reachable set in the thinnest `oracle_reachable` cells, so the
+relative floor runs **above 1.0** there and the raw floor reaches 2.0 where a
+cell holds a single campaign. Such a slice cannot express the quantity the
+phase judges by, so it cannot support the claim — and the flag reports that
+instead of passing a difference it could never have measured.
+
+**The name was imprecise before and false after, so it was renamed with the
+fix.** `SEED_NOISE_FLOOR` → `FLOOR_CAMPAIGNS` (the integer **2**) plus
+`resolution_floor()`; the row fields `seed_noise_floor` /
+`below_seed_noise_floor` → `resolution_floor` / `below_resolution_floor`, with
+`floor_campaigns` beside them so one row states the quantity as well as its
+rendering. The rename was logged in
+[§4a](#4a-what-the-00357-floor-is-and-what-it-is-not) on 2026-11-28 as
+belonging with 4.2's reporting code; this is that. Historical run artifacts
+under `backend/artifacts/` and `docs/reference/phase4_chain_sample.md` keep
+the old column names, because they are records of runs that happened.
+
+**And one gap closed that is independent of the floor.** The floor is computed
+from `n_campaigns`, which must be identical across arms for the same reason
+the ceiling must — it is a property of the split and subset, not of scoring.
+It was **never checked**. `check_ceilings_agree` now checks it alongside
+`oracle_recall` and raises on a disagreement, and it checks both as a *NaN
+pattern* as well as a value, because `max()` skips NaN and one side missing a
+ceiling where the other has one would otherwise have passed. `paired` records
+the two sides' maximum denominator disagreement in provenance for every
+pairing, including the union-against-centralized one, where
+`check_union_ceiling_matches_centralized` deliberately reports rather than
+raises.
 
 ##### 5. `total_10` stays primary, and why
 
@@ -7729,6 +7828,108 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-30 (the resolution floor is corrected: two campaigns, rendered
+  from each row's own denominator)** — approved and applied the same day the
+  defect was found, still before any 4.2 number existed. **This is the first
+  change under `backend/src/` since D1's clone commit**, and it is safe to
+  make now for two independent reasons: `federation/compare.py` is outside the
+  **17 hashed compute-path files**, so `D2b2`'s pin is unaffected; and D1 does
+  not run `compare-conditions` at all — **D2h is the first and only place a
+  4.2 − 4.1 difference is computed**, and D2 has not run.
+
+  **The headline slice is numerically unchanged, stated first because it is
+  what separates a correction from moving a threshold mid-stage.** `test` /
+  subset `all` holds 56 campaigns, so `resolution_floor` returns exactly
+  **2/56 = 0.0357** raw and **0.04** relative there — the two numbers the 4.2
+  proposal named — and §8's pre-registered criterion, *"above +0.0357 at
+  `total_10`, test, subset `all`"*, is untouched.
+
+  **A correction, not a re-specification.** The pre-registered quantity is
+  *two campaigns, twice the metric's resolution*. `0.0357` was that quantity
+  computed at a denominator of 56 and then applied to slices whose
+  denominators run **2 to 76**. The definition did not move; its rendering
+  outside `test`/`all` was wrong. `compare.FLOOR_CAMPAIGNS` is now the integer
+  **2** and `compare.resolution_floor()` renders it per row:
+  `2 / n_campaigns` raw, `2 / (n_campaigns x oracle_recall)` relative — two
+  *oracle-reachable* campaigns. A group's floor is the **mean of its rows'
+  floors**, which is the exact rendering of *two campaigns per institution*.
+
+  **Direction: stricter in NINE slices, unchanged in ONE, looser in TWO.** The
+  looser two are `stress`/`all` and `stress`/`no_shared_accounts`, both holding
+  76 campaigns, where the constant was worth **2.71** campaigns and the floor
+  is now **2.00**. No slice's rows pull both ways — checked. Naming the looser
+  direction matters: a correction that only ever tightened would be
+  indistinguishable from choosing a bar that flags more.
+
+  **What it corrects, measured over 4.1's real rows** rather than argued. Move
+  every institution in every cell by exactly *k* campaigns and compare the two
+  floors over the 1,008 per-institution groups: at **one campaign** the
+  corrected floor flags all **1,008** while the constant flagged **420**, so
+  the constant let **588** one-campaign moves clear a two-campaign bar; at
+  **2.5 campaigns** the corrected floor flags **0** while the constant flagged
+  **168**, all on the two 76-campaign slices. At an exact two-campaign move
+  the floor equals the mean difference to within **8e-16** campaigns, which is
+  the float noise of `(x + 2/n) - x`.
+
+  **A zero denominator is asserted, not guarded.** 718 of the 8,040 defined
+  rows carry no relative column at all, because
+  `evaluate.recall_relative_to_ceiling` returns `None` at a zero ceiling — so
+  there is no difference there to flag and the floor is never asked for.
+  Measured over all 8,040: **no row carries a value for a metric and a
+  non-positive denominator for it**. `compare.NoResolution` therefore raises,
+  because a guard would have to invent a floor — `inf` flags everything, `nan`
+  and 0 flag nothing. Where two campaigns exceeds a slice's whole reachable
+  set the floor runs **above 1.0** and the flag says so, which is the honest
+  report for a slice that cannot express the quantity the phase judges by.
+
+  **Renamed with the fix, closing the ticket 4a logged on 2026-11-28.**
+  `SEED_NOISE_FLOOR` → `FLOOR_CAMPAIGNS` + `resolution_floor()`;
+  `seed_noise_floor` / `below_seed_noise_floor` → `resolution_floor` /
+  `below_resolution_floor`, with `floor_campaigns` beside them. The name was
+  imprecise before and false after. Updated in `compare.py`,
+  `run_phase4_chain.py`, `kaggle_runner.py`'s report prose, the run sheet, and
+  the one place the frontend reads the column (`LiveDemoPage.tsx`, now *"Under
+  2 campaigns?"*). **Historical run artifacts keep the old names**, because
+  they are records of runs that happened. The one surviving `SEED_NOISE_FLOOR`
+  in the run sheet is `D1d`'s dated note of what the in-flight D1 session
+  actually ran.
+
+  **And one gap closed that is independent of the floor.** `n_campaigns` has
+  to agree between arms for the same reason the ceiling does — it is a
+  property of the split and subset, not of scoring — and it was **never
+  checked**. `check_ceilings_agree` now checks it and raises; both it and
+  `oracle_recall` are checked as a **NaN pattern** as well as a value, because
+  `max()` skips NaN and one side missing a ceiling where the other has one
+  would have passed. `paired` records the maximum denominator disagreement in
+  provenance for every pairing; the union-against-centralized policy of
+  reporting rather than raising is deliberately unchanged.
+
+  **`D1d` and `D2d` now pin the FUNCTION, not a constant.** A per-slice floor
+  breaks `assert abs(floor - 2/56) < 1e-12`, so both cells assert
+  `FLOOR_CAMPAIGNS == 2`, `FLOOR_DENOMINATOR`, that the headline slice still
+  returns 2/56 (and 0.04 in D2d, at 4.1's own 50/56 ceiling), and that two
+  campaigns comes out at **every** denominator — with the denominators read
+  from `phase4_isolated_summary.csv` in the clone rather than from a table
+  typed into the cell, which could carry the same mistake. 35 denominators,
+  1 to 76. `D1d`'s header records that the in-flight session ran the previous
+  form. All three rewritten cells were executed locally against the committed
+  data.
+
+  **Verification.** Cross-check **386 passed, 0 failed, 0 skipped** (was 352;
+  the new section is now 94 checks). Manifest diff **37 insertions, 3
+  deletions** — the three removals are the prose checks whose subject ceased
+  to exist (*"recorded and NOT applied"*, *"until the fix lands"*,
+  *"Marked"*), which is the audit mechanism working as designed. Backend
+  **476 passed, 25 skipped** (was 471; five new tests). Run sheet **117**
+  snippets, the same four pre-existing failures. Verified by reinstating the
+  defect: reverting `resolution_floor` to the two constants turns **11**
+  checks red while the headline-slice checks stay **green**, because 2/56 is
+  genuinely unchanged there. **And one error was caught live by the checks
+  written for the correction**: the per-slice direction was first taken from
+  each slice's *minimum* `n_campaigns`, and `val`/`oracle_reachable` has cells
+  where the oracle reaches nothing, so `NoResolution` refused it — the
+  assertion firing inside the suite written to pin it. Measured per row since.
 
 - **2026-11-30 (the headline is recorded as a deviation, not as the code
   correcting the proposal — and the relative floor turns out to be

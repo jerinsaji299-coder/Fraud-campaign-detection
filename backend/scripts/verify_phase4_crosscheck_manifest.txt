@@ -356,14 +356,48 @@ smallest possible non-zero relative delta at target 1.0, low end
 smallest possible non-zero relative delta at target 1.0, high end
 the proposed two-campaign relative floor at target 1.0, low end
 the proposed two-campaign relative floor at target 1.0, high end
+the floor is a COUNT of campaigns, not a recall
+the raw floor on the headline slice, which the proposal named
+the relative floor on the headline slice, same
+distinct campaign counts across 4.1's defined rows
+denominators where the floor is NOT two campaigns
+defined rows with a positive denominator, which the direction is measured over
+slices where the direction is not uniform across their rows
+slices the correction makes stricter
+rows the correction makes stricter
+slices the correction makes unchanged
+rows the correction makes unchanged
+slices the correction makes looser
+rows the correction makes looser
+the floor on the two LOOSER slices, which hold 76 campaigns
+groups a uniform 1.0-campaign move produces
+flagged under the CORRECTED floor at 1.0 campaigns
+flagged under the 0.0357 CONSTANT at 1.0 campaigns
+groups a uniform 1.5-campaign move produces
+flagged under the CORRECTED floor at 1.5 campaigns
+flagged under the 0.0357 CONSTANT at 1.5 campaigns
+groups a uniform 2.5-campaign move produces
+flagged under the CORRECTED floor at 2.5 campaigns
+flagged under the 0.0357 CONSTANT at 2.5 campaigns
+groups a uniform 3.0-campaign move produces
+flagged under the CORRECTED floor at 3.0 campaigns
+flagged under the 0.0357 CONSTANT at 3.0 campaigns
+defined rows carrying NO relative column at all
+defined rows with a METRIC VALUE and a non-positive denominator for it
 4b records the headline as a DEVIATION, not a correction by the code
 4b retracts 'the implementation wins' explicitly
 4b dates the deviation to before any 4.2 number existed
-4b states the floor fix is recorded and NOT applied
+4b puts the headline slice being UNCHANGED first
+4b frames it as a correction, not a re-specification
+4b names the direction, including the slices it made LOOSER
+4b says a zero ceiling is asserted rather than guarded
 4b owns the false claim the check caught, rather than quietly fixing it
-4b says where the flag IS informative until the fix lands
+4b records the rename as the 2026-11-28 ticket being closed
+4b records the n_campaigns gap, which is independent of the floor
 the pre-registered headline in 4 is marked rather than edited
-the pre-registered floor sentence in 4 carries the same marker
+the pre-registered floor sentence in 4 is marked CORRECTED, not edited
+4a records the rename it logged on 2026-11-28 as done
+4a says 2/56 is this floor on one slice and not anywhere else
 
 ## uncommitted_session_b
 union test oracle recall (session B)

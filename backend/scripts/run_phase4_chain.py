@@ -279,7 +279,8 @@ def main() -> int:
         "checks": comparison["checks"],
         "provenance": comparison["provenance"],
         "skipped_contrasts": comparison["skipped"],
-        "seed_noise_floor": comparison["seed_noise_floor"],
+        "floor_campaigns": comparison["floor_campaigns"],
+        "resolution_floor_observed": comparison["resolution_floor_observed"],
         "centralized_reproduction": central["reproduction"],
         "evidence_stats": evidence_stats,
         "cells": cell_reports,
@@ -351,7 +352,7 @@ def _print_headline(head: pd.DataFrame, comparison: dict) -> None:
     cols = ["contrast", "unit", "visibility_target", "seed", "operating_point",
             "n_pairs", "mean_difference", "median_difference",
             "min_difference", "max_difference", "n_positive", "n_negative",
-            "below_seed_noise_floor"]
+            "resolution_floor", "below_resolution_floor"]
     _say(head[[c for c in cols if c in head.columns]].to_string(index=False))
 
 
@@ -374,14 +375,20 @@ def _markdown(payload: dict, head: pd.DataFrame, comparison: dict) -> str:
         json.dumps(comparison["checks"], indent=2, default=str),
         "```",
         "",
-        "## The seed-noise floor",
+        "## The resolution floor",
         "",
-        "Phase 4's seeds vary visibility only - every booster is model seed 0 -",
-        "so model-seed noise is held fixed and invisible here. Phase 3 measures",
-        "it at centralized across five model seeds: 0.661-0.696 recall,",
-        "0.74-0.78 relative. **A difference smaller than ~0.04 relative recall",
-        "(~2 campaigns of 56) must not be reported as an effect**, and every row",
-        "below carries `below_seed_noise_floor` saying whether it is.",
+        "Campaign recall is `k / n_campaigns`, so one campaign is the smallest",
+        "difference it can express. **A difference smaller than TWO campaigns",
+        "must not be reported as an effect**, and every row below carries",
+        "`resolution_floor` - two campaigns in that row's own units - with",
+        "`below_resolution_floor` saying whether it cleared them. The floor is",
+        "computed per row, not held as a constant: `n_campaigns` differs across",
+        "the twelve (eval_split, test_subset) slices, so one constant would",
+        "mean a different number of campaigns in each. Corroboration, not the",
+        "definition: Phase 3 measures model-seed noise at centralized across",
+        "five model seeds as 0.661-0.696 recall and 0.74-0.78 relative, which",
+        "on test is a spread of exactly two campaigns of 56. Phase 4 holds the",
+        "model seed fixed, so that spread is not a noise estimate here.",
         "",
         "## Primary points: `f1` and `total_10`, test, subset `all`",
         "",
@@ -390,7 +397,8 @@ def _markdown(payload: dict, head: pd.DataFrame, comparison: dict) -> str:
         cols = ["contrast", "unit", "visibility_target", "seed",
                 "operating_point", "n_pairs", "mean_difference",
                 "median_difference", "min_difference", "max_difference",
-                "n_positive", "n_negative", "below_seed_noise_floor"]
+                "n_positive", "n_negative", "resolution_floor",
+                "below_resolution_floor"]
         keep = [c for c in cols if c in head.columns]
         lines.append("| " + " | ".join(keep) + " |")
         lines.append("|" + "---|" * len(keep))

@@ -119,17 +119,19 @@ def test_the_aggregate_is_read_or_absent_never_invented(tmp_path):
         {"contrast": "fedavg - isolated", "unit": "union",
          "eval_split": "test", "test_subset": "all",
          "metric": "recall_relative_to_ceiling", "mean_difference": 0.02,
-         "n_pairs": 1, "below_seed_noise_floor": True},
+         "n_pairs": 1, "resolution_floor": 0.04,
+         "below_resolution_floor": True},
         {"contrast": "fedavg - isolated", "unit": "union",
          "eval_split": "val", "test_subset": "all",
          "metric": "recall_relative_to_ceiling", "mean_difference": 0.9,
-         "n_pairs": 1, "below_seed_noise_floor": False},
+         "n_pairs": 1, "resolution_floor": 0.1,
+         "below_resolution_floor": False},
     ]).to_csv(path, index=False)
 
     present = demo_service.aggregate_table(path)
     assert present["available"] is True
     assert len(present["rows"]) == 1, "only the test split belongs in the panel"
-    assert present["rows"][0]["below_seed_noise_floor"] in (True, "True", 1)
+    assert present["rows"][0]["below_resolution_floor"] in (True, "True", 1)
 
 
 def test_a_development_comparison_is_refused_not_displayed(tmp_path):
@@ -150,7 +152,8 @@ def test_a_development_comparison_is_refused_not_displayed(tmp_path):
         {"contrast": "fedavg - isolated", "unit": "union",
          "eval_split": "test", "test_subset": "all",
          "metric": "recall_relative_to_ceiling", "mean_difference": 0.02,
-         "n_pairs": 1, "below_seed_noise_floor": True},
+         "n_pairs": 1, "resolution_floor": 0.04,
+         "below_resolution_floor": True},
     ]).to_csv(path, index=False)
 
     assert demo_service.is_development_artifact(path) is True
@@ -188,7 +191,8 @@ def test_a_nan_in_the_comparison_cannot_500_the_endpoint(tmp_path):
         {"contrast": "fedavg - isolated", "unit": "union",
          "eval_split": "test", "test_subset": "all",
          "metric": "recall_relative_to_ceiling", "mean_difference": 0.02,
-         "n_pairs": 1, "below_seed_noise_floor": True,
+         "n_pairs": 1, "resolution_floor": 0.04,
+         "below_resolution_floor": True,
          "n_f1_degenerate_baseline": None, "n_f1_degenerate_treatment": 2},
     ]).to_csv(path, index=False)
 

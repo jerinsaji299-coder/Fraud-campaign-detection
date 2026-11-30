@@ -1962,7 +1962,7 @@ print("\nprimary points, test, subset all, relative to own ceiling:")
 print(head[["contrast", "unit", "visibility_target", "seed", "operating_point",
             "n_pairs", "mean_difference", "median_difference",
             "min_difference", "max_difference", "n_positive", "n_negative",
-            "below_seed_noise_floor"]].to_string(index=False))
+            "resolution_floor", "below_resolution_floor"]].to_string(index=False))
 ```
 
 ### Session G — stage 4.3, the 96 augmented boosters, CPU, commit mode
@@ -2216,7 +2216,7 @@ print("\nprimary points, test, subset all, relative to own ceiling:")
 print(head[["contrast", "unit", "visibility_target", "seed", "operating_point",
             "n_pairs", "mean_difference", "median_difference",
             "min_difference", "max_difference", "n_positive", "n_negative",
-            "below_seed_noise_floor"]].to_string(index=False))
+            "resolution_floor", "below_resolution_floor"]].to_string(index=False))
 ```
 
 ### Dropping 4.3
@@ -2249,12 +2249,17 @@ output. A low-edge tau on its own no longer stops anything (policy changed
 * **The union ceiling must equal the centralized ceiling**, as session B
   measured and `docs/reference/evaluate_baseline.csv` records: 0.8928571, 50
   of 56. Also confirmed on the sample at difference **0.0**.
-* **A difference smaller than ~0.04 relative recall is not an effect.**
-  Phase 4's seeds vary visibility only; all boosters are model seed 0. Phase 3
-  measures model-seed noise at centralized as 0.661-0.696 recall and 0.74-0.78
-  relative — about 2 campaigns of 56, a seventh to a fifth of the
-  union → centralized gap. Rows flagged `below_seed_noise_floor` must not be
-  written up as results.
+* **A difference smaller than TWO CAMPAIGNS is not an effect.** Campaign
+  recall counts whole campaigns, so one campaign is the smallest difference it
+  can express. Every row carries `resolution_floor` — two campaigns in that
+  row's own units, from that row's own `n_campaigns` and ceiling, not one
+  constant for all twelve (split, subset) slices — and rows flagged
+  `below_resolution_floor` must not be written up as results. On test/all that
+  floor is 0.0357 raw and 0.04 relative, which is also what Phase 3's
+  five-model-seed spread at centralized comes to (0.661-0.696 recall,
+  0.74-0.78 relative): a seventh to a fifth of the union → centralized gap.
+  Phase 4 holds the model seed fixed, so that spread corroborates the floor
+  rather than defining it.
 * **`fedavg` should cost about 1.4x `isolated`, not 8x.** If a cell takes
   eight times as long, the shared featurisation has fallen back to per-booster
   featurisation, which happens when the specs' one-hot vocabularies disagree.
@@ -3276,8 +3281,16 @@ print("no cached cells of either condition: this session evaluates six for real"
 ```python
 # D1d - PRE-FLIGHT. The frozen scope, C1d's assertions verbatim, plus the
 #       three 4.2 adds. Nothing expensive has run yet.
-import sys
+#
+#       The floor block was rewritten 2026-11-30, AFTER the in-flight D1
+#       session had already run. That session ran the previous form -
+#       `assert abs(compare.SEED_NOISE_FLOOR["campaign_recall"] - 2/56)
+#       < 1e-12` - against its clone at dad9afc, and it passed. The form
+#       below is what a re-run or a later session gets, and it is the one
+#       that survives the floor becoming per-slice.
+import pandas as pd, pathlib, sys
 sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
 from fraudcamp import constants, evaluation
 from fraudcamp.federation import compare, fedavg, isolated
 
@@ -3305,18 +3318,40 @@ assert fedavg.CONDITION == "fedavg"
 assert compare.PER_INSTITUTION_CONDITIONS[0] == isolated.CONDITION, (
     "the floor must be the first per-institution condition, because every "
     "contrast is a difference FROM it")
-# NOT `== 2 / 56`: the constant is written out to 15 figures and is not
-# bit-equal to the division. Checked to a tolerance, with the campaign count
-# recovered as the thing that actually has to be 2.
-floor = compare.SEED_NOISE_FLOOR["campaign_recall"]
-assert abs(floor - 2 / 56) < 1e-12, (
-    "the decision threshold moved. It is 2/56 - two campaigns, twice the "
-    "metric's resolution - and it is what 'works' is judged against", floor)
-assert round(floor * 56) == 2, ("the threshold is no longer two campaigns",
-                                floor * 56)
+# THE FLOOR IS TWO CAMPAIGNS, rendered from each row's own denominator.
+# Corrected 2026-11-30: it was the constant 2/56, which is two campaigns on
+# test/all and 0.07 to 2.71 campaigns on the other eleven (eval_split,
+# test_subset) slices. Pin the QUANTITY and the FUNCTION, not a number.
+assert compare.FLOOR_CAMPAIGNS == 2, (
+    "the decision threshold moved. It is TWO CAMPAIGNS - twice the metric's "
+    "resolution - and it is what 'works' is judged against",
+    compare.FLOOR_CAMPAIGNS)
+assert compare.FLOOR_DENOMINATOR == {
+    "campaign_recall": ("n_campaigns",),
+    "recall_relative_to_ceiling": ("n_campaigns", "oracle_recall"),
+}, compare.FLOOR_DENOMINATOR
+# on the headline slice it is still exactly the 0.0357 the proposal named
+headline_floor = compare.resolution_floor("campaign_recall", n_campaigns=56)
+assert abs(headline_floor - 2 / 56) < 1e-12, headline_floor
+assert round(headline_floor * 56) == 2, (
+    "the threshold is no longer two campaigns", headline_floor * 56)
+# and two campaigns on EVERY slice. The denominators come from 4.1's
+# committed rows, not from a table typed here - a table could carry the same
+# mistake the constant did.
+iso = pd.read_csv(REF / "phase4_isolated_summary.csv")
+iso_defined = iso[iso.defined.astype(str).str.lower().eq("true")]
+denominators = sorted({int(n) for n in iso_defined.n_campaigns.dropna() if n > 0})
+assert len(denominators) >= 10, (
+    "4.1 wrote fewer distinct campaign counts than the slices that exist, so "
+    "this file is not the full grid and the floor is unverified", denominators)
+for n in denominators:
+    assert round(
+        compare.resolution_floor("campaign_recall", n_campaigns=n) * n) == 2, n
+print(f"floor: {compare.FLOOR_CAMPAIGNS} campaigns, and two on each of "
+      f"{len(denominators)} denominators {denominators[0]}-{denominators[-1]}"
+      f"; {headline_floor:.7f} on test/all, which is what the proposal named")
 print(f"scope OK. grid floor {grid[0]}, top {grid[-1]}, {len(grid)} points")
 print("primary points:", primary)
-print("decision threshold (2/56):", compare.SEED_NOISE_FLOOR["campaign_recall"])
 ```
 
 ```python
@@ -3449,7 +3484,8 @@ PRE-REGISTERED, so the framing cannot follow the number:
     means they did not, which is a mis-specification signal, not good news;
   * every ceiling must equal 4.1's. A moved ceiling means this is not a
     scoring contrast and NO difference may be reported;
-  * the decision threshold is 2/56 = 0.0357 campaign recall - two campaigns;
+  * the decision threshold is TWO CAMPAIGNS, computed per row: 2/56 =
+    0.0357 campaign recall on test/all, 2/n_campaigns on each other slice;
   * a benefit concentrated at target 1.0, where 4.1 was starved, is reported
     as "score averaging compensates for starvation", NOT as "score averaging
     works". Target 0.75 is the comparison that answers the broader claim, and
@@ -3823,8 +3859,11 @@ for suffix in ("summary", "union"):
 
 ```python
 # D2d - PRE-FLIGHT. D1d verbatim: the frozen scope, then 4.2's own three.
-import sys
+#       The floor block is D1d's, and D2 has not run, so unlike D1d it is
+#       the only form this cell has ever had.
+import pandas as pd, pathlib, sys
 sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
 from fraudcamp import constants, evaluation
 from fraudcamp.federation import compare, fedavg, isolated
 
@@ -3847,17 +3886,50 @@ assert primary == ["f1", "total_10"], primary
 
 assert fedavg.CONDITION == "fedavg"
 assert compare.PER_INSTITUTION_CONDITIONS[0] == isolated.CONDITION
-floor = compare.SEED_NOISE_FLOOR["campaign_recall"]
-assert abs(floor - 2 / 56) < 1e-12, floor
-assert round(floor * 56) == 2, floor * 56
-assert abs(compare.SEED_NOISE_FLOOR["recall_relative_to_ceiling"] - 0.04) < 1e-12
+# THE FLOOR IS TWO CAMPAIGNS, rendered from each row's own denominator.
+# Corrected 2026-11-30: it was the constant 2/56, which is two campaigns on
+# test/all and 0.07 to 2.71 campaigns on the other eleven (eval_split,
+# test_subset) slices. Pin the QUANTITY and the FUNCTION, not a number.
+assert compare.FLOOR_CAMPAIGNS == 2, (
+    "the decision threshold moved. It is TWO CAMPAIGNS - twice the metric's "
+    "resolution - and it is what 'works' is judged against",
+    compare.FLOOR_CAMPAIGNS)
+assert compare.FLOOR_DENOMINATOR == {
+    "campaign_recall": ("n_campaigns",),
+    "recall_relative_to_ceiling": ("n_campaigns", "oracle_recall"),
+}, compare.FLOOR_DENOMINATOR
+# on the headline slice it is still exactly the 0.0357 the proposal named
+headline_floor = compare.resolution_floor("campaign_recall", n_campaigns=56)
+assert abs(headline_floor - 2 / 56) < 1e-12, headline_floor
+assert round(headline_floor * 56) == 2, (
+    "the threshold is no longer two campaigns", headline_floor * 56)
+# and two campaigns on EVERY slice. The denominators come from 4.1's
+# committed rows, not from a table typed here - a table could carry the same
+# mistake the constant did.
+iso = pd.read_csv(REF / "phase4_isolated_summary.csv")
+iso_defined = iso[iso.defined.astype(str).str.lower().eq("true")]
+denominators = sorted({int(n) for n in iso_defined.n_campaigns.dropna() if n > 0})
+assert len(denominators) >= 10, (
+    "4.1 wrote fewer distinct campaign counts than the slices that exist, so "
+    "this file is not the full grid and the floor is unverified", denominators)
+for n in denominators:
+    assert round(
+        compare.resolution_floor("campaign_recall", n_campaigns=n) * n) == 2, n
+print(f"floor: {compare.FLOOR_CAMPAIGNS} campaigns, and two on each of "
+      f"{len(denominators)} denominators {denominators[0]}-{denominators[-1]}"
+      f"; {headline_floor:.7f} on test/all, which is what the proposal named")
+# the relative floor is two ORACLE-REACHABLE campaigns, and on the headline
+# slice 4.1's own ceiling makes that exactly the 0.04 the proposal named
+relative_floor = compare.resolution_floor(
+    "recall_relative_to_ceiling", n_campaigns=56, oracle_recall=50 / 56)
+assert abs(relative_floor - 0.04) < 1e-12, relative_floor
 assert compare.CONTRASTS[0]["name"] == "fedavg - isolated", (
     "the primary contrast must be first in the report", compare.CONTRASTS[0])
 assert compare.METRICS == ("campaign_recall", "recall_relative_to_ceiling")
 print(f"scope OK. grid floor {grid[0]}, top {grid[-1]}, {len(grid)} points")
 print("primary points:", primary, " primary contrast:", compare.CONTRASTS[0]["name"])
-print("floors: campaign_recall", floor, " relative",
-      compare.SEED_NOISE_FLOOR["recall_relative_to_ceiling"])
+print(f"on test/all: raw floor {headline_floor:.7f}, relative floor "
+      f"{relative_floor:.7f} - the two numbers the proposal pre-registered")
 ```
 
 ```python
@@ -3972,6 +4044,12 @@ for (t, s), g in f1.groupby(["visibility_target", "seed"]):
     if n:
         print("  t%03d_s%d: %d of %d" % (round(float(t) * 100), int(s), n, len(g)))
 
+# Recomputed here rather than carried over from D2d, so this cell states the
+# floor it is specifying even if it is re-run on its own.
+headline_floor = compare.resolution_floor("campaign_recall", n_campaigns=56)
+relative_floor = compare.resolution_floor(
+    "recall_relative_to_ceiling", n_campaigns=56, oracle_recall=50 / 56)
+
 print(f"""
 THE COMPARISON, FIXED BEFORE THE NUMBERS EXIST
 ----------------------------------------------
@@ -4014,27 +4092,32 @@ EXPECTED COUNTS, derivable now:
 
 EACH DIFFERENCE IS SUMMARISED BY: n_pairs, mean, median, min, max,
 n_positive / n_zero / n_negative, the degenerate counts on each side, both
-arms' means, and below_seed_noise_floor. NO standard error and NO
-t-statistic across institutions - they are not exchangeable.
+arms' means, resolution_floor and below_resolution_floor. NO standard error
+and NO t-statistic across institutions - they are not exchangeable.
 
-THE FLOORS: {compare.SEED_NOISE_FLOOR}
-  BOTH ARE CONSTANTS WHERE THE RESOLUTION IS NOT. Recorded 2026-11-30, found
-  before any 4.2 number existed, and NOT yet changed.
-  campaign_recall 2/56 = two campaigns ONLY where n_campaigns = 56, which is
-    the test/all headline slice alone. Across the twelve (eval_split,
-    test_subset) slices the denominator runs from 2 to 76 - ten distinct
-    values - so the same floor is worth 0.07 to 2.71 campaigns. It is under
-    ONE campaign in 4,648 of the 8,040 defined rows, 58%, every one of them
-    outside the headline slice. Worst case: stress/fully_observed holds two
-    campaigns, so its resolution is 0.5 and this floor is 14x below it.
-  recall_relative_to_ceiling 0.04 - sub-resolution on the headline slice too.
-    Relative recall's resolution is one oracle-reachable campaign,
-    1/(n_campaigns x ceiling_i) = 0.0323-0.1667, so 0.04 is worth 0.24-1.24
-    campaigns, under one in 146 of 190 primary-point rows and 46 of 46 at
-    target 1.0, where it fires on everything non-zero.
-  SO: read the flag on the test/all RAW column and nowhere else. The fix is
-    one change, 2/n_campaigns and 2/(n_campaigns x ceiling_i); it alters a
-    pre-registered quantity and is not applied.
+THE FLOOR IS {compare.FLOOR_CAMPAIGNS} CAMPAIGNS, computed from each row's
+own denominator: 2/n_campaigns raw, 2/(n_campaigns x ceiling_i) relative. On
+this session's headline slice that comes to {headline_floor:.7f} raw and
+{relative_floor:.7f} relative - the two numbers the proposal named.
+
+  A CORRECTION, NOT A RE-SPECIFICATION, made 2026-11-30 before any 4.2 number
+  existed. The pre-registered quantity is "two campaigns, twice the metric's
+  resolution". 0.0357 was that quantity computed at a denominator of 56 and
+  then applied to slices whose denominators run 2 to 76. The definition is
+  unchanged; its rendering outside test/all was wrong.
+  THE HEADLINE SLICE IS NUMERICALLY UNCHANGED - test/all holds 56 campaigns,
+    so the fix returns 2/56 there. Every number this session reports as its
+    headline is judged against the same floor it would have been before.
+  DIRECTION ELSEWHERE: stricter in NINE of the twelve slices, LOOSER in TWO -
+    stress/all and stress/no_shared_accounts, which hold 76 campaigns, where
+    the old constant was worth 2.71 campaigns and the floor is now 2.00.
+  WHAT IT CORRECTS: under the old constant a uniform ONE-campaign move cleared
+    the bar in 588 of 1,008 per-institution groups, and a uniform 2.5-campaign
+    move was flagged in 168. Both are now what they should be.
+  WHERE IT CANNOT BE CLEARED: two oracle-reachable campaigns exceed the whole
+    reachable set in the thinnest cells, so the relative floor runs above 1.0
+    on parts of val/oracle_reachable. A slice that cannot express the floor
+    cannot support the claim, and the flag now says so instead of passing.
 
 THE HEADLINE TABLE is phase4_compare_headline.csv, which `compare.headline()`
 defines as: operating_point in {isolated.PRIMARY_POINTS}, eval_split "test",
@@ -4187,7 +4270,8 @@ head = pd.read_csv(OUT / "phase4_compare_headline.csv")
 cols = ["contrast", "unit", "visibility_target", "seed", "operating_point",
         "n_pairs", "mean_difference", "median_difference", "min_difference",
         "max_difference", "n_positive", "n_zero", "n_negative",
-        "baseline_mean", "treatment_mean", "below_seed_noise_floor"]
+        "baseline_mean", "treatment_mean", "resolution_floor",
+        "below_resolution_floor"]
 print("\n=== THE HEADLINE: relative recall, test, subset all, primary points ===")
 print(head[[c for c in cols if c in head.columns]].to_string(index=False))
 
@@ -4195,7 +4279,8 @@ full = pd.read_csv(OUT / "phase4_compare.csv")
 raw = full[(full.metric == "campaign_recall")
            & (full.eval_split == "test") & (full.test_subset == "all")
            & (full.operating_point.isin(["f1", "total_10"]))]
-print("\n=== BESIDE IT: raw campaign recall, same points, 2/56 floor ===")
+print("\n=== BESIDE IT: raw campaign recall, same points, 2-campaign floor "
+      "which is 2/56 on this slice ===")
 print(raw[[c for c in cols if c in raw.columns]].to_string(index=False))
 
 print("""
@@ -4203,7 +4288,8 @@ READ IT THE WAY THE PROPOSAL SAYS, NOT THE WAY THE NUMBERS SUGGEST:
   * per target, never pooled over targets;
   * total_10 is the volume-matched point; f1 carries a price that moves
     5.2-54.4x across targets, so f1 is read within a target only;
-  * a difference flagged below_seed_noise_floor is not an effect;
+  * a difference flagged below_resolution_floor is not an effect - the floor
+    is two campaigns, and resolution_floor on the row says what two came to;
   * if the benefit concentrates at target 1.0, the claim is "score averaging
     compensates for starvation", not "score averaging works".
 """)
