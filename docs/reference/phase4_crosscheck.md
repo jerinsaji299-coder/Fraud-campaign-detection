@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 439 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 462 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -435,7 +435,7 @@ deliberate crash at the top of the section, which was reported as a FAIL with
 its full traceback while the manifest audit named all **90** checks lost with
 it (this section's 60 and the 30 in the section after it).
 
-## 5f. `session_d1` — stage 4.2's first six cells (added 2026-11-30, 30 checks)
+## 5f. `session_d1` — stage 4.2's first six cells, and the runtime that did not transfer (added 2026-11-30, 53 checks)
 
 Source for all of these: **`docs/reference/phase4_fedavg_d1*`**, the nine
 artifacts of the six cells D1 evaluated, read against 4.1's committed files
@@ -465,7 +465,33 @@ arms saw the same thing, which is a precondition for the differences
 | which cells and split those are | `t100_s0` and `t100_s2`, **val only** | the same rows |
 | 4.1's identical rows | **12** | `phase4_isolated_pooled.csv` |
 
-The last four rows are the correction this section exists for. *"Eight
+**The runtime, which is the other half of this section.** D1 is the first
+session to record full-data per-cell **wall** clocks beside its own
+`eval_seconds`, so it settles two cross-scale borrows from the 2026-11-16 dry
+run at once — one failed, one held.
+
+| Figure | Claimed | Source row |
+|---|---|---|
+| D1's six cells, summed eval and wall | **21,639.6 s** and **23,017.0 s = 6.394 h** | `_institutions.csv` `eval_seconds`; `cells[].seconds` in the JSON |
+| 4.1's same six | 15,090.1 s = 4.192 h | `phase4_isolated_institutions.csv` |
+| `fedavg / isolated` per cell | **1.302** to **1.528**, aggregate **1.434** | the two files, per (target, seed) |
+| how far the sample's 1.09 understated it | **1.32x** | arithmetic on the above |
+| wall / eval at full scale | **1.0626-1.0651**, aggregate **1.0636** | `cells[].seconds` over the summed `eval_seconds` |
+| and whether it sits inside the sample's range | **True** — 1.058-1.074 | `phase4_chain_sample_wall_calibration.csv` |
+| 4.1's eval sums for D2's six cells, and how much cheaper | **14,448.6 s**, **4.3%** | `phase4_isolated_institutions.csv`, targets 0.50 and 0.25 |
+| D2's six cells, ratio-based | **5.559-6.521 h** of wall clock | the three measured quantities above |
+| D2's six cells, direct cross-check | **6.296-6.474 h** | D1's own per-cell wall x6 |
+| why the direct one is usable | fedavg's spread **±1.5%** against 4.1's **±7.2%** | both institutions files, rounded as the README quotes them |
+| D2's margin on the 12 h limit | **≥4.98 h** | the high end plus 0.5 h of overhead |
+| the fallback, as an indication only | **9.25 h** for six cells | D1's measured wall x the sample's ~1.45x |
+| what bounds the assembly step | C3's three cells **7,989.1 s** of a ~2.25 h session | `phase4_isolated.json` |
+
+The fallback row is checked as an *indication* and labelled as one in both
+the README and the run sheet: it borrows the sample's own fast → fallback
+multiplier, which is the same kind of cross-scale borrow that just failed, so
+it is not a figure to plan against.
+
+The last four rows of the first table are the correction this section exists for. *"Eight
 institutions in every budget mean"* is true of `campaign_recall` on every
 split, and false of `recall_relative_to_own_ceiling` on **val**, where two
 institutions have a zero own-ceiling and the ratio is undefined rather than

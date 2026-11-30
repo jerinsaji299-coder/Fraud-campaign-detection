@@ -1269,6 +1269,148 @@ def session_d1(checker: Checker) -> None:
         "so this is INHERITED from the visibility assignment, not something "
         "4.2 introduced - the two arms' panel denominators agree row for row")
 
+    # --- the runtime, which is where the 1% sample did not transfer ------
+    # D1 is the first session to record full-data per-cell WALL clocks
+    # beside its own eval_seconds, so it settles two cross-scale borrows at
+    # once: one held and one did not.
+    wall = {(c["target"], c["seed"]): float(c["seconds"])
+            for c in report["cells"]}
+    fed_eval = inst.groupby(["visibility_target", "seed"]).eval_seconds.sum()
+    iso_eval = iso_inst.groupby(
+        ["visibility_target", "seed"]).eval_seconds.sum()
+    d1_cells = [(1.0, 0), (1.0, 1), (1.0, 2), (0.75, 0), (0.75, 1), (0.75, 2)]
+    d2_cells = [(0.5, 0), (0.5, 1), (0.5, 2),
+                (0.25, 0), (0.25, 1), (0.25, 2)]
+    fed_total = sum(float(fed_eval[k]) for k in d1_cells)
+    iso_total = sum(float(iso_eval[k]) for k in d1_cells)
+    wall_total = sum(wall[k] for k in d1_cells)
+    ratios = [float(fed_eval[k]) / float(iso_eval[k]) for k in d1_cells]
+    per_cell = [wall[k] / float(fed_eval[k]) for k in d1_cells]
+    runtime = "D1's cell seconds and both arms' eval_seconds"
+
+    checker.check(
+        "D1's six cells, summed eval_seconds", 21639.6, fed_total, source,
+        runtime)
+    checker.check(
+        "4.1's same six cells, summed eval_seconds", 15090.1, iso_total,
+        "docs/reference/phase4_isolated_institutions.csv", runtime)
+    checker.check(
+        "D1's six cells, summed WALL seconds", 23017.0, wall_total, source,
+        "the `seconds` field of each cell - the first full-data per-cell "
+        "wall clock this project has recorded")
+    checker.check(
+        "D1's six cells in hours of wall clock", 6.394, wall_total / 3600,
+        source, "against a planned 4.2-5.1 h, which is the FALLBACK column's "
+        "range and not the fast one")
+    checker.check(
+        "fedavg / isolated, lowest cell", 1.302, min(ratios), source,
+        "t100_s2, whose 4.1 cell was the dearest of the six")
+    checker.check(
+        "fedavg / isolated, highest cell", 1.528, max(ratios), source,
+        "t075_s2")
+    checker.check(
+        "fedavg / isolated, aggregate over the six", 1.434,
+        fed_total / iso_total, source,
+        "the figure the 1% sample put at 1.03-1.12, mean 1.09")
+    checker.check(
+        "how far the sample understated it", 1.316,
+        (fed_total / iso_total) / 1.09, source,
+        "the aggregate against the sample's mean; 1.16-1.48x at the ends. "
+        "This is the miss, and it is the second runtime figure from the dry "
+        "run to be corrected after the fact")
+
+    # the OTHER borrow from the same dry run, which held
+    sample = _cell_wall_ratios()
+    checker.check(
+        "wall / eval on full data, aggregate", 1.0636, wall_total / fed_total,
+        source, "six full-data cells; the sample's four pairs give "
+        "1.058-1.074")
+    checker.check(
+        "wall / eval on full data, lowest cell", 1.0626, min(per_cell),
+        source, runtime)
+    checker.check(
+        "wall / eval on full data, highest cell", 1.0651, max(per_cell),
+        source, runtime)
+    checker.check(
+        "the full-data wall/eval sits INSIDE the sample's range", True,
+        bool(sample) and min(sample) <= wall_total / fed_total <= max(sample),
+        "docs/reference/phase4_chain_sample_wall_calibration.csv",
+        "a ratio between two clocks on the same code path transferred, where "
+        "the ratio between two different amounts of work did not - which is "
+        "the distinction any later estimate has to carry")
+
+    # --- D2's estimate, re-derived from the above -----------------------
+    d2_iso = sum(float(iso_eval[k]) for k in d2_cells)
+    aggregate_we = wall_total / fed_total
+    checker.check(
+        "4.1's eval sums for D2's six cells", 14448.6, d2_iso,
+        "docs/reference/phase4_isolated_institutions.csv",
+        "targets 0.50 and 0.25, which is what D2 evaluates")
+    checker.check(
+        "how much cheaper those six are in 4.1", -4.3,
+        round(100 * (d2_iso / iso_total - 1), 1),
+        "docs/reference/phase4_isolated_institutions.csv",
+        "per cent against the six D1 ran, so the ratio is applied to the "
+        "right baseline rather than to D1's")
+    checker.check(
+        "D2's six cells, low end in hours of wall clock", 5.559,
+        d2_iso * min(ratios) * aggregate_we / 3600, source,
+        "4.1's sums for those cells x the measured ratio x the measured "
+        "wall/eval")
+    checker.check(
+        "D2's six cells, high end in hours of wall clock", 6.521,
+        d2_iso * max(ratios) * aggregate_we / 3600, source, "the same")
+    checker.check(
+        "the direct cross-check, D1's own per-cell wall x6, low", 6.296,
+        6 * min(wall[k] for k in d1_cells) / 3600, source,
+        "usable because fedavg's per-cell cost barely moves with the target")
+    checker.check(
+        "the direct cross-check, D1's own per-cell wall x6, high", 6.474,
+        6 * max(wall[k] for k in d1_cells) / 3600, source, "the same")
+    checker.check(
+        "fedavg's per-cell eval spread across D1's two targets", 1.5,
+        round(100 * (max(float(fed_eval[k]) for k in d1_cells)
+                     / min(float(fed_eval[k]) for k in d1_cells) - 1) / 2, 1),
+        source,
+        "plus or minus, per cent, rounded as the README quotes it: "
+        "averaging eight boosters dominates, so the target barely moves "
+        "the cost")
+    checker.check(
+        "4.1's, for contrast", 7.2,
+        round(100 * (max(float(iso_eval[k]) for k in d1_cells)
+                     / min(float(iso_eval[k]) for k in d1_cells) - 1) / 2, 1),
+        "docs/reference/phase4_isolated_institutions.csv",
+        "plus or minus, per cent - five times fedavg's spread, which is why "
+        "the direct estimator is the sounder of the two")
+    checker.check(
+        "D2's margin on the 12 h limit, lowest", 4.98,
+        12 - (d2_iso * max(ratios) * aggregate_we / 3600 + 0.5), source,
+        "the high end plus 0.5 h for pre-flight, the twelve-cell assembly "
+        "and compare-conditions; thinner than the ~6.5-7.5 h the fast plan "
+        "assumed, and nowhere near binding")
+    checker.check(
+        "the fallback INDICATION, six cells at the sample's ~1.45x", 9.25,
+        wall_total * (1.49 / 1.03) / 3600, source,
+        "an indication and NOT a budget: it borrows the sample's own "
+        "fast -> fallback multiplier, which is the same kind of cross-scale "
+        "borrow that just failed. It leaves ~2.2 h inside the limit against "
+        "the ~4.5 h recorded on 2026-11-29")
+
+    # the assembly step's only evidence, which bounds D2's overhead
+    iso_report = REFERENCE / "phase4_isolated.json"
+    if iso_report.exists():
+        own = [c for c in json.loads(
+            iso_report.read_text(encoding="utf-8")).get("cells", [])
+            if c.get("target") == 0.25]
+        checker.check(
+            "C3's own three cells, summed seconds", 7989.1,
+            sum(float(c["seconds"]) for c in own),
+            "docs/reference/phase4_isolated.json",
+            "of a session reported at ~2.25 h INCLUDING the pipeline build, "
+            "so the build plus a twelve-cell assembly is ~111 s - which is "
+            "what bounds D2's non-cell overhead at under half an hour")
+
+
 
 def uncommitted_session_b(checker: Checker) -> None:
     """Session B's figures, now re-derivable from the twelve-cell report.

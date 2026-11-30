@@ -1541,7 +1541,7 @@ reason other than exit 0 or exit 3-with-cells-excluded.
 
 ## 5m. Phase 4, stages 4.2 / 4.4 / 4.3 — sessions D to J
 
-> **Session D is superseded by [§5o](#5o-stage-42-session-d1--targets-10-and-075-six-cells-cpu-commit-mode-42-51-h),
+> **Session D is superseded by [§5o](#5o-stage-42-session-d1--targets-10-and-075-six-cells-cpu-commit-mode-done-2026-11-30-639-h-of-cells),
 > which splits stage 4.2 into D1 and D2.** This section's estimates predate
 > stage 4.1's full-data run; §5o's are calibrated against 4.1's twelve
 > measured cells and against a measured fedavg/isolated ratio, and §5o adds
@@ -3119,7 +3119,7 @@ print(union[(union.eval_split == "test") & (union.test_subset == "all")]
 so a longer grid would make them incomparable with everything after them and
 all twelve would have to run again. C1d asserts `grid[0] == 0.05` and
 `grid[1] == 0.1` so a mixed-grid report cannot assemble silently.
-## 5o. Stage 4.2, session D1 — targets 1.0 and 0.75, six cells. CPU, commit mode. ~4.2-5.1 h.
+## 5o. Stage 4.2, session D1 — targets 1.0 and 0.75, six cells. CPU, commit mode. DONE 2026-11-30: 6.39 h of cells.
 
 **Inputs:** the IBM dataset, **session A's output** (the 96 boosters). Nothing
 else — not B's, C1's, C2's or C3's cells. 4.2 evaluates its own six cells from
@@ -3132,13 +3132,13 @@ scratch and must not see a staged 4.1 cell.
 | Mode | **Save & Run All (Commit)**, so `/kaggle/working` persists and the exit code lands in the log |
 | Inputs | the IBM AML dataset; **session A's output** (`models/isolated`, 96 cells) |
 | Cells evaluated | `t100_s0`, `t100_s1`, `t100_s2`, `t075_s0`, `t075_s1`, `t075_s2` |
-| Expected runtime | **4.2-5.1 h** (42-51 min a cell), plus **~3-5 min** of pre-flight - `b2` builds the pipeline once (~30s) and `c`/`d2` load 96 and 48 boosters |
+| Runtime, MEASURED | **6.39 h** of cells - 3,777.5 to 3,884.7 s each, 63.0-64.7 min - plus the pre-flight. The planned 4.2-5.1 h came from the 1% sample's `fedavg / isolated` ratio of 1.03-1.12; the full-data ratio is **1.302-1.528**, so the fast path cost what the FALLBACK column had been budgeted for |
 | Expected exit code | **3**, and the reason is pre-registered below |
 | Writes | `evaluate_fedavg.{md,json}` and `phase4_fedavg_{institutions,ceilings,taus,summary,pooled,union,outcomes}.csv`, with per-cell CSVs staged under `evaluate_fedavg_cells/` |
 | Training | **none**. `evaluate-fedavg` never trains; it loads A's boosters |
 
 **Order: `a`, `b`, `b2`, `c`, `d`, `d2`, `e`, `f`, `g`, `h`.** Everything that
-can fail cheaply fails before the four hours start: the clone's capability is
+can fail cheaply fails before the six hours start: the clone's capability is
 exercised against real boosters in `b2`, the inputs are asserted in `c`, the
 frozen scope in `d`, the featurisation path in `d2`, and the pre-registered
 signals are printed in `e` so the first two minutes say whether the session is
@@ -3156,7 +3156,7 @@ Checked in `e` before the long cell and again in `g` after it:
 | exclusions | **exactly 2**: `t100_s0`/0 and `t100_s2`/2 | reason (D) `VAL_UNREACHABLE` is oracle-driven, so it must recur. Exit 0 would mean it did not |
 | `participating()` | **8 of 8** in every cell | a mean over fewer than eight is not the condition |
 | identity check | the 8-copy mean equals one booster's own scores, bit for bit | pins the averaging and the shared featurisation (`b2`) |
-| featurisation path | `vocabularies_agree` **True** | or the run is 1.49-1.64x slower than planned (`d2` stops it) |
+| featurisation path | `vocabularies_agree` **True** | or the run is slower by a factor no full-data measurement exists for (`d2` stops it) |
 | `f1_degenerate` | **may differ from 4.1's 2/1/2** | informative, not a defect: averaging can lift a flat validation curve |
 
 ```python
@@ -3392,9 +3392,12 @@ print("primary points:", primary)
 #        If the eight specs of a cell disagree on their one-hot vocabularies,
 #        `build_window_features_multi` falls back to featurising once per
 #        spec. The numbers are BIT-IDENTICAL either way - this is not a
-#        correctness stop - but the cost is 1.49-1.64x a cell, measured on
-#        two 1% sample cells on 2026-11-28, making this session 6.1-7.5 h
-#        instead of 4.2-5.1 h.
+#        correctness stop - but the cost at FULL SCALE IS UNQUANTIFIED.
+#        Revised 2026-11-30: the 1% sample measured the fallback at
+#        1.49-1.64x a cell, and D1 then measured the FAST path on full data
+#        at 1.302-1.528x isolated - inside that range. So neither the
+#        sample's ratios nor the gap between its two paths transfers, and
+#        the stop must not quote 1.49-1.64x as a full-data cost.
 #
 #        A firing is a FINDING, not a scheduling event: it means some
 #        institution's view never sees a currency or payment format the
@@ -3474,19 +3477,25 @@ and all 7 payment formats, so a disagreement here is a full-data property
 the sample could not show, and it belongs in the record before anything is
 re-run.
 
-COST, measured 2026-11-28 on two 1% sample cells: the fallback is
-1.49-1.64x a cell - 61-75 min instead of 42-51, and 6.1-7.5 h for this
-session instead of 4.2-5.1 h. The numbers would be bit-identical; only the
-clock changes.
-Six cells STILL FIT inside 12 h on the slow path, with ~4.5 h of margin
-instead of ~7 h, so the fix is NOT to split the session into three cells.
+COST AT FULL SCALE: UNQUANTIFIED, and deliberately no longer quoted. The
+1% sample measured the fallback at 1.49-1.64x a cell on 2026-11-28. D1 then
+measured the FAST path on full data at 1.302-1.528x isolated - inside that
+same range - so the sample's ratios do not transfer and neither does the
+gap between its two paths. The numbers would still be bit-identical; only
+the clock changes, by an amount nothing at this scale has measured.
+THE ONLY INDICATION AVAILABLE, stated as one: the sample's own fast ->
+fallback multiplier is ~1.45x, and applied to D1's measured 6.39 h that
+puts six fallback cells near 9.3 h, ~2.2 h inside the 12 h limit rather
+than the ~4.5 h recorded on 2026-11-29. That multiplier is the same kind
+of cross-scale borrow that has just failed once, so it is an indication
+and not a budget.
 Decide deliberately: record the fragmentation above, then either re-run
-accepting 6.1-7.5 h or split for margin.""")
-print("\nfast path available in all six cells: the 4.2-5.1 h estimate holds")
+accepting an unmeasured slowdown or split for margin.""")
+print("\nfast path available in all six cells: the re-derived estimate holds")
 ```
 
 ```python
-# D1e - the pre-registered signals, printed BEFORE the four hours start, so
+# D1e - the pre-registered signals, printed BEFORE the six hours start, so
 #       the log says what to look for rather than being read backwards.
 #       Nothing here computes a result; it states what the result must satisfy.
 import pandas as pd, pathlib, sys
@@ -3620,7 +3629,7 @@ once, after D2, over the complete grid. D1's job is to produce six sound cells
 and to prove they are sound: identical ceilings, both exclusions recurred,
 eight institutions in every mean.
 
-## 5p. Stage 4.2, session D2 — targets 0.50 and 0.25, the twelve-cell report, and the comparison. CPU, commit mode. ~4.5-5.5 h.
+## 5p. Stage 4.2, session D2 — targets 0.50 and 0.25, the twelve-cell report, and the comparison. CPU, commit mode. ~6.1-7.0 h, re-derived from D1.
 
 **Inputs:** the IBM dataset, **session A's output** (the 96 boosters), and
 **session D1's output** (its six staged `fedavg` cells). D1's cells are
@@ -3635,7 +3644,7 @@ them it would publish six.
 | Inputs | the IBM AML dataset; **A's output** (`models/isolated`, 96 cells); **D1's output** (`evaluate_fedavg_cells/`, six cells) |
 | Cells evaluated here | `t050_s0`, `t050_s1`, `t050_s2`, `t025_s0`, `t025_s1`, `t025_s2` |
 | Cells reloaded | D1's six at targets 1.0 and 0.75 |
-| Expected runtime | **4.2-5.1 h** of evaluation, plus ~5 min of pre-flight and ~5-10 min for assembly and the comparison |
+| Expected runtime | **5.6-6.5 h** of evaluation, re-derived from D1's own full-data numbers rather than the 1% sample - 4.1's eval sums for these six cells (14,448.6 s) x the measured 1.302-1.528 x the measured wall/eval 1.0636. D1's per-cell wall x6 gives 6.30-6.47 h as a direct cross-check, since fedavg's per-cell cost varied only +/-1.5% across D1's two targets. Plus ~5 min of pre-flight and ~5-10 min for assembly and the comparison: **6.1-7.0 h, with 5.0-6.4 h of margin on 12** |
 | Expected exit codes | `evaluate-fedavg` **3**; `compare-conditions` **0** (it exits **4** only if a pairing rule is violated, which is a stop, not a bad number) |
 | Writes | `evaluate_fedavg.{md,json}`, `phase4_fedavg_*.csv` over all twelve cells, and `phase4_compare.{csv,json,md}` + `phase4_compare_headline.csv` |
 | Training | **none** |
@@ -3678,7 +3687,7 @@ beside the result so the pair is in the log.
 | ceilings, D2's own six | **identical to 4.1's**, all **576** rows | averaging cannot change what an institution can see |
 | ceilings, all twelve | **identical to 4.1's**, all **1,152** rows | the same check over the assembled report |
 | exclusions, all twelve | **exactly 2**: `t100_s0`/0 and `t100_s2`/2 | reason (D) is oracle-driven. Both are in D1's half and arrive by reload |
-| `vocabularies_agree` | **True** in both of D2's targets | or the run is 1.49-1.64x slower than planned (`d2` stops it) |
+| `vocabularies_agree` | **True** in both of D2's targets | or the run is slower by a factor no full-data measurement exists for (`d2` stops it) |
 | `pairs_compared` | **8,040** per-institution, **1,008** union | 8,064 minus the two exclusions' 12 (split, subset) rows each |
 | `pairs_dropped_undefined_on_one_side` | **0** | both arms exclude the same institutions, so no pair is half-defined |
 | `ceilings_agree_across_conditions` | max disagreement **0** | `compare.check_ceilings_agree` raises otherwise |
@@ -3992,9 +4001,10 @@ print(f"on test/all: raw floor {headline_floor:.7f}, relative floor "
 
 ```python
 # D2d2 - HARD STOP on the featurisation path, and a REPORT if it fires.
-#        D1d2 with the targets changed. Same reasons, same measured numbers:
-#        the fallback is bit-identical and 1.49-1.64x a cell, and a firing is
-#        a finding about fragmentation rather than a scheduling event.
+#        D1d2 with the targets changed. Same reasons: the fallback is
+#        bit-identical, its full-data cost is unquantified (see D1d2, revised
+#        2026-11-30), and a firing is a finding about fragmentation rather
+#        than a scheduling event.
 import pathlib, sys
 sys.path.insert(0, "/kaggle/temp/repo/backend/src")
 from fraudcamp import features
@@ -4071,15 +4081,21 @@ firing here means the disagreement is confined to targets 0.50 or 0.25 -
 which is itself the finding, since lower targets spread a campaign's edges
 across more institutions.
 
-COST, measured 2026-11-28 on two 1% sample cells: the fallback is
-1.49-1.64x a cell - 61-75 min instead of 42-51, and 6.1-7.5 h for this
-session instead of 4.2-5.1 h. The numbers would be bit-identical; only the
-clock changes.
-Six cells STILL FIT inside 12 h on the slow path, with ~4.5 h of margin
-instead of ~7 h, so the fix is NOT to split the session into three cells.
+COST AT FULL SCALE: UNQUANTIFIED, and deliberately no longer quoted. The
+1% sample measured the fallback at 1.49-1.64x a cell on 2026-11-28. D1 then
+measured the FAST path on full data at 1.302-1.528x isolated - inside that
+same range - so the sample's ratios do not transfer and neither does the
+gap between its two paths. The numbers would still be bit-identical; only
+the clock changes, by an amount nothing at this scale has measured.
+THE ONLY INDICATION AVAILABLE, stated as one: the sample's own fast ->
+fallback multiplier is ~1.45x, and applied to D1's measured 6.39 h that
+puts six fallback cells near 9.3 h, ~2.2 h inside the 12 h limit rather
+than the ~4.5 h recorded on 2026-11-29. That multiplier is the same kind
+of cross-scale borrow that has just failed once, so it is an indication
+and not a budget.
 Decide deliberately: record the fragmentation above, then either re-run
-accepting 6.1-7.5 h or split for margin.""")
-print("\nfast path available in all six cells: the 4.2-5.1 h estimate holds")
+accepting an unmeasured slowdown or split for margin.""")
+print("\nfast path available in all six cells: the re-derived estimate holds")
 ```
 
 ```python

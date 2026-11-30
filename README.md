@@ -2697,7 +2697,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **439 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **462 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -3461,11 +3461,17 @@ was never recorded; what exists is the eval sum and a ratio measured on a
 different scale. Every figure derived this way now says so.
 
 **The calibration is measured on the 1% sample and applied to full-data
-cells.** That is a cross-scale borrow, and it is the weakest link in the
+cells.** That is a cross-scale borrow, and it was the weakest link in the
 derivation — not the spread of the ratio, which is tight, but the assumption
-that per-cell overhead scales the same way on 2M rows as on 20k. Stated,
-not quantified: nothing in the repository can quantify it, because no
-full-data cell's wall clock was recorded either.
+that per-cell overhead scales the same way on 2M rows as on 20k.
+**Quantified 2026-11-30, and it held:** D1 is the first session to record
+full-data per-cell wall clocks beside its own `eval_seconds`, and wall / eval
+comes to **1.0626-1.0651, aggregate 1.0636** across its six cells — inside
+the 1.058-1.074 this calibration gives. The sentence that stood here, that
+nothing in the repository could quantify it, was true when written and is
+not now. The *other* cross-scale borrow from the same dry run, the
+`fedavg / isolated` ratio, failed in the same session; see
+§[6](#6-scope-runtime-and-where-the-sessions-cut).
 
 **The conclusion is robust to all of it.** Two cells plus one in flight is
 **2.10 h at the measured sums with no scaling at all** and **2.25 h at the
@@ -4204,15 +4210,18 @@ rather than the run.
 | 2026-11-28 | **TICKET, not done: rename `SEED_NOISE_FLOOR` and `below_seed_noise_floor` to say *resolution floor*.** To be done with 4.2's reporting code, not in a proposal | The name asserts the number was estimated from the seeds this phase varies, and it was not — it was estimated from Phase 3's **model** seeds, which Phase 4 holds at 0. The number itself does not change, and nor does any result; only the claim the column name makes about where it came from. **DONE 2026-11-30**, with the floor correction — see that row | `federation/compare.py` |
 | 2026-11-28 | **Equal averaging weights are kept for a second and stronger reason than 'unweighted is untuned': any weighting requires the institutions to disclose training statistics, which D2's coordination does not grant** | The question is the first a reader will ask, because **institution 0 holds 44% more training positives than the panel mean** — the most in 12 of 12 cells — on 2% more rows, so an unweighted mean looks like it is discarding information. But weighting by `n_positive` publishes every institution's laundering-positive count, a **label-derived** figure, and weighting by `n_rows` publishes its volume. The condition's invariant is that models move and data does not; a weight vector computed from eight institutions' label counts is a second channel, and a condition that needs it is not the FedAvg analogue. `train_isolated.csv` carries those counts — which is why 44% can be quoted — but that is the researcher's view of a simulation, not something an institution in the condition is modelled as knowing. Reported instead: the hub's own paired difference sits in the per-institution sign count like any other, so 'averaging helps the thin and hurts the hub' is directly visible | §[3a](#3a-equal-weights-and-why-not-weighted-by-positives-or-rows); D2; `train_isolated.csv` |
 | 2026-11-28 | **CONFIRMED against the code, not assumed: `fedavg` implements §1's order exactly — mask first, featurise once, eight predicts, per-edge mean, then threshold and cluster downstream. One runtime conditional is named, and NO code has to change before 4.2 runs** | Read rather than inferred: `averaged_scorer` wraps `isolated.masked_scorer`, which slices the visible rows and hands only those to the inner scorer; `predict_window_multi` returns an (8, n_visible) matrix and `.mean(axis=0)` takes the per-edge mean; the scatter back is 4.1's own code; thresholding, components and matching are all downstream. **The conditional**: `build_window_features_multi` shares the raw featurisation only when `vocabularies_agree(specs)`, and each institution's spec is fitted on its **own view**, so agreement is an empirical property of the data. Measured on the 1% sample at all four targets: all eight views carry all 15/15/7 values, so the fast path is the one the 1.03-1.12 ratio was timed on. Full-data agreement is more likely still — thickening a view can only add vocabulary — but unproven, since the 96 specs live with the boosters on Kaggle. If it failed, the fallback is **bit-identical** but up to ~8x the featurisation cost, which would break the 8.5-10.3 h estimate; the mitigation is one run-sheet line printing `vocabularies_agree` in D1's pre-flight, and no code. **The 'no code changed' status survives**: since the ratio was measured, no commit touches `fedavg.py`, `xgb_baseline.py` or `features.py`, and the one touching `isolated.py` (`531c9d1`) changed reporting downstream of scoring, not the compute path | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `fedavg.averaged_scorer`; `features.vocabularies_agree` |
-| 2026-11-29 | **The fallback's cost is MEASURED, not estimated: 1.49-1.64x a cell, not ~8x.** One 1% sample cell run three ways on the same boosters — isolated, fedavg fast, and fedavg with `vocabularies_agree` forced `False` — on two cells. So the full-data fallback is **61-75 min a cell and 6.1-7.5 h for six**, against 42-51 min and 4.2-5.1 h fast | `t100_s0`: 86.9 / 90.9 / 142.7 s. `t050_s0`: 94.0 / 96.2 / 140.4 s. Featurisation is **8.0-8.4%** of a fast cell and **36.5%** of a fallback one, and the featurisation work rises **6.65x** rather than 8x because the per-spec standardisation already repeats on the fast path — only the raw half multiplies. The two paths' summary rows were checked **bit-identical**, as the design claims. **This answers the contingency-split question**: six cells still fit inside 12 h on the slow path with ~4.5 h of margin, so the fallback plan is not three cells a session and not two — it is six cells and a smaller margin | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); §[6](#6-scope-runtime-and-where-the-sessions-cut) |
+| 2026-11-29 | **PARTLY SUPERSEDED 2026-11-30 — the ratio stands as a sample measurement, the full-data hours derived from it do not; see the 2026-11-30 rows above.** **The fallback's cost is MEASURED, not estimated: 1.49-1.64x a cell, not ~8x.** One 1% sample cell run three ways on the same boosters — isolated, fedavg fast, and fedavg with `vocabularies_agree` forced `False` — on two cells. So the full-data fallback is **61-75 min a cell and 6.1-7.5 h for six**, against 42-51 min and 4.2-5.1 h fast | `t100_s0`: 86.9 / 90.9 / 142.7 s. `t050_s0`: 94.0 / 96.2 / 140.4 s. Featurisation is **8.0-8.4%** of a fast cell and **36.5%** of a fallback one, and the featurisation work rises **6.65x** rather than 8x because the per-spec standardisation already repeats on the fast path — only the raw half multiplies. The two paths' summary rows were checked **bit-identical**, as the design claims. **This answers the contingency-split question**: six cells still fit inside 12 h on the slow path with ~4.5 h of margin, so the fallback plan is not three cells a session and not two — it is six cells and a smaller margin | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); §[6](#6-scope-runtime-and-where-the-sessions-cut) |
 | 2026-11-30 | **The COMPUTE PATH is pinned by hash, not trusted: D2's pre-flight asserts its clone scores identically to D1's.** 17 source files that could change a score, a tau, a cluster, a campaign match, a visibility mask or a split, hashed (sha256, CRLF normalised) and recorded at `dad9afc`. `D2b2` fails in minute one on any mismatch, naming each file and both hashes | D1 and D2 together produce the twelve cells the paired 4.2 − 4.1 comparison is taken over. Cells produced by two versions of the scoring code are not a paired comparison, and the difference between the versions would be indistinguishable from the effect being measured. The set is a **decision, not a sweep**: `federation/compare.py` is deliberately excluded because it computes differences *after* both arms exist, and so are the other conditions, the GNN, the Phase 3 reporting modules, `export` and `regression` — each named in §5p. **The manifest holds whatever SHA D1 printed**: the last commit to touch any of the 17 was `531c9d1` (2026-11-18), and all 15 commits from there to `dad9afc` leave every one byte-identical, verified by hashing each file at each commit. No file in the set contains CRLF in git, so the normalised hash equals the blob hash | `D2b2` in §5p; `hashes` evidence in the 2026-11-30 changelog entry |
 | 2026-11-30 | **A DEVIATION from the 4.2 proposal, decided on the merits: the headline table is RELATIVE recall, not campaign recall.** The proposal pre-registered *mean paired Δ campaign recall*; `compare.headline()` emits `recall_relative_to_ceiling`, and the deviation is to keep relative and amend the proposal | **Recorded as a deviation, not as the code correcting the proposal** — *"the implementation wins"* was the wrong framing and is retracted: if the code's behaviour settles what the proposal said, the proposal constrains nothing. Kept because each arm is measured against **its own** ceiling and the ceilings differ across institutions **by construction** of the visibility targets, so a raw difference is not comparable between institutions in the way a relative one is. **The defence is the date**: 2026-11-30, while D1 was still running, so no 4.2 figure existed. **Consequence, measured not asserted**: Δ relative = Δ raw / ceiling_i, so a mean over institutions is a **ceiling-weighted** mean of Δ raw — the spread that bounds it is the **within-group** one, because the mean is over the eight institutions of one `(target, seed, point, split, subset)` group: at most **2.67x** at target 1.0, falling to 1.27–1.67x at target 0.25. It does not favour the hub — read off `total_10` alone, where all eight have three rows and neither F1 exclusion applies, institution 0's target-1.0 mean ceiling **0.1667** is *below* the **0.1882** panel mean. **Across** targets the factor is **2.28x** (0.4353 against 0.1910), which the per-target rule already forbids. Raw is quoted beside it at the same points, and the pre-registered *"compensates for starvation"* framing applies to both | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.headline` |
 | 2026-11-30 | **FOUND, NOT FIXED: BOTH floors are constants where the metric's resolution is not — and the first version of this finding was itself wrong.** I wrote that every row has `n_campaigns = 56`, so 2/56 is two campaigns everywhere. **The check written to pin that sentence went red**: the denominator is constant *within* a (`eval_split`, `test_subset`) slice and differs across them — twelve slices, **ten distinct denominators**, from **2** (`stress`/`fully_observed`) to 76 | So the 0.0357 floor is **2.00 campaigns on the headline slice and something else everywhere else**: 2.71 on `stress`/`all`, 1.61, 1.36, 0.93 on `val`/`all`, 0.21–1.11 on `test`/`oracle_reachable`, and **0.07 campaigns on `stress`/`fully_observed`, where only two campaigns exist and the resolution is 0.5 — a floor 14x below what any real change can express**. It is under one campaign in **4,648 of the 8,040** defined rows, 58%, every one outside the headline slice; 8,040 is `pairs_compared` because the defined rows *are* the pairs. The **relative** column has the same defect *on* the headline slice: its resolution is one oracle-reachable campaign, `1/(n_campaigns x ceiling_i)` = **0.0323–0.1667**, so a flat 0.04 is worth 0.24–1.24 campaigns, under one in **146 of 190** primary-point rows and **46 of 46** at target 1.0, where it fires on everything non-zero. **One fix, not two**: express both in campaign units per row — `2 / n_campaigns` and `2 / (n_campaigns x ceiling_i)`. **Not applied**, because it changes a pre-registered quantity and D1 is in flight; `federation/compare.py` is outside the hashed compute path, so it will touch neither arm's cells. Until then the flag is informative on the headline slice's raw column and nowhere else. **APPROVED AND APPLIED the same day — see the next row; this one is left as the record of the finding** | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.SEED_NOISE_FLOOR`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
 | 2026-11-30 | **APPLIED, as a CORRECTION rather than a re-specification: both floors are now two campaigns rendered from each row's own denominator** — `2 / n_campaigns` for raw recall and `2 / (n_campaigns x oracle_recall)` for relative, which is two *oracle-reachable* campaigns. A group's floor is the **mean of its rows' floors**, the exact rendering of *two campaigns per institution*: if every institution moved by exactly two, the mean difference would equal the floor | **The headline slice is numerically unchanged, and that is the point** — `test` / subset `all` holds 56 campaigns, so the correction returns exactly 2/56 = 0.0357 and 0.04 there, and §8's pre-registered *"above +0.0357 at `total_10`, test, subset `all`"* criterion is untouched. That is what separates this from moving a threshold mid-stage. The pre-registered quantity is *two campaigns, twice the metric's resolution*; `0.0357` was that quantity computed at a denominator of 56 and then applied to slices whose denominators run 2 to 76. **Direction: stricter in nine slices, unchanged in one, LOOSER in two** — `stress`/`all` and `stress`/`no_shared_accounts`, both at 76 campaigns, where the constant was worth 2.71 and the floor is now 2.00 — and **no slice's rows pull both ways**. **What it corrects, over 4.1's real rows**: a uniform one-campaign move is flagged in all **1,008** per-institution groups where the constant flagged **420**, and a uniform 2.5-campaign move is flagged in **0** where the constant flagged **168**. **Made before any 4.2 number existed**: D1 does not run `compare-conditions` — D2h is the first and only place a 4.2 − 4.1 difference is computed — and `federation/compare.py` is outside the 17 hashed files, so neither arm's cells or scores are touched | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.FLOOR_CAMPAIGNS`, `compare.resolution_floor` |
 | 2026-11-30 | **A zero denominator is ASSERTED, not guarded: `compare.NoResolution` raises rather than returning `inf` or `nan`.** 718 of the 8,040 defined rows carry no relative column at all — `oracle_recall` is 0 on 706 and `n_campaigns` is 0 on 12 — because `evaluate.recall_relative_to_ceiling` returns `None` at a zero ceiling | **A guard would have to invent a floor**: `inf` flags everything, `nan` and 0 flag nothing, and each is a claim about a difference nobody measured. Asserting is safe because it is measured: over all 8,040 defined rows, **no row carries a value for a metric and a non-positive denominator for it**, so a row that reaches the floor always has one. `stress`/`fully_observed` therefore produces **no relative rows at all**, which is the honest outcome for a slice whose ceiling is zero, and in the thinnest `oracle_reachable` cells the floor runs **above 1.0** — a slice that cannot express two campaigns cannot support the claim, and the flag now says so instead of passing. **The assertion fired once, inside the cross-check written to pin the correction**: the per-slice direction was first taken from each slice's *minimum* `n_campaigns`, and `val`/`oracle_reachable` has cells where the oracle reaches nothing, so that minimum is 0. The direction is now measured per row over the **8,028** rows with a positive denominator | `compare.NoResolution`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
 | 2026-11-30 | **RENAMED with the fix, closing the 2026-11-28 ticket: `SEED_NOISE_FLOOR` → `FLOOR_CAMPAIGNS` (the integer 2) plus `resolution_floor()`; the row fields `seed_noise_floor` / `below_seed_noise_floor` → `resolution_floor` / `below_resolution_floor`, with `floor_campaigns` beside them** | The name was **imprecise** before and **false** after: the quantity is now literally the metric's resolution per slice, and nothing about it is a seed-noise estimate. 4a logged the rename on 2026-11-28 as belonging with 4.2's reporting code, and this is that code. `floor_campaigns` travels on every row so one row states the quantity as well as its rendering, the way the degenerate counts travel with a mean. **Historical artifacts keep the old names** — `backend/artifacts/phase4_*/`, `docs/reference/phase4_chain_sample.md` — because they are records of runs that happened. The one surviving `SEED_NOISE_FLOOR` in the run sheet is `D1d`'s dated note of the assertion the in-flight D1 session actually ran | §[4a](#4a-what-the-00357-floor-is-and-what-it-is-not); `compare.FLOOR_CAMPAIGNS` |
+| 2026-11-30 | **THE 1% SAMPLE'S `fedavg / isolated` RATIO DID NOT HOLD AT FULL SCALE, and D1 is what measured it: 1.03-1.12 predicted, **1.302-1.528** measured, the aggregate understated **1.32x**.** D1's six cells took **21,639.6 s of evaluation and 6.39 h of wall clock**, against a plan of 4.2-5.1 h - which is the *fallback* column's range, not the fast one. **D2 is re-derived from D1's own full-data numbers**: 4.1's eval sums for the remaining six cells (14,448.6 s, 4.3% cheaper than the six D1 ran) x the measured ratio x the measured wall/eval = **5.56-6.52 h**, cross-checked by D1's own per-cell wall x6 at **6.30-6.47 h**, so **6.1-7.0 h with 5.0-6.4 h of margin** once pre-flight, the twelve-cell assembly and `compare-conditions` are added. The margin is **thinner than the fast plan assumed** - 5.0-6.4 h against ~6.5-7.5 h - and nowhere near binding, so the six-cells-a-session split holds | The caveat was already written and was the right caveat: a ratio measured on 20k rows applied to 2M, with nothing in the repository able to quantify it. What is new is the quantity. This is **the second runtime figure from the 2026-11-16 dry run to be corrected after the fact**, after the 2026-11-28 `eval_seconds` labelling correction - and the first to be wrong rather than mislabelled. The estimate's *conclusion* survives, as B's did: 12 h was never at risk | §[6](#6-scope-runtime-and-where-the-sessions-cut); `verify_phase4_crosscheck.py` section `session_d1` |
+| 2026-11-30 | **The OTHER cross-scale borrow from the same dry run HELD, and the 1.08-factor section's “nothing in the repository can quantify it” is retired.** D1 is the first session to record full-data per-cell **wall clocks** beside its own `eval_seconds`, so wall / eval is now measured at full scale: **1.0626-1.0651, aggregate 1.0636**, inside the **1.058-1.074** the sample's four committed pairs give | The two borrows differ in kind, and that is the lesson to carry: a ratio between **two clocks on the same code path** scaled, while a ratio between **two different amounts of work** did not. Every per-cell wall figure derived from `eval_seconds` rests on the one that held | [the 1.08 factor's section](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `docs/reference/phase4_chain_sample_wall_calibration.csv` |
+| 2026-11-30 | **The fallback's full-data cost is UNQUANTIFIED, the hours derived from it are retired, and the stop is KEPT.** The sample measured the fallback at 1.49-1.64x a cell; D1 then measured the **fast path** on full data at 1.302-1.528x - *inside that range* - so neither the sample's ratios nor the gap between its two paths transfers, and `D1d2` / `D2d2` no longer quote 1.49-1.64x as a full-data cost | **Ground two is untouched**: a firing is a finding about fragmentation, not a scheduling event, which is the reason the stop exists. What the 2026-11-29 measurement still establishes is what it was taken for - the fallback is **not ~8x**, so the contingency is not three cells a session. The only indication left is the sample's own fast -> fallback multiplier, ~1.45x, which on D1's measured 6.39 h puts six fallback cells near **9.3 h** and leaves **~2.2 h** inside the limit rather than the ~4.5 h recorded on 2026-11-29 - an indication, not a budget, since it is the same kind of borrow that has just failed | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `run_on_kaggle.md` D1d2 / D2d2 |
 | 2026-11-30 | **D1's nine artifacts are filed session-scoped as `phase4_fedavg_d1.*`**, the report and seven CSVs with the outcome rows among them; `phase4_fedavg_d1.tar.gz` is gitignored. **D1's six cells are session evidence and are superseded once D2 assembles the twelve-cell report** | Exactly C1's and C2's convention: the plain `phase4_fedavg.*` names are reserved for the authoritative twelve-cell report, and the bundle is excluded on the one ground 4.1 used - it stores files that are already tracked individually a second time. The outcome rows are committed because 4.1 tracks C1's, C2's and the twelve-cell one, so leaving D1's out would be the divergence | `docs/reference/phase4_fedavg_d1.*`; `.gitignore`; the repository inventory above |
-| 2026-11-30 | **A NAMED PATTERN, on the user's instruction, now that it has happened three times: an INTENTION WRITTEN AS A FACT.** A README sentence saying *what the code now does* is written in the same commit as the change meant to make it true, and nothing checks the second half. (1) `degenerate_summary` 2026-11-18: the figure's fix landed in the function and not in the assembly path, while the prose described the figure as correct. (2) `backfill-f1-value` 2026-11-18: documented as filling the gap the zero-ceiling derivation was written for, while its per-cell gate skipped exactly that cell. (3) §4b 2026-11-30: *"where the floor cannot be cleared, it now says so"* - it did not; such a row carried `below_resolution_floor` true like any other small difference | **A `checker.text` check is not a behaviour check.** It pins that the sentence exists, which is why all three sentences were green in the cross-check while two of them were false. The mitigation is specific: a claim of the form *"the code now does X"* needs a **value check or a test for X**, not only a prose check for the sentence - which is how (3) was fixed (84 / 924 / 13.29 as `checker.check` figures and five tests, with the prose checks kept beside them). Distinct from the assembly pattern stated in §3f, which is about *where* a fix lands; this one is about a claim outrunning the code | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); §3f's four-step shape; `verify_phase4_crosscheck.py` |
+| 2026-11-30 | **A NAMED PATTERN, on the user's instruction, now that it has happened three times: an INTENTION WRITTEN AS A FACT.** A README sentence saying *what the code now does* is written in the same commit as the change meant to make it true, and nothing checks the second half. (1) `degenerate_summary` 2026-11-18: the figure's fix landed in the function and not in the assembly path, while the prose described the figure as correct. (2) `backfill-f1-value` 2026-11-18: documented as filling the gap the zero-ceiling derivation was written for, while its per-cell gate skipped exactly that cell. (3) §4b 2026-11-30: *"where the floor cannot be cleared, it now says so"* - it did not; such a row carried `below_resolution_floor` true like any other small difference | **A `checker.text` check is not a behaviour check.** It pins that the sentence exists, which is why all three sentences were green in the cross-check while two of them were false. The mitigation is specific: a claim of the form *"the code now does X"* needs a **value check or a test for X**, not only a prose check for the sentence - which is how (3) was fixed (84 / 924 / 13.29 as `checker.check` figures and five tests, with the prose checks kept beside them). Distinct from the assembly pattern under *“The class of defect this was, because it will recur”*, which is about **where** a fix lands; this one is about a **claim outrunning the code** | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); [the four-step shape](#the-class-of-defect-this-was-because-it-will-recur); `verify_phase4_crosscheck.py` |
 | 2026-11-30 | **A floor that is a slice's whole range is marked UNDECIDABLE, not below the floor.** `stress`/`fully_observed` holds two campaigns, so two campaigns is the largest difference it can express: every difference there would be flagged whatever any arm did, and a column of those flags reads as *no effect*. Such rows now carry `floor_decidable` false, a `floor_undecidable_reason`, and `below_resolution_floor` **null**, and are excluded from every below-floor count — **84 of the 1,008** per-institution groups, plus 84 union rows, so **168** in D2's report, all `campaign_recall`, all on that one slice; **0 of 924** for the relative metric. This also **retracts a paragraph written earlier the same day** which said the flag already reported an unclearable floor: it did not | *"No effect of the required size is expressible here"* and *"no effect"* are different claims, and the project separates them elsewhere — an unreachable campaign is not a missed one, and a degenerate `f1` cell is undefined rather than zero. The test is the floor against the slice's **own range**, not against 1.0: `max_expressible_difference` is 1.0 for raw recall but `1 / oracle_recall` (to **13.29**) for relative, which is why a flat 1.0 would have wrongly marked **14** `val`/`fully_observed` groups whose floor is 9.1% of their range. Per row it reduces to `n_campaigns <= 2` in both metrics | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.max_expressible_difference`, `compare._floor_decision_counts`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
 | 2026-11-30 | **A gap closed that is independent of the floor: `n_campaigns` must agree between arms, and was never checked.** `check_ceilings_agree` now checks it alongside `oracle_recall` and raises `NonIdenticalCells` on a disagreement; both are also checked as a **NaN pattern**, not only as a value | The floor is computed from `n_campaigns`, which brought it into view — but the gap predates the floor. Two arms counting different campaigns would have produced a difference between two recalls taken over **different denominators**, and nothing would have said so. The NaN check matters because `max()` skips NaN: one side missing a ceiling where the other has one would have shown as a difference of NaN and passed. `paired` records the two sides' maximum denominator disagreement in provenance for **every** pairing, including union-against-centralized, where `check_union_ceiling_matches_centralized` deliberately reports rather than raises — so 4.4's existing policy is unchanged | `compare.check_ceilings_agree`; `compare.DENOMINATOR_COLUMNS` |
 | 2026-11-30 | **Exit codes are NOT unique per meaning inside `kaggle_runner.py`: 3 and 4 are each overloaded, between a result command and a hardware or diagnostic one.** **4** = a violated pairing rule in `compare-conditions` *and* a CUDA OOM in `train-gnn`; **3** = a chosen tau at a grid edge in five evaluate commands *and* a failed probe in `gpu-probe-windows`. `2` (bad or missing inputs), `1` (a failed check) and `0` are consistent | **No operational collision for D1 or D2**, which run `evaluate-fedavg` and `compare-conditions` only and can reach neither overloading command, and none for `pytest`'s exit 4 (a missing declared dependency) or `run_phase4_chain.py`'s exit 4 (the same pairing rule as the runner's), which are separate entry points. The cost is to the reader: *"exit 4 means a pairing rule was violated"* is true only of `compare-conditions`, so every statement of an exit code must name its subcommand | `kaggle_runner.py:3899`, `:6783`; `run_phase4_chain.py:253`; `tests/conftest.py` |
@@ -4548,7 +4557,17 @@ the raw half multiplies. The summary rows of the two paths were checked
 **bit-identical**, as the design claims. So the fallback is **1.49-1.64x** a
 cell, not 8x.
 
-**That makes the full-data fallback 61-75 min a cell and 6.1-7.5 h for six**,
+> **RETIRED 2026-11-30: the derivation below applies these sample ratios to
+> full-data cells, and D1 measured the sample's ratios wrong by 1.32x.** The
+> fast path alone came to **1.302-1.528x** isolated on the full data — inside
+> the 1.49-1.64x range measured here for the *fallback* — so neither ratio
+> transfers and neither does the gap between them. The fallback's full-data
+> cost is **unquantified**; what the 1.49-1.64x measurement still establishes
+> is the thing it was taken for, that the fallback is **not ~8x** and so is
+> not a reason to split the session into three cells. See
+> §[6](#6-scope-runtime-and-where-the-sessions-cut).
+
+**That made the full-data fallback 61-75 min a cell and 6.1-7.5 h for six**,
 against 42-51 min and 4.2-5.1 h on the fast path — see §6. It would **not**
 push six cells past the 12 h limit; it would cut the margin from ~7 h to
 ~4.5 h.
@@ -5182,33 +5201,73 @@ institutions, L = 48, 96 institution-cells. **No training** — session A's 96
 boosters are reused, so session A's 2.25 h is already spent and 4.2's sessions
 attach its output the way C1, C2 and C3 did.
 
-**Runtime, calibrated from the dry run.** The measured per-cell ratio
-`fedavg / isolated` on the 1% sample is **1.03-1.12, mean 1.09** (the
-2026-11-16 re-run, which is the current code; the 2026-11-15 run gives
-1.09-1.48 on the pre-fix code, stated so the choice of run is visible).
-Against 4.1's measured per-cell evaluation sums on the full data, 2,465-2,755
-s, that gives **2,540-3,085 s a cell, 42-51 min**, and **8.5-10.3 h for
-twelve cells**. This is a calibrated estimate carrying the same caveat as
-4.1's: the ratio is measured on the 1% sample and applied to full-data cells,
-a cross-scale borrow nothing in the repository can quantify. **It also assumes
-the shared-featurisation path**, which [§1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional)
-shows holds on the sample at all four targets but is an empirical property of
-the full-data specs. `D1d2` **stops the session** if it does not hold, rather
-than letting it run 1.49-1.64x slower than this estimate describes.
+**Runtime: the estimate was wrong, and D1 is what measures it.** The plan
+took the per-cell ratio `fedavg / isolated` from the 1% sample — **1.03-1.12,
+mean 1.09** — applied it to 4.1's full-data evaluation sums of 2,465-2,755 s,
+and got **2,540-3,085 s a cell, 42-51 min, 8.5-10.3 h for twelve**. The
+caveat was stated at the time and was the right caveat: a ratio measured on
+20k rows and applied to 2M is a cross-scale borrow, and nothing in the
+repository could quantify it. **D1 has now quantified it, and it did not
+hold.** Measured per cell from the two committed institutions files:
 
-**Two sessions of six cells**, ~4.2-5.1 h each, cut at the target boundary:
+| Cell | `fedavg` eval | 4.1's eval | ratio |
+|---|---:|---:|---:|
+| `t100_s0` | 3,655.8 s | 2,568.5 s | 1.423 |
+| `t100_s1` | 3,583.9 s | 2,465.0 s | 1.454 |
+| `t100_s2` | 3,551.5 s | 2,727.5 s | **1.302** |
+| `t075_s0` | 3,577.5 s | 2,522.2 s | 1.418 |
+| `t075_s1` | 3,627.5 s | 2,422.0 s | 1.498 |
+| `t075_s2` | 3,643.4 s | 2,385.0 s | **1.528** |
+| **six cells** | **21,639.6 s = 6.011 h** | 15,090.1 s = 4.192 h | **1.434** |
+
+**1.302-1.528 against a predicted 1.03-1.12** — the sample understated the
+aggregate by **1.32x**, and D1's six cells took **6.39 h of wall clock**,
+which is inside the *fallback* column this section had budgeted for the slow
+path rather than the fast one. The one thing that did transfer is the other
+cross-scale borrow: **wall / eval measured 1.0626-1.0651, aggregate 1.0636**,
+inside the 1.058-1.074 the sample's four pairs gave. A ratio between two
+clocks on the same code path scaled; a ratio between two different amounts of
+work did not, and that is the distinction to carry into any later estimate.
+
+**D2, re-derived from D1's own full-data numbers.** 4.1's evaluation sums for
+the remaining six cells — targets 0.50 and 0.25 — are **14,448.6 s = 4.013
+h**, 4.3% below the six D1 ran. At the measured ratio that is 5.23-6.13 h of
+evaluation, and at the measured wall/eval **5.56-6.52 h of wall clock**.
+Direct cross-check, D1's own per-cell wall x6: **6.30-6.47 h** — usable
+because `fedavg`'s per-cell cost varied only **±1.5%** across D1's two
+targets where 4.1's varied ±7.2%, so averaging eight boosters dominates and
+the target barely moves it. The two estimators overlap at **6.3-6.5 h**, which
+is the planning figure; 5.56 h is the optimistic end.
+
+**Adding the rest of D2:** ~5 min of pre-flight, the twelve-cell assembly and
+`compare-conditions`. The only evidence for the assembly step is C3's:
+its three cells were **7,989.1 s = 2.219 h** of a session reported at ~2.25 h
+*including* the pipeline build, so the build plus a twelve-cell assembly is
+**~111 s**. `compare-conditions` is pandas over 8,040 + 1,008 rows. **≤0.5 h
+for all of it** is therefore generous, giving **D2 at 6.1-7.0 h with 5.0-6.4 h
+of margin on the 12 h limit.**
+
+**Is the margin thinner than the split assumed? Yes on the fast path, and
+the split still holds.** The fast path's margin falls from ~6.5-7.5 h to
+**5.0-6.4 h** — thinner, and nowhere near binding. The contingency is the
+part that changed materially: the fallback column below is **retired**, not
+adjusted, because it was derived by applying the sample's fallback ratio to
+full-data cells and the sample's ratios are exactly what just failed.
 
 | Session | Cells | Fast path | Fallback path (§1a) |
 |---|---|---:|---:|
-| **D1** | targets 1.0 and 0.75, all three seeds | **4.2-5.1 h** | 6.1-7.5 h |
-| **D2** | targets 0.50 and 0.25, all three seeds, **the report over all twelve, and `compare-conditions`** | **4.5-5.5 h** | 6.4-7.9 h |
+| **D1** | targets 1.0 and 0.75, all three seeds | **6.39 h, measured** (planned 4.2-5.1) | **unquantified** (planned 6.1-7.5) |
+| **D2** | targets 0.50 and 0.25, all three seeds, **the report over all twelve, and `compare-conditions`** | **6.1-7.0 h, re-derived** (planned 4.5-5.5) | **unquantified** (planned 6.4-7.9) |
 
-The fallback column answers the question the fallback raises: **six cells
-still fits**, with ~4.5 h of margin instead of ~7 h, so the contingency split
-is **not** three cells a session and certainly not two. It is six cells and a
-smaller margin — and since `D1d2` stops the session before the slow path can
-start, the fallback column is what a *deliberate* re-run would cost after the
-stop fired and was accepted, not what D1 will silently do.
+**What is left of the contingency, stated as an indication and not a
+budget:** the sample's own fast → fallback multiplier is **~1.45x**, and
+applied to D1's measured 6.39 h it puts six fallback cells near **9.3 h**,
+leaving **~2.2 h** inside the limit rather than the ~4.5 h recorded on
+2026-11-29. That multiplier is the same kind of cross-scale borrow that has
+now failed once, so it is not a number to plan against — and it is the reason
+the six-cells-a-session split survives anyway: `D1d2` / `D2d2` **stop the
+session** before the slow path can start, so the fallback is never entered by
+accident, only accepted deliberately with the fragmentation finding in hand.
 
 **D1 is done — 2026-11-30, six of six cells, and its artifacts are committed
 session-scoped** as
@@ -5252,7 +5311,7 @@ rows, in both arms.
 [`scripts/kaggle/run_on_kaggle.md` §5o](backend/scripts/kaggle/run_on_kaggle.md).
 CPU, internet on, commit mode, inputs = the IBM dataset plus session A's
 output and nothing else. Ten cells in the order `a, b, b2, c, d, d2, e, f, g,
-h`: everything that can fail cheaply fails before the four hours start, and
+h`: everything that can fail cheaply fails before the six hours start, and
 there are **no mutations** — every cell is evaluated fresh, so the ordering
 problem that reshaped C3 does not arise. `b2` exercises the clone's
 capabilities against real boosters rather than checking a SHA; `c` asserts
@@ -7941,6 +8000,46 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-30 (the runtime calibration did not transfer, and D2's estimate
+  is re-derived from D1)** — the plan took `fedavg / isolated` from the 1%
+  sample at **1.03-1.12, mean 1.09**, and applied it to 4.1's full-data eval
+  sums. D1 measured it at **1.302-1.528, aggregate 1.434** — the sample
+  understated it **1.32x** — so its six cells took **6.011 h of evaluation
+  and 6.39 h of wall clock** against a planned 4.2-5.1 h, which was this
+  section's *fallback* range rather than its fast one.
+
+  **D2, re-derived from D1's own full-data numbers:** 4.1's eval sums for
+  targets 0.50 and 0.25 are 14,448.6 s, 4.3% below the six D1 ran; at the
+  measured ratio and the measured wall/eval that is **5.56-6.52 h**, and
+  D1's own per-cell wall x6 gives **6.30-6.47 h** as a direct cross-check —
+  usable because `fedavg`'s per-cell cost varied only ±1.5% across D1's two
+  targets where 4.1's varied ±7.2%. With ≤0.5 h for pre-flight, the
+  twelve-cell assembly and `compare-conditions` — bounded by C3's evidence,
+  whose three cells were 7,989.1 s of a ~2.25 h session including the
+  pipeline build — **D2 is 6.1-7.0 h with 5.0-6.4 h of margin on 12.**
+  Thinner than the ~6.5-7.5 h the fast plan assumed, nowhere near binding,
+  and the six-cells-a-session split holds.
+
+  **The other cross-scale borrow held.** D1 is the first session to record
+  full-data per-cell wall clocks, so wall / eval is measured at scale for the
+  first time: **1.0626-1.0651, aggregate 1.0636**, inside the 1.058-1.074 the
+  sample's four committed pairs give. The sentence that nothing in the
+  repository could quantify it is retired where it stood. A ratio between two clocks on the
+  same code path scaled; a ratio between two different amounts of work did
+  not.
+
+  **The fallback's full-data cost is now unquantified**, and `D1d2` / `D2d2`
+  no longer quote 1.49-1.64x as one: the fast path alone measured inside that
+  range. The stop is kept unchanged — a firing is a finding about
+  fragmentation — and the only indication left, the sample's own ~1.45x
+  fast → fallback multiplier, puts six fallback cells near **9.3 h** with
+  ~2.2 h of margin rather than ~4.5 h. Stated as an indication, not a budget.
+
+  Changed: README §1a, §6 and the 1.08-factor section, the `run_on_kaggle.md` §5o and §5p
+  headings and runtime rows (and the one inbound link to §5o, whose anchor
+  carries the figure), both featurisation stops, and **21 new cross-checks**
+  in `session_d1`. Cross-check **462 passed, 0 failed, 0 skipped**.
 
 - **2026-11-30 (D1's artifacts committed session-scoped)** — six of six cells,
   filed as `docs/reference/phase4_fedavg_d1.*`: the report plus seven CSVs,

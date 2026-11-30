@@ -453,6 +453,29 @@ D1 budget rows of raw recall NOT over all eight institutions
 D1 budget rows of RELATIVE recall over seven institutions
 the cells and split those twelve rows come from
 4.1's identical rows over seven institutions
+D1's six cells, summed eval_seconds
+4.1's same six cells, summed eval_seconds
+D1's six cells, summed WALL seconds
+D1's six cells in hours of wall clock
+fedavg / isolated, lowest cell
+fedavg / isolated, highest cell
+fedavg / isolated, aggregate over the six
+how far the sample understated it
+wall / eval on full data, aggregate
+wall / eval on full data, lowest cell
+wall / eval on full data, highest cell
+the full-data wall/eval sits INSIDE the sample's range
+4.1's eval sums for D2's six cells
+how much cheaper those six are in 4.1
+D2's six cells, low end in hours of wall clock
+D2's six cells, high end in hours of wall clock
+the direct cross-check, D1's own per-cell wall x6, low
+the direct cross-check, D1's own per-cell wall x6, high
+fedavg's per-cell eval spread across D1's two targets
+4.1's, for contrast
+D2's margin on the 12 h limit, lowest
+the fallback INDICATION, six cells at the sample's ~1.45x
+C3's own three cells, summed seconds
 
 ## uncommitted_session_b
 union test oracle recall (session B)
