@@ -4205,9 +4205,14 @@ rather than the run.
 | 2026-11-28 | **Equal averaging weights are kept for a second and stronger reason than 'unweighted is untuned': any weighting requires the institutions to disclose training statistics, which D2's coordination does not grant** | The question is the first a reader will ask, because **institution 0 holds 44% more training positives than the panel mean** — the most in 12 of 12 cells — on 2% more rows, so an unweighted mean looks like it is discarding information. But weighting by `n_positive` publishes every institution's laundering-positive count, a **label-derived** figure, and weighting by `n_rows` publishes its volume. The condition's invariant is that models move and data does not; a weight vector computed from eight institutions' label counts is a second channel, and a condition that needs it is not the FedAvg analogue. `train_isolated.csv` carries those counts — which is why 44% can be quoted — but that is the researcher's view of a simulation, not something an institution in the condition is modelled as knowing. Reported instead: the hub's own paired difference sits in the per-institution sign count like any other, so 'averaging helps the thin and hurts the hub' is directly visible | §[3a](#3a-equal-weights-and-why-not-weighted-by-positives-or-rows); D2; `train_isolated.csv` |
 | 2026-11-28 | **CONFIRMED against the code, not assumed: `fedavg` implements §1's order exactly — mask first, featurise once, eight predicts, per-edge mean, then threshold and cluster downstream. One runtime conditional is named, and NO code has to change before 4.2 runs** | Read rather than inferred: `averaged_scorer` wraps `isolated.masked_scorer`, which slices the visible rows and hands only those to the inner scorer; `predict_window_multi` returns an (8, n_visible) matrix and `.mean(axis=0)` takes the per-edge mean; the scatter back is 4.1's own code; thresholding, components and matching are all downstream. **The conditional**: `build_window_features_multi` shares the raw featurisation only when `vocabularies_agree(specs)`, and each institution's spec is fitted on its **own view**, so agreement is an empirical property of the data. Measured on the 1% sample at all four targets: all eight views carry all 15/15/7 values, so the fast path is the one the 1.03-1.12 ratio was timed on. Full-data agreement is more likely still — thickening a view can only add vocabulary — but unproven, since the 96 specs live with the boosters on Kaggle. If it failed, the fallback is **bit-identical** but up to ~8x the featurisation cost, which would break the 8.5-10.3 h estimate; the mitigation is one run-sheet line printing `vocabularies_agree` in D1's pre-flight, and no code. **The 'no code changed' status survives**: since the ratio was measured, no commit touches `fedavg.py`, `xgb_baseline.py` or `features.py`, and the one touching `isolated.py` (`531c9d1`) changed reporting downstream of scoring, not the compute path | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `fedavg.averaged_scorer`; `features.vocabularies_agree` |
 | 2026-11-29 | **The fallback's cost is MEASURED, not estimated: 1.49-1.64x a cell, not ~8x.** One 1% sample cell run three ways on the same boosters — isolated, fedavg fast, and fedavg with `vocabularies_agree` forced `False` — on two cells. So the full-data fallback is **61-75 min a cell and 6.1-7.5 h for six**, against 42-51 min and 4.2-5.1 h fast | `t100_s0`: 86.9 / 90.9 / 142.7 s. `t050_s0`: 94.0 / 96.2 / 140.4 s. Featurisation is **8.0-8.4%** of a fast cell and **36.5%** of a fallback one, and the featurisation work rises **6.65x** rather than 8x because the per-spec standardisation already repeats on the fast path — only the raw half multiplies. The two paths' summary rows were checked **bit-identical**, as the design claims. **This answers the contingency-split question**: six cells still fit inside 12 h on the slow path with ~4.5 h of margin, so the fallback plan is not three cells a session and not two — it is six cells and a smaller margin | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); §[6](#6-scope-runtime-and-where-the-sessions-cut) |
+| 2026-11-30 | **The COMPUTE PATH is pinned by hash, not trusted: D2's pre-flight asserts its clone scores identically to D1's.** 17 source files that could change a score, a tau, a cluster, a campaign match, a visibility mask or a split, hashed (sha256, CRLF normalised) and recorded at `dad9afc`. `D2b2` fails in minute one on any mismatch, naming each file and both hashes | D1 and D2 together produce the twelve cells the paired 4.2 − 4.1 comparison is taken over. Cells produced by two versions of the scoring code are not a paired comparison, and the difference between the versions would be indistinguishable from the effect being measured. The set is a **decision, not a sweep**: `federation/compare.py` is deliberately excluded because it computes differences *after* both arms exist, and so are the other conditions, the GNN, the Phase 3 reporting modules, `export` and `regression` — each named in §5p. **The manifest holds whatever SHA D1 printed**: the last commit to touch any of the 17 was `531c9d1` (2026-11-18), and all 15 commits from there to `dad9afc` leave every one byte-identical, verified by hashing each file at each commit. No file in the set contains CRLF in git, so the normalised hash equals the blob hash | `D2b2` in §5p; `hashes` evidence in the 2026-11-30 changelog entry |
+| 2026-11-30 | **CORRECTED before any number existed: the headline table is RELATIVE recall, not campaign recall.** The 4.2 proposal named *mean paired Δ campaign recall*; `compare.headline()` emits `recall_relative_to_ceiling`. The implementation wins and the proposal is corrected | Relative is the quantity this phase argues about, because each arm is measured against **its own** ceiling — `METRICS`' own comment says so. Raw campaign recall is reported immediately beside it from `phase4_compare.csv` at the same points, with the **2/56** floor on the raw column and **0.04** on the relative one. The two are not interchangeable even though 4.2 and 4.1 share every ceiling: Δ relative is Δ raw divided by each institution's own ceiling, so the mean over institutions weights them differently. Recorded while D1 was still running, so the presentation could not be chosen once the direction was known | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.headline` |
+| 2026-11-30 | **`compare-conditions` is specified in writing before it runs**: what it emits and in what order, how an absent cell differs from an undefined one, and exactly which table is the headline. **Pre-registered counts**: `pairs_compared` **8,040** per-institution and **1,008** union, with `pairs_dropped_undefined_on_one_side` **0** on both | Read off the implementation rather than proposed for it, so the specification cannot drift from the code. The two cases that matter are opposite: a cell **absent** on one side raises `NonIdenticalCells` and exits **4**, because a run did not cover it; a cell **present but undefined** removes the pair on **both** sides, because keeping the defined side would compare eight institutions against seven. Both arms exclude the same institutions, so the drops are symmetric and the two exclusions appear as `n_pairs = 7` rather than 8 in the affected `f1` groups — which is why the dropped count should be 0 and 8,064 − 24 = 8,040 | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `federation/compare.py` |
+| 2026-11-30 | **Session D2's notebook is written and not run**: twelve cells, order `a, b, b2, c, d, d2, e, f, g, h, i, j`. Inputs are the IBM dataset, A's 96 boosters **and D1's six staged cells**; the isolated arm is copied from the **committed** twelve-cell report rather than re-run | D1's cells are required rather than optional: D2 assembles the report over all twelve, so `c` asserts the staged set is **exactly** D1's six — fewer would publish a six-cell report as twelve, and extra would mean a cell was reloaded that this session must evaluate for real. Taking the isolated arm from the committed report means the comparison uses exactly the published 4.1 numbers rather than a re-derivation of them. `g` checks all **1,152** ceiling rows against 4.1 and raises if one moved, asserts the exclusion set is exactly the two, and prints 4.2's degeneracy counts against 4.1's with the changed cells marked | §5p |
+| 2026-11-30 | **CORRECTED: `D1c`'s comment said 16 where the code computes and prints 48.** The comment had dropped the seed dimension — it is 2 targets x 3 seeds x 8 institutions. Fixed in the cell, in §5o's table and in both README references | The code was right and the prose was wrong, which is the direction that matters least for the run and most for the reader: a 16 in the sheet beside a 48 in the log is exactly the kind of mismatch that gets explained away at the time and believed later | `D1c` in §5o |
 | 2026-11-30 | **D1d2 reports WHAT disagreed, not just that something did.** On a firing it prints, per vocabulary: the panel's value count, the count present in **every** view, the **contested** values, and per institution the ones it is **missing** and the ones it is the **sole holder** of | The stop's second ground makes a firing a finding about **fragmentation**, not a scheduling event: an institution missing a currency or payment format means its view never contains a transaction carrying that value. A message saying only *"they disagree"* would cost another session to learn what had just been discovered. The 1% sample holds **15 / 15 / 7 in every view at every target**, so a full-data disagreement is a property the sample could not show, and it is the result rather than the delay. Exercised against fabricated specs three ways: eight agreeing passes; one institution missing one payment currency stops and names both; and a messier case — one missing currency, two missing formats, one sole holder — names all three per institution, with the agreeing vocabularies marked as agreeing | `D1d2` in §5o; §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional) |
 | 2026-11-29 | **`vocabularies_agree` is a HARD STOP in D1's pre-flight, not a print — and the stated reason is not the one the measurement supports** | The premise for stopping was that the slow path might push six cells past the 12 h limit, where a killed session returns nothing. The measurement above says it would not: six cells finish in 6.1-7.5 h. The stop is kept anyway, on three grounds that do survive: a **50-64% error** in the published estimate is worth knowing in minute one rather than hour five; vocabulary disagreement means **some institution's view never sees a currency or payment format**, which is a fact about the condition worth understanding before spending five hours on it; and a run that silently takes a different code path from the one the estimate describes is the kind of difference that gets written up as if it had not happened. `D1d2` fails with the measured numbers in its message, so the re-plan decision is informed rather than guessed | `D1d2` in §5o |
-| 2026-11-29 | **Session D1's notebook is written and not run**: ten cells, order `a, b, b2, c, d, d2, e, f, g, h`, CPU, commit mode, inputs = the IBM dataset plus session A's output only. **No mutations**, because every cell is evaluated fresh | Shaped to what 4.1's sessions taught: cheap assertions before expensive work, capability checked by **behaviour** rather than SHA (`--depth 1` makes ancestry unresolvable), and the pre-registered signals printed **before** the long cell so the log says what to look for. Three checks exist because of a specific 4.1 failure: `c` asserts all 16 boosters are **trained**, since `participating()` silently averages over fewer than eight otherwise; `g` compares all **576** ceiling rows against the committed 4.1 file and raises if one moved, which is the condition's defining invariant; and `g` asserts the exclusion set is exactly 4.1's two, since reason (D) is oracle-driven. **Two defects in my own cells were caught before shipping**, neither by parse-checking: `visible_mask` returns a numpy array and the probe called `.to_numpy()` on it, and the threshold assertion used `== 2 / 56` against a constant written to 15 figures, which is not bit-equal — it would have failed D1d in minute one. `D1d` and `D1e` now run verbatim off-Kaggle against the committed files, and `D1g`'s two assertions were exercised both ways | §5o; `d1_dryrun` evidence in the 2026-11-29 changelog entry |
+| 2026-11-29 | **Session D1's notebook is written and not run**: ten cells, order `a, b, b2, c, d, d2, e, f, g, h`, CPU, commit mode, inputs = the IBM dataset plus session A's output only. **No mutations**, because every cell is evaluated fresh | Shaped to what 4.1's sessions taught: cheap assertions before expensive work, capability checked by **behaviour** rather than SHA (`--depth 1` makes ancestry unresolvable), and the pre-registered signals printed **before** the long cell so the log says what to look for. Three checks exist because of a specific 4.1 failure: `c` asserts all **48** boosters are **trained** (2 targets x 3 seeds x 8 institutions), since `participating()` silently averages over fewer than eight otherwise; `g` compares all **576** ceiling rows against the committed 4.1 file and raises if one moved, which is the condition's defining invariant; and `g` asserts the exclusion set is exactly 4.1's two, since reason (D) is oracle-driven. **Two defects in my own cells were caught before shipping**, neither by parse-checking: `visible_mask` returns a numpy array and the probe called `.to_numpy()` on it, and the threshold assertion used `== 2 / 56` against a constant written to 15 figures, which is not bit-equal — it would have failed D1d in minute one. `D1d` and `D1e` now run verbatim off-Kaggle against the committed files, and `D1g`'s two assertions were exercised both ways | §5o; `d1_dryrun` evidence in the 2026-11-29 changelog entry |
 | 2026-11-28 | **PROPOSED, NOT RUN: stage 4.2's full-data run, with its outcomes pre-registered.** 12 cells, no training (session A's 96 boosters reused), **8.5-10.3 h** over **two sessions of six cells** cut at the target boundary, **exit 3 expected**. Thresholds stay **K local taus**, not one global tau on the averaged score. `total_10` stays primary | Written before anything runs so the framing cannot follow the number. Three answers that were in code but not in prose: the averaged quantity is the **per-edge score**, averaged over all eight boosters inside one institution's masked view, **before** clustering; **nothing abstains** — every booster scores every edge in `i`'s view, including boosters that cannot see it, which is what makes it FedAvg rather than 4.1; and a global tau is rejected on three grounds, the binding one being that six of seven operating points are per-institution alert budgets a global tau cannot meet. Pre-registered: **works** = mean paired Δ recall at `total_10` above **+0.0357** (the seed-noise floor, 2 campaigns of 56) in most cells with a consistent sign and no higher realised cost; **does not work** = inside that floor, which was declared an expected outcome on 2026-11-14 because the union's ceiling already equals the centralized one; **harmful** = below −0.0357, a real result since seven of eight boosters never saw `i`'s edges; **mis-specified** = six named conditions, among them a ceiling differing between arms or the two `VAL_UNREACHABLE` exclusions failing to recur, since reason (D) is oracle-driven and no scorer may touch it. **And the target-1.0 framing is fixed in advance**: all five degenerate curves and both exclusions sit at target 1.0, so if the benefit concentrates there the claim is *"score averaging compensates for starvation"*, not *"score averaging works"* | §[stage 4.2's full-data run](#stage-42s-full-data-run--proposed-2026-11-28-not-run); `federation/fedavg.py`; `federation/compare.py` |
 | 2026-11-28 | **The cross-check now compares the check NAMES it ran against a committed manifest, and fails on any difference in either direction.** `scripts/verify_phase4_crosscheck_manifest.txt` lists all **292** expected names by section. A manifested name that did not run is a FAIL; a name that ran unmanifested is a FAIL. `--write-manifest` regenerates it, and refuses to write from a crashed run | **One mechanism closes both of the day's logged gaps.** The crash gap: a section that raises takes its own checks and every later section's with it, and the old output was a traceback with no summary — indistinguishable from a suite never asked to run them. Now one guard around the section sequence lets the audit run, so the output names the section that raised AND every check lost with it. The `55f57af` regression: four checks were deleted while 87 were added, the total rose, and nothing said anything was gone. Now a deletion fails unless the manifest is edited in the same commit, which puts the removal in the diff where a reviewer sees it. Adding a check costs a manifest line as well as the check, and that friction is the point. **Verified both ways**: deleting *t100_s2 publishes the panel denominator* gives `290 passed, 1 failed` naming exactly that check; making `twelve_cell_report` raise gives `163 passed, 2 failed` — one FAIL naming the section and its exception, one naming **128** missing checks, which is `twelve_cell_report`'s 98 plus `uncommitted_session_b`'s 30. **A count is not a coverage measure; the names are** | `scripts/verify_phase4_crosscheck_manifest.txt`; `manifest_audit` and `main()` |
 | 2026-11-28 | **The report's two incomplete prose blocks are rewritten, in the generator and in the committed report identically.** The union-cost claim now states all **four** targets and the factor **5.2-54.4** over them, where it stated two targets and 24-54; the exclusion-direction derivation now covers **both** excluded cells, where it covered `t100_s2` only. No figure in any table or CSV moves, and no evaluation was re-run | Both were the same defect: prose written for one instance of a case that has two. Target 0.25 was missing and `t025_s0` at **252.6** a day falls outside the range the prose gave, so the stated range excluded a real cell; and `t100_s0` institution 0 is the same 7/8 scaling, **0.0663 → 0.0580** on test and 12.5% relative on every split, unstated. The report now also says that **`t100_s0`'s excluded institution is the hub** — most training positives in 12 of 12 cells, 44% above the panel mean — whose validation oracle still reached no campaign, because a reader who is not told that assumes the exclusion was a data-poverty case and has the mechanism backwards. Two figures emerge that the two-target version hid: the price is unstable **within** a target (0.25 spans 4.7x), and the isolated floor at target 1.0 is overstated in two of its three cells rather than one | `command_evaluate_isolated`'s report writer; `docs/reference/phase4_isolated.md`; `verify_phase4_crosscheck.py` section `twelve_cell_report` |
@@ -4785,6 +4790,81 @@ spread sets the bar above where the noise of the paired quantity actually
 sits, which is the direction to err in: it can only cause a real effect to be
 called inconclusive, never the reverse.
 
+##### 4b. `compare-conditions`, fixed in writing before any number exists
+
+Written 2026-11-30, while D1 was still running and before any 4.2 figure
+existed, so the presentation cannot be chosen once the direction of the
+difference is known. All of it is read off the implementation rather than
+proposed for it.
+
+**It emits four files, in this order:** `phase4_compare.csv` (every
+summarised difference row), `phase4_compare_headline.csv` (the primary-point
+view), `phase4_compare.json` (checks, provenance, skipped contrasts) and
+`phase4_compare.md` (the report).
+
+**Row order in `phase4_compare.csv` is fixed by the code, not chosen:**
+contrast in `CONTRASTS` order — `fedavg - isolated` is **first** — then unit
+(`per_institution`, then `union`), then metric in `METRICS` order
+(`campaign_recall`, then `recall_relative_to_ceiling`), then the group
+`(visibility_target, seed, operating_point, eval_split, test_subset)`
+ascending.
+
+**With only 4.1 and 4.2 present, exactly one contrast is computed.** The
+other four in `CONTRASTS` are listed under `skipped` with the reason *"one arm
+not present"* — listed, not silently absent, which is what lets stage 4.3 be
+dropped later without invalidating anything.
+
+**A cell absent on one side is a stop, not a drop.** `compare.paired` raises
+`NonIdenticalCells` and the command exits **4**: an absent cell means a run
+did not cover it, which is a different problem from a cell the policy
+excluded, and the useful next action is to find the run that did not finish.
+Duplicate cell keys raise there too, because a merge on a duplicated key is a
+cross product and would inflate every `n_pairs` downstream.
+
+**A cell present but undefined removes the pair, not just its own side.**
+`usable()` drops rows whose `defined` is false — the grid-edge policy, or no
+affordable budget — and the merge is inner, so both sides go together.
+Keeping the defined side would compare eight institutions against seven.
+Because both arms exclude the **same** institutions — reason (D) is
+oracle-driven and no scorer can touch it — the drops are symmetric, so
+`pairs_dropped_undefined_on_one_side` should be **0** and the exclusions
+appear instead as `n_pairs = 7` rather than 8 in the affected `f1` groups.
+
+**The counts are derivable now, and D2 pre-registers them:**
+
+| quantity | per-institution | union |
+|---|---:|---:|
+| `cells_in_grid` | 12 x 8 x 7 x 12 = **8,064** | 12 x 7 x 12 = **1,008** |
+| `pairs_compared` | 8,064 − 2 x 12 = **8,040** | **1,008** |
+| `pairs_dropped_undefined_on_one_side` | **0** | **0** |
+
+**Each difference is summarised by** `n_pairs`, mean, median, min, max,
+`n_positive` / `n_zero` / `n_negative`, the degenerate-curve count on each
+side, both arms' means, and `below_seed_noise_floor`. **No standard error and
+no t-statistic across institutions** — they are not exchangeable. The
+degenerate counts travel with the difference rather than being summarised
+away, because a difference whose cells were chosen out of flat F1 curves on
+one side and real maxima on the other is not the same comparison as one where
+both were real.
+
+**THE HEADLINE TABLE is `phase4_compare_headline.csv`**, which
+`compare.headline()` defines as: `operating_point` in the primary pair
+(`f1`, `total_10`), `eval_split` `test`, `test_subset` `all`, metric
+**`recall_relative_to_ceiling`**, sorted by contrast, unit,
+`visibility_target` **descending**, seed ascending.
+
+**A correction to this proposal, made before any number existed.** §4 above
+said the headline was *mean paired Δ campaign recall*. The implemented
+headline is **relative** recall, and the implementation wins: relative is the
+quantity this phase argues about, because each arm is measured against **its
+own** ceiling, and `METRICS`' own comment says so. Raw campaign recall is
+reported **immediately beside it** from `phase4_compare.csv` at the same
+points, with the **2/56** floor applied to it and 0.04 to the relative
+column. The two are not interchangeable even though 4.2 and 4.1 share every
+ceiling: Δ relative is Δ raw divided by each institution's own ceiling, so the
+mean over institutions weights them differently. Both are read **per target**;
+nothing pooled over targets is a headline.
+
 ##### 5. `total_10` stays primary, and why
 
 `f1` and `total_10` were designated in advance, and re-designating a primary
@@ -4824,7 +4904,7 @@ than letting it run 1.49-1.64x slower than this estimate describes.
 | Session | Cells | Fast path | Fallback path (§1a) |
 |---|---|---:|---:|
 | **D1** | targets 1.0 and 0.75, all three seeds | **4.2-5.1 h** | 6.1-7.5 h |
-| **D2** | targets 0.50 and 0.25, all three seeds, **and the report over all twelve** | **4.2-5.1 h** | 6.1-7.5 h |
+| **D2** | targets 0.50 and 0.25, all three seeds, **the report over all twelve, and `compare-conditions`** | **4.5-5.5 h** | 6.4-7.9 h |
 
 The fallback column answers the question the fallback raises: **six cells
 still fits**, with ~4.5 h of margin instead of ~7 h, so the contingency split
@@ -4833,7 +4913,7 @@ smaller margin — and since `D1d2` stops the session before the slow path can
 start, the fallback column is what a *deliberate* re-run would cost after the
 stop fired and was accepted, not what D1 will silently do.
 
-**D1's notebook is written and not run**:
+**Both notebooks are written, and D2 has not been run.** D1 is
 [`scripts/kaggle/run_on_kaggle.md` §5o](backend/scripts/kaggle/run_on_kaggle.md).
 CPU, internet on, commit mode, inputs = the IBM dataset plus session A's
 output and nothing else. Ten cells in the order `a, b, b2, c, d, d2, e, f, g,
@@ -4841,13 +4921,30 @@ h`: everything that can fail cheaply fails before the four hours start, and
 there are **no mutations** — every cell is evaluated fresh, so the ordering
 problem that reshaped C3 does not arise. `b2` exercises the clone's
 capabilities against real boosters rather than checking a SHA; `c` asserts
-A's 96 and that all 16 boosters this session averages are **trained**, since
+A's 96 and that all **48** boosters this session averages are **trained** —
+2 targets x 3 seeds x 8 institutions — since
 `participating()` would otherwise silently average over fewer than eight;
 `d` is the frozen scope; `d2` is the featurisation stop; `e` prints the
 pre-registered signals **before** the long cell, so the log says what to look
 for rather than being read backwards; `g` compares all **576** ceiling rows
 against the committed 4.1 file and **raises** if any moved, then asserts the
 exclusion set is exactly `t100_s0`/0 and `t100_s2`/2.
+
+**D2 is [§5p](backend/scripts/kaggle/run_on_kaggle.md)**: twelve cells in the
+order `a, b, b2, c, d, d2, e, f, g, h, i, j`, the same shape with two
+additions. `b2` **pins the compute path** — it hashes the 17 source files
+that could change a score and asserts each matches the value recorded at the
+commit D1 cloned, because D1 and D2 together produce the twelve cells the
+paired comparison is taken over, and cells from two versions of the scoring
+code are not a paired comparison. `h` runs `compare-conditions`, the first and
+only place a 4.2 − 4.1 difference is computed, and `e` prints
+§[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists)'s
+specification before anything long runs. D2's inputs include **D1's six
+staged cells**, asserted present and exactly six — without them it would
+assemble a report over six cells and call it twelve — and the isolated arm is
+copied from the **committed** twelve-cell report rather than re-run, so the
+comparison uses exactly the published 4.1 numbers. Its own `g` checks all
+**1,152** ceiling rows.
 
 One session would fit at the optimistic end and leave no margin at the
 pessimistic end, which is the trap to avoid rather than the risk to take. The
@@ -7501,6 +7598,72 @@ Tagged points in the repository, newest first. Check one out with
 
 ## Changelog
 
+- **2026-11-30 (D2 is written, the compute path is pinned by hash, and the
+  comparison is specified before any number exists)** — D1 is running; D2 has
+  not been started. **Nothing in this entry touches the compute path**, by
+  constraint: no file that could change a score was modified, and the
+  constraint is now checkable rather than trusted.
+
+  **The compute path is pinned by hash.** `D2b2` hashes **17 source files** —
+  the scorer, featurisation, inference, windows, thresholds, clustering,
+  matching, and everything that decides what exists, what is visible and what
+  is in which split — and asserts each matches the value recorded at the
+  commit D1 cloned. On a mismatch it fails in minute one, naming each file and
+  both hashes, and says not to proceed. The reason is that D1 and D2 together
+  produce the twelve cells the paired comparison is taken over: cells from two
+  versions of the scoring code are not a paired comparison, and the difference
+  between the versions would be indistinguishable from the effect being
+  measured.
+
+  **The set is a decision, not a sweep.** `federation/compare.py` is
+  deliberately excluded — it computes differences *after* both arms exist, so
+  changing it changes the presentation and neither arm's cells — and so are
+  the other conditions, the GNN, Phase 3's reporting modules, `export` and
+  `regression`. Each exclusion is named in §5p with its reason.
+
+  **And the manifest holds whatever SHA D1 printed.** The last commit to touch
+  any of the 17 was `531c9d1` (2026-11-18), and all **15** commits from there
+  to `dad9afc` leave every one byte-identical — verified by hashing each file
+  at each commit, which also located the boundary exactly: the set changes at
+  `531c9d1` and nowhere after. No file in the set contains CRLF in git, so the
+  CRLF-normalised hash the cell computes equals the blob hash.
+
+  **`compare-conditions` is specified in writing, read off the
+  implementation.** Four files in a fixed order; row order fixed by the code
+  (`fedavg - isolated` first, then unit, then metric, then the group
+  ascending); four of the five contrasts listed as `skipped` rather than
+  silently absent. A cell **absent** on one side raises and exits **4**,
+  because a run did not cover it; a cell **present but undefined** removes the
+  pair on **both** sides, because keeping the defined side would compare eight
+  institutions against seven. Pre-registered counts: `pairs_compared`
+  **8,040** per-institution and **1,008** union, `dropped_undefined_on_one_side`
+  **0** on both — 8,064 − 24, the two exclusions' twelve (split, subset) rows
+  each.
+
+  **One correction the specification forced, made before any number existed.**
+  The proposal named the headline as *campaign recall*; `compare.headline()`
+  emits **relative** recall. The implementation wins — relative is what this
+  phase argues about, each arm against its own ceiling — and raw campaign
+  recall is reported immediately beside it at the same points, with the 2/56
+  floor on the raw column and 0.04 on the relative one. They are not
+  interchangeable even though the two arms share every ceiling, because Δ
+  relative is Δ raw divided by each institution's own ceiling.
+
+  **D2's notebook**: twelve cells, same shape as D1, plus the hash pin first
+  and `compare-conditions` last. Its inputs include **D1's six staged cells**,
+  asserted to be exactly six, and the isolated arm is copied from the
+  **committed** twelve-cell report so the comparison uses the published 4.1
+  numbers. Its `g` checks all **1,152** ceiling rows.
+
+  **Also corrected**: `D1c`'s comment said *16* where the code computes and
+  prints **48** — the comment had dropped the seed dimension. Fixed in the
+  cell, §5o's table and both README references.
+
+  Verification: run sheet **117** snippets parse (105 + D2's 12; the same four
+  pre-existing failures are three shell-magic cells and one artifact of the
+  parse harness, confirmed individually); README anchors and relative links
+  clean.
+
 - **2026-11-30 (D1d2's stop reports the fragmentation it finds)** — one
   amendment to one pre-flight cell. D1 has not been run; no research number
   moves.
@@ -7565,7 +7728,7 @@ Tagged points in the repository, newest first. Check one out with
   arise. `b2` checks the clone by **behaviour**, including that the mask is
   applied *before* the inner scorer, proved with a constant-returning fake
   scorer: the constant must land on exactly the visible rows and nowhere else.
-  `c` asserts all 16 boosters are **trained**, because `participating()` would
+  `c` asserts all **48** boosters are **trained**, because `participating()` would
   otherwise silently average over fewer than eight. `e` prints the
   pre-registered signals before the long cell. `g` compares all **576**
   ceiling rows against the committed 4.1 file and raises if any moved, then

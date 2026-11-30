@@ -3216,7 +3216,7 @@ print(f"clone {sha} OK: fedavg scorer, exclusion-reason split, mask ordering")
 
 ```python
 # D1c - INPUT CHECK. Asserts EXACTLY what this session needs: A's 96
-#       boosters, the 16 it will score, and NO staged cells of either
+#       boosters, the 48 it will score, and NO staged cells of either
 #       condition - a reloaded cell would make this a resume, not a run.
 import pathlib, shutil, subprocess, sys
 sys.path.insert(0, "/kaggle/temp/repo/backend/src")
@@ -3246,9 +3246,9 @@ print(f"{len(cells)} institution-cells, {len(broken)} broken")
 assert len(cells) == 96, f"expected 96, found {len(cells)}"
 assert not broken, f"{len(broken)} booster(s) incomplete - re-run session A"
 
-# the 16 this session scores: 2 targets x 8 institutions. EVERY one must be
-# trained, because the average is over all eight and `participating()`
-# silently drops an untrained institution.
+# the 48 this session scores: 2 targets x 3 seeds x 8 institutions. EVERY
+# one must be trained, because the average is over all eight and
+# `participating()` silently drops an untrained institution.
 from fraudcamp.models import xgb_baseline
 from fraudcamp.federation import isolated
 mine = [isolated.cell_name(t, s, i)
@@ -3548,3 +3548,647 @@ once, after D2, over the complete grid. D1's job is to produce six sound cells
 and to prove they are sound: identical ceilings, both exclusions recurred,
 eight institutions in every mean.
 
+## 5p. Stage 4.2, session D2 — targets 0.50 and 0.25, the twelve-cell report, and the comparison. CPU, commit mode. ~4.5-5.5 h.
+
+**Inputs:** the IBM dataset, **session A's output** (the 96 boosters), and
+**session D1's output** (its six staged `fedavg` cells). D1's cells are
+required, not optional: D2 assembles the report over all twelve, so without
+them it would publish six.
+
+| Setting | Value |
+|---|---|
+| Accelerator | **None (CPU)**. XGBoost inference only; no GPU quota is spent |
+| Internet | **ON** — `git clone` and `pip install` need it |
+| Mode | **Save & Run All (Commit)** |
+| Inputs | the IBM AML dataset; **A's output** (`models/isolated`, 96 cells); **D1's output** (`evaluate_fedavg_cells/`, six cells) |
+| Cells evaluated here | `t050_s0`, `t050_s1`, `t050_s2`, `t025_s0`, `t025_s1`, `t025_s2` |
+| Cells reloaded | D1's six at targets 1.0 and 0.75 |
+| Expected runtime | **4.2-5.1 h** of evaluation, plus ~5 min of pre-flight and ~5-10 min for assembly and the comparison |
+| Expected exit codes | `evaluate-fedavg` **3**; `compare-conditions` **0** (it exits **4** only if a pairing rule is violated, which is a stop, not a bad number) |
+| Writes | `evaluate_fedavg.{md,json}`, `phase4_fedavg_*.csv` over all twelve cells, and `phase4_compare.{csv,json,md}` + `phase4_compare_headline.csv` |
+| Training | **none** |
+
+**Order: `a`, `b`, `b2`, `c`, `d`, `d2`, `e`, `f`, `g`, `h`, `i`.** Same shape
+as D1, with one addition that comes first among the assertions and one at the
+end: `b2` now asserts the **compute path is byte-identical to D1's clone**,
+and `h` runs the comparison. There are still **no mutations** of a staged
+cell.
+
+### The compute path is pinned, not trusted
+
+D1 and D2 together produce the twelve cells the paired 4.2 − 4.1 comparison
+is taken over. If D2 clones different scoring code, those twelve cells come
+from two versions and the comparison is not a paired one. So `b2` hashes the
+**17 compute-path source files** in its own clone and asserts each matches
+the value recorded at the commit D1 cloned.
+
+The set is a decision, not a sweep: a file is on the compute path if changing
+it could change a score, a tau, a cluster, a campaign match, a visibility
+mask or a split. `federation/compare.py` is deliberately **excluded** — it
+computes differences *after* both arms exist, so changing it changes the
+contrast's presentation and neither arm's cells. Also excluded and why:
+`centralized.py` and `evidence.py` (other conditions), `models/gnn.py` (Phase
+3 only), `evaluation/{compare,diagnose,edge_metrics}.py` (reporting and
+diagnostics), `export.py`, `regression.py`.
+
+**The hashes are invariant across every commit D1 could have cloned.** The
+last commit to touch any of the 17 was `531c9d1` (2026-11-18); the 15 commits
+from there to `dad9afc` (2026-11-30) leave all 17 byte-identical, verified by
+hashing each file at each commit. So the manifest holds whatever short SHA D1
+printed, as long as it is `531c9d1` or later — and `b2` prints D2's own SHA
+beside the result so the pair is in the log.
+
+### What makes this session sound, named before it runs
+
+| Signal | Expected | Why it is the thing to watch |
+|---|---|---|
+| compute path | **17 of 17 hashes match** D1's | or the twelve cells came from two versions and no difference may be reported |
+| ceilings, D2's own six | **identical to 4.1's**, all **576** rows | averaging cannot change what an institution can see |
+| ceilings, all twelve | **identical to 4.1's**, all **1,152** rows | the same check over the assembled report |
+| exclusions, all twelve | **exactly 2**: `t100_s0`/0 and `t100_s2`/2 | reason (D) is oracle-driven. Both are in D1's half and arrive by reload |
+| `vocabularies_agree` | **True** in both of D2's targets | or the run is 1.49-1.64x slower than planned (`d2` stops it) |
+| `pairs_compared` | **8,040** per-institution, **1,008** union | 8,064 minus the two exclusions' 12 (split, subset) rows each |
+| `pairs_dropped_undefined_on_one_side` | **0** | both arms exclude the same institutions, so no pair is half-defined |
+| `ceilings_agree_across_conditions` | max disagreement **0** | `compare.check_ceilings_agree` raises otherwise |
+
+```python
+# D2a - dataset path. C1a verbatim.
+!ls /kaggle/input/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml/ | head
+```
+
+```python
+# D2b - clone and install.
+!rm -rf /kaggle/temp/repo
+!git clone --depth 1 https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git /kaggle/temp/repo
+%cd /kaggle/temp/repo/backend
+!pip install -q -r requirements.txt
+!git -C /kaggle/temp/repo rev-parse --short HEAD
+```
+
+```python
+# D2b2 - THE COMPUTE PATH IS PINNED. D1 and D2 together produce the twelve
+#        cells the paired 4.2 - 4.1 comparison is taken over, so if this
+#        clone scores differently from D1's the comparison is not paired.
+#        Hashes are sha256 of the file with CRLF normalised to LF; no file in
+#        the set contains CRLF in git, so this equals the blob hash.
+#
+#        Recorded at dad9afc (2026-11-30). The last commit to touch any of
+#        these 17 files was 531c9d1 (2026-11-18), and all 15 commits from
+#        there to dad9afc leave them byte-identical - so this manifest holds
+#        for any clone at 531c9d1 or later, which is every commit D1 could
+#        have cloned.
+import hashlib, pathlib, subprocess, sys
+
+SRC = pathlib.Path("/kaggle/temp/repo/backend/src/fraudcamp")
+COMPUTE_PATH = {
+    "federation/fedavg.py":     "225b6293e4e00fbf",
+    "federation/isolated.py":   "a31ab9a0c4b920b4",
+    "federation/views.py":      "a35954b8e15dc7bd",
+    "features.py":              "f7ff02ae2dd7ce29",
+    "models/xgb_baseline.py":   "28ed8a0e68e65ccd",
+    "windows.py":               "cb3717040d13175e",
+    "evaluation/__init__.py":   "bf748bf645ba883b",
+    "evaluation/evaluate.py":   "f82dd55466947289",
+    "evaluation/clusters.py":   "b1f316c3d6357b87",
+    "evaluation/scorers.py":    "1e5d0f5f8762120a",
+    "constants.py":             "3dc5212a55af9bcc",
+    "campaigns.py":             "20e427505ed5b5ca",
+    "splits.py":                "0455c7cf4aec64e2",
+    "institutions.py":          "24e98dd72c2f1ae2",
+    "visibility.py":            "b4bd0bc91417ec69",
+    "load_data.py":             "440e8d27055fd22b",
+    "pipeline.py":              "c0f7de281212f028",
+}
+
+sha = subprocess.run(
+    ["git", "-C", "/kaggle/temp/repo", "rev-parse", "--short", "HEAD"],
+    capture_output=True, text=True, check=True).stdout.strip()
+print(f"this clone: {sha}")
+
+mismatched, absent = [], []
+for rel, expected in COMPUTE_PATH.items():
+    path = SRC / rel
+    if not path.exists():
+        absent.append(rel)
+        continue
+    got = hashlib.sha256(
+        path.read_bytes().replace(b"\r\n", b"\n")
+    ).hexdigest()[:16]
+    flag = "ok  " if got == expected else "DIFF"
+    print(f"  {flag} {got}  {rel}")
+    if got != expected:
+        mismatched.append((rel, expected, got))
+
+if absent or mismatched:
+    detail = "".join(f"\n    {rel}: expected {exp}, got {got}"
+                     for rel, exp, got in mismatched)
+    raise AssertionError(
+        f"STOP - this clone ({sha}) does not score the way D1's clone did.\n"
+        f"  {len(absent)} file(s) absent: {absent}\n"
+        f"  {len(mismatched)} file(s) changed:{detail}\n\n"
+        "D1 and D2 together produce the twelve cells the paired 4.2 - 4.1 "
+        "comparison is taken over. Cells produced by two different versions "
+        "of the scoring code are not a paired comparison, and the difference "
+        "between the two versions would be indistinguishable from the effect "
+        "being measured.\n"
+        "Do NOT proceed. Either clone the commit D1 used, or re-run D1 on "
+        "this one so both halves come from the same code."
+    )
+print(f"compute path identical to D1's clone: {len(COMPUTE_PATH)} of "
+      f"{len(COMPUTE_PATH)} files match")
+
+# the same three behaviour checks D1b2 made, since a matching hash set proves
+# sameness and these prove correctness
+import numpy as np
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+from fraudcamp import features, pipeline
+from fraudcamp.federation import fedavg, isolated, views as fv
+
+assert fedavg.CONDITION == "fedavg", fedavg.CONDITION
+assert hasattr(fedavg, "averaged_scorer") and hasattr(fedavg, "participating")
+assert hasattr(isolated, "high_edge_reason")
+print("building the pipeline for the behaviour probe...", flush=True)
+probe_result = pipeline.build("/kaggle/temp/repo/backend/configs/kaggle.yaml")
+asg, _ = fv.assignment_from_pipeline(probe_result, target=0.5, seed=0)
+window = probe_result.full_df.head(5000)
+mask = np.asarray(fv.visible_mask(window, 0, asg), dtype=bool)
+scorer = isolated.masked_scorer(lambda visible, t: np.full(len(visible), 7.0),
+                               0, asg)
+got = scorer(window, window["ts"].max())
+assert mask.any(), "institution 0 sees nothing in this slice - widen `window`"
+assert np.all(got[mask] == 7.0) and np.all(got[~mask] == 0.0), (
+    "the mask is not applied before the inner scorer")
+print(f"mask-first and positional scatter OK: {int(mask.sum())} of "
+      f"{len(window)} rows visible to institution 0")
+```
+
+```python
+# D2c - INPUT CHECK. A's 96 boosters, the 48 this session scores, AND D1's
+#       six staged cells - which are required, because D2 assembles the
+#       report over all twelve and without them it would publish six.
+import pathlib, shutil, subprocess, sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+
+found = sorted(subprocess.run(
+    ["find", "/kaggle/input", "-maxdepth", "6", "-type", "d",
+     "-path", "*/models/isolated"],
+    capture_output=True, text=True, check=True).stdout.split())
+print("isolated model trees found:", found)
+assert found, "no models/isolated under /kaggle/input - attach session A's output"
+
+dest = pathlib.Path("/kaggle/working/models/isolated")
+dest.mkdir(parents=True, exist_ok=True)
+for tree in found:
+    for cell in sorted(pathlib.Path(tree).iterdir()):
+        if not (dest / cell.name).exists():
+            shutil.copytree(cell, dest / cell.name)
+cells = sorted(d for d in dest.iterdir() if d.is_dir())
+REQUIRED = ("xgb_model.json", "feature_spec.json", "model_meta.json")
+broken = [
+    c.name for c in cells
+    if not (c / "untrained.json").exists()
+    and any(not (c / n).exists() or (c / n).stat().st_size == 0 for n in REQUIRED)
+]
+print(f"{len(cells)} institution-cells, {len(broken)} broken")
+assert len(cells) == 96, f"expected 96, found {len(cells)}"
+assert not broken, f"{len(broken)} booster(s) incomplete - re-run session A"
+
+# the 48 this session scores: 2 targets x 3 seeds x 8 institutions. Every one
+# must be trained, because the average is over all eight and
+# `participating()` silently drops an untrained institution.
+from fraudcamp.models import xgb_baseline
+from fraudcamp.federation import isolated
+loaded = 0
+for target in (0.5, 0.25):
+    for seed in (0, 1, 2):
+        for i in range(8):
+            name = isolated.cell_name(target, seed, i)
+            directory = dest / name
+            assert not (directory / "untrained.json").exists(), (
+                f"{name} is UNTRAINED - the fedavg mean would be over fewer "
+                "than eight boosters in that cell, a different condition")
+            model = xgb_baseline.TrainedBaseline.load(directory)
+            assert model.lookback_h == 48, (name, model.lookback_h)
+            assert len(model.feature_names) == 66, (name, len(model.feature_names))
+            loaded += 1
+print(f"loaded all {loaded} boosters for targets 0.50 and 0.25, L = 48, "
+      "66 features")
+
+# D1's six cells, staged so `evaluate-fedavg` reloads rather than re-runs them
+staged_dir = pathlib.Path("/kaggle/working/evaluate_fedavg_cells")
+staged_dir.mkdir(parents=True, exist_ok=True)
+incoming = sorted(subprocess.run(
+    ["find", "/kaggle/input", "-maxdepth", "6", "-type", "d",
+     "-name", "evaluate_fedavg_cells"],
+    capture_output=True, text=True, check=True).stdout.split())
+print("D1 cell trees found:", incoming)
+assert incoming, (
+    "no evaluate_fedavg_cells under /kaggle/input - attach session D1's "
+    "output. Without it this session would assemble a report over six cells "
+    "and call it twelve.")
+for tree in incoming:
+    for f in sorted(pathlib.Path(tree).glob("*.csv")):
+        if not (staged_dir / f.name).exists():
+            shutil.copy2(f, staged_dir / f.name)
+
+SUFFIXES = ("institutions", "ceilings", "taus", "summary", "pooled", "union",
+            "outcomes")
+expected = [f"fedavg_{isolated.cell_name(t, s)}" for t in (1.0, 0.75)
+            for s in (0, 1, 2)]
+missing = [f"{stem}_{suffix}.csv" for stem in expected for suffix in SUFFIXES
+           if not (staged_dir / f"{stem}_{suffix}.csv").exists()]
+print(f"D1 cells staged: {len(expected)} expected, {len(missing)} file(s) missing")
+assert not missing, f"D1's output is incomplete: {missing[:8]}"
+
+staged = sorted(p.name.replace("_summary.csv", "")
+                for p in staged_dir.glob("*_summary.csv"))
+print("staged cells:", staged)
+assert staged == sorted(expected), (
+    "the staged set is not exactly D1's six cells. Extra cells would be "
+    "reloaded instead of evaluated, and this session must evaluate its own "
+    "six for real", staged)
+
+# 4.1's arm, from the COMMITTED twelve-cell report - not from a re-run
+REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
+OUT = pathlib.Path("/kaggle/working")
+for suffix in ("summary", "union"):
+    src = REF / f"phase4_isolated_{suffix}.csv"
+    assert src.exists(), f"{src} missing from the clone"
+    shutil.copy2(src, OUT / f"phase4_isolated_{suffix}.csv")
+    print(f"isolated arm: copied committed phase4_isolated_{suffix}.csv")
+```
+
+```python
+# D2d - PRE-FLIGHT. D1d verbatim: the frozen scope, then 4.2's own three.
+import sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+from fraudcamp import constants, evaluation
+from fraudcamp.federation import compare, fedavg, isolated
+
+assert constants.PHASE4_SEEDS == [0, 1, 2]
+assert constants.PHASE4_LOOKBACK_H == 48
+assert constants.K_INSTITUTIONS == 8
+assert constants.VISIBILITY_TARGETS == [1.0, 0.75, 0.5, 0.25]
+grid = evaluation.MODEL_TAU_GRID
+assert len(grid) == 22, len(grid)
+assert grid[0] == 0.05, ("the grid FLOOR has moved; D1's six cells and 4.1's "
+                         "twelve were selected on a 22-point grid", grid[0])
+assert grid[1] == 0.1
+assert grid[-1] == 0.9999999 and 1.0 not in grid
+assert isolated.F1_DEGENERATE_EPSILON == 0.01, isolated.F1_DEGENERATE_EPSILON
+points = [p["operating_point"] for p in isolated.operating_points()]
+assert points == ["f1", "per_inst_10", "per_inst_50", "per_inst_100",
+                  "total_10", "total_50", "total_100"], points
+primary = [p["operating_point"] for p in isolated.operating_points() if p["primary"]]
+assert primary == ["f1", "total_10"], primary
+
+assert fedavg.CONDITION == "fedavg"
+assert compare.PER_INSTITUTION_CONDITIONS[0] == isolated.CONDITION
+floor = compare.SEED_NOISE_FLOOR["campaign_recall"]
+assert abs(floor - 2 / 56) < 1e-12, floor
+assert round(floor * 56) == 2, floor * 56
+assert abs(compare.SEED_NOISE_FLOOR["recall_relative_to_ceiling"] - 0.04) < 1e-12
+assert compare.CONTRASTS[0]["name"] == "fedavg - isolated", (
+    "the primary contrast must be first in the report", compare.CONTRASTS[0])
+assert compare.METRICS == ("campaign_recall", "recall_relative_to_ceiling")
+print(f"scope OK. grid floor {grid[0]}, top {grid[-1]}, {len(grid)} points")
+print("primary points:", primary, " primary contrast:", compare.CONTRASTS[0]["name"])
+print("floors: campaign_recall", floor, " relative",
+      compare.SEED_NOISE_FLOOR["recall_relative_to_ceiling"])
+```
+
+```python
+# D2d2 - HARD STOP on the featurisation path, and a REPORT if it fires.
+#        D1d2 with the targets changed. Same reasons, same measured numbers:
+#        the fallback is bit-identical and 1.49-1.64x a cell, and a firing is
+#        a finding about fragmentation rather than a scheduling event.
+import pathlib, sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+from fraudcamp import features
+from fraudcamp.federation import isolated
+from fraudcamp.models import xgb_baseline
+
+dest = pathlib.Path("/kaggle/working/models/isolated")
+VOCABS = ("payment_currencies", "receiving_currencies", "payment_formats")
+reports = {}
+
+for target in (0.5, 0.25):
+    for seed in (0, 1, 2):
+        name = "t%03d_s%d" % (round(target * 100), seed)
+        specs = {
+            i: xgb_baseline.TrainedBaseline.load(
+                dest / isolated.cell_name(target, seed, i)).spec
+            for i in range(8)
+        }
+        agree = features.vocabularies_agree(list(specs.values()))
+        sizes = sorted({tuple(len(getattr(s, v)) for v in VOCABS)
+                        for s in specs.values()})
+        print(f"  {name}: vocabularies_agree={agree}  "
+              f"(payment, receiving, formats) sizes {sizes}")
+        if agree:
+            continue
+
+        lines = []
+        for vocab in VOCABS:
+            per = {i: set(getattr(s, vocab)) for i, s in specs.items()}
+            union = set().union(*per.values())
+            common = set.intersection(*per.values())
+            if union == common:
+                lines.append(f"    {vocab}: AGREES ({len(union)} values)")
+                continue
+            lines.append(
+                f"    {vocab}: {len(union)} values across the panel, "
+                f"{len(common)} in every view. "
+                f"CONTESTED: {sorted(union - common)}"
+            )
+            for i in sorted(per):
+                others = set().union(*(per[j] for j in per if j != i))
+                missing = sorted(union - per[i])
+                unique = sorted(per[i] - others)
+                if not missing and not unique:
+                    continue
+                lines.append(
+                    f"      institution {i}: holds {len(per[i])} of "
+                    f"{len(union)}"
+                    + (f"; MISSING {missing}" if missing else "")
+                    + (f"; SOLE HOLDER of {unique}" if unique else "")
+                )
+        reports[name] = "\n".join(lines)
+        print("\n".join(lines))
+
+if reports:
+    detail = "\n".join(f"  {name}:\n{body}" for name, body in reports.items())
+    raise AssertionError(
+        "STOP - the featurisation fast path is NOT available in "
+        f"{len(reports)} of 6 cells: {', '.join(sorted(reports))}.\n\n"
+        "WHAT DISAGREED (this is the finding, not the delay):\n"
+        f"{detail}\n\n"
+        "An institution missing a currency or payment format means its view "
+        "never contains a transaction carrying that value. On the 1% sample "
+        "every view at every target held all 15 payment currencies, all 15 "
+        "receiving currencies and all 7 payment formats, so a disagreement "
+        "here is a full-data property the sample could not show, and it "
+        "belongs in the record before anything is re-run.\n\n"
+        "NOTE for D2 specifically: D1 passed this check on its six cells, so "
+        "a firing here means the disagreement is confined to targets 0.50 or "
+        "0.25 - which is itself the finding, since lower targets spread a "
+        "campaign's edges across more institutions.\n\n"
+        "COST, measured 2026-11-28 on two 1% sample cells: the fallback is "
+        "1.49-1.64x a cell - 61-75 min instead of 42-51, and 6.1-7.5 h for "
+        "this session instead of 4.2-5.1 h. The numbers would be "
+        "bit-identical; only the clock changes.\n"
+        "Six cells STILL FIT inside 12 h on the slow path, with ~4.5 h of "
+        "margin instead of ~7 h, so the fix is NOT to split the session into "
+        "three cells. Decide deliberately: record the fragmentation above, "
+        "then either re-run accepting 6.1-7.5 h or split for margin."
+    )
+print("\nfast path available in all six cells: the 4.2-5.1 h estimate holds")
+```
+
+```python
+# D2e - the pre-registered signals and the COMPARISON SPECIFICATION, printed
+#       before anything long runs. The presentation is fixed here so it
+#       cannot be chosen once the direction of the difference is known.
+import pandas as pd, pathlib, sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+from fraudcamp.federation import compare, isolated
+REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
+
+iso_taus = pd.read_csv(REF / "phase4_isolated_taus.csv")
+f1 = iso_taus[iso_taus.operating_point == "f1"]
+undef = f1[~f1.defined.astype(str).str.lower().eq("true")]
+print("4.1's two exclusions over all twelve cells, which MUST recur in 4.2:")
+print(undef[["visibility_target", "seed", "institution"]].to_string(index=False))
+print("\n4.1's degenerate F1 curves by cell (4.2's MAY differ):")
+for (t, s), g in f1.groupby(["visibility_target", "seed"]):
+    n = int(g.f1_degenerate.astype(str).str.lower().eq("true").sum())
+    if n:
+        print("  t%03d_s%d: %d of %d" % (round(float(t) * 100), int(s), n, len(g)))
+
+print(f"""
+THE COMPARISON, FIXED BEFORE THE NUMBERS EXIST
+----------------------------------------------
+`compare-conditions` emits four files, in this order:
+  1. phase4_compare.csv          every summarised difference row
+  2. phase4_compare_headline.csv the primary-point view
+  3. phase4_compare.json         checks, provenance, skipped contrasts
+  4. phase4_compare.md           the report
+
+Row order in phase4_compare.csv is fixed by the code, not chosen:
+  contrast (CONTRASTS order, "fedavg - isolated" FIRST)
+    -> unit (per_institution, then union)
+      -> metric {compare.METRICS}
+        -> group (visibility_target, seed, operating_point, eval_split,
+                  test_subset), ascending
+
+With only 4.1 and 4.2 present, ONE contrast is computed - "fedavg - isolated"
+- and the other four in CONTRASTS are listed under `skipped` with reason
+"one arm not present". They are not silently absent.
+
+PAIRING, per (visibility_target, seed, institution, operating_point,
+eval_split, test_subset) for the per-institution unit, and the same without
+`institution` for the union.
+
+A cell ABSENT on one side raises NonIdenticalCells and the command exits 4.
+That is a stop condition: an absent cell means a run did not cover it.
+
+A cell PRESENT BUT UNDEFINED - the grid-edge policy, or no affordable budget
+- is dropped on BOTH sides by the inner merge, never kept one-sided. Because
+both arms exclude the same institutions (reason (D) is oracle-driven), the
+drops are symmetric, so `pairs_dropped_undefined_on_one_side` should be 0 and
+the exclusions show up instead as n_pairs = 7 rather than 8 in the affected
+`f1` groups.
+
+EXPECTED COUNTS, derivable now:
+  cells_in_grid, per_institution = 12 x 8 x 7 x 12 = 8064
+  pairs_compared, per_institution = 8064 - 2 x 12 = 8040
+  cells_in_grid = pairs_compared, union = 12 x 7 x 12 = 1008
+  pairs_dropped_undefined_on_one_side = 0 for both units
+
+EACH DIFFERENCE IS SUMMARISED BY: n_pairs, mean, median, min, max,
+n_positive / n_zero / n_negative, the degenerate counts on each side, both
+arms' means, and below_seed_noise_floor. NO standard error and NO
+t-statistic across institutions - they are not exchangeable.
+
+THE FLOORS: {compare.SEED_NOISE_FLOOR}
+  campaign_recall 2/56 = two campaigns, twice the metric's resolution;
+  recall_relative_to_ceiling 0.04.
+
+THE HEADLINE TABLE is phase4_compare_headline.csv, which `compare.headline()`
+defines as: operating_point in {isolated.PRIMARY_POINTS}, eval_split "test",
+test_subset "all", metric "recall_relative_to_ceiling", sorted by contrast,
+unit, visibility_target DESCENDING, seed ascending.
+
+NOTE, recorded 2026-11-30 before any number existed: the 4.2 proposal named
+the headline as campaign recall; the implemented headline is RELATIVE recall.
+The implementation wins and the proposal is corrected, because relative is
+the quantity the phase argues about - each arm against its OWN ceiling. Raw
+campaign recall is reported immediately beside it from phase4_compare.csv,
+at the same points, with the 2/56 floor applied to it. Both are read per
+target; nothing pooled over targets is a headline.
+""")
+```
+
+```python
+# D2f - D2's six cells, then the report over all twelve. A plain
+#       `evaluate-fedavg` with no --targets: the six staged D1 cells are
+#       RELOADED and this session evaluates the six that are missing. Exit 3
+#       is expected, because the report carries D1's two exclusions.
+import subprocess
+code = subprocess.run(
+    ["python", "scripts/kaggle/kaggle_runner.py", "evaluate-fedavg",
+     "--config", "configs/kaggle.yaml"],
+    cwd="/kaggle/temp/repo/backend",
+).returncode
+print("evaluate-fedavg exit code:", code)
+```
+
+```python
+# D2g - soundness of the twelve-cell fedavg report, before any difference is
+#       computed. The ceiling comparison comes first because it is the one
+#       that can invalidate everything.
+import pandas as pd, pathlib, sys
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
+OUT = pathlib.Path("/kaggle/working")
+
+fed_ceil = pd.read_csv(OUT / "phase4_fedavg_ceilings.csv")
+iso_ceil = pd.read_csv(REF / "phase4_isolated_ceilings.csv")
+KEY = ["visibility_target", "seed", "institution", "eval_split", "test_subset"]
+merged = iso_ceil.merge(fed_ceil, on=KEY, suffixes=("_iso", "_fed"))
+moved = merged[(merged.oracle_recall_iso - merged.oracle_recall_fed).abs() > 1e-12]
+print(f"ceiling rows compared: {len(merged)}   moved: {len(moved)}")
+# all twelve cells: 12 x 8 institutions x 12 (split, subset) pairs
+assert len(merged) == 1152, (
+    "the ceiling join did not cover all twelve cells exactly", len(merged))
+assert len(moved) == 0, (
+    "A CEILING MOVED between 4.1 and 4.2. Averaging scores cannot change what "
+    "an institution can see, so this is a mis-specification: do not run the "
+    "comparison and do not report any difference.\n"
+    + moved[KEY + ["oracle_recall_iso", "oracle_recall_fed"]].to_string()
+)
+print("every ceiling identical to 4.1's, over all twelve cells")
+
+# this session's own six, isolated from the reloaded ones
+mine = merged[merged.visibility_target.isin([0.5, 0.25])]
+print(f"of which D2 evaluated: {len(mine)} rows (expect 576)")
+assert len(mine) == 576, len(mine)
+
+fed_taus = pd.read_csv(OUT / "phase4_fedavg_taus.csv")
+assert len(fed_taus) == 672, ("expected 96 institution-cells x 7 points",
+                              len(fed_taus))
+f1 = fed_taus[fed_taus.operating_point == "f1"]
+assert len(f1) == 96, len(f1)
+undef = f1[~f1.defined.astype(str).str.lower().eq("true")]
+got = sorted("t%03d_s%d/%d" % (round(float(t) * 100), int(s), int(i))
+             for t, s, i in zip(undef.visibility_target, undef.seed,
+                                undef.institution))
+print("\nexclusions over all twelve:", got)
+assert got == ["t100_s0/0", "t100_s2/2"], (
+    "the exclusion set changed. Reason (D) VAL_UNREACHABLE is oracle-driven, "
+    "so it must be exactly 4.1's two", got)
+reasons = sorted(set(undef.undefined_reason.astype(object).fillna("").astype(str)))
+assert len(reasons) == 1 and "reachable on validation" in reasons[0], reasons
+print("both exclusions recurred, worded as the validation-ceiling case")
+
+print("\ndegenerate F1 curves, 4.2 against 4.1's (2, 1, 2 at target 1.0; 0 "
+      "elsewhere):")
+iso_f1 = pd.read_csv(REF / "phase4_isolated_taus.csv")
+iso_f1 = iso_f1[iso_f1.operating_point == "f1"]
+for (t, s), g in f1.groupby(["visibility_target", "seed"]):
+    o = iso_f1[(iso_f1.visibility_target == t) & (iso_f1.seed == s)]
+    n_fed = int(g.f1_degenerate.astype(str).str.lower().eq("true").sum())
+    n_iso = int(o.f1_degenerate.astype(str).str.lower().eq("true").sum())
+    mark = "  <-- changed" if n_fed != n_iso else ""
+    print("  t%03d_s%d: 4.2 %d of %d, 4.1 %d of %d%s" % (
+        round(float(t) * 100), int(s), n_fed, len(g), n_iso, len(o), mark))
+
+assert int(f1.f1_best_value.isna().sum()) == 0, (
+    "an institution-cell has no f1_best_value", int(f1.f1_best_value.isna().sum()))
+print("\nno f1_best_value gaps in the 96")
+```
+
+```python
+# D2h - THE COMPARISON. The first and only place a 4.2 - 4.1 difference is
+#       computed. Exit 4 means a pairing rule was violated, which is a stop
+#       condition and not a bad number.
+import subprocess
+code = subprocess.run(
+    ["python", "scripts/kaggle/kaggle_runner.py", "compare-conditions",
+     "--config", "configs/kaggle.yaml"],
+    cwd="/kaggle/temp/repo/backend",
+).returncode
+print("compare-conditions exit code:", code)
+assert code == 0, (
+    "compare-conditions did not exit 0. Exit 4 means a pairing rule was "
+    "violated - read the STOPPING line above and find the run that did not "
+    "finish. Do NOT relax the rule.")
+```
+
+```python
+# D2i - the headline, and the provenance that says how much it rests on.
+import json, pandas as pd, pathlib
+OUT = pathlib.Path("/kaggle/working")
+pd.set_option("display.width", 200)
+
+prov = json.loads((OUT / "phase4_compare.json").read_text(encoding="utf-8"))
+print("=== provenance, against the counts D2e pre-registered ===")
+for row in prov.get("provenance", []):
+    print(f"  {row['contrast']} [{row['unit']}]: cells_in_grid "
+          f"{row['cells_in_grid']}, pairs_compared {row['pairs_compared']}, "
+          f"dropped_undefined_one_side "
+          f"{row['pairs_dropped_undefined_on_one_side']}")
+print("\n=== checks that must hold before any difference is read ===")
+print(json.dumps(prov.get("checks", {}), indent=2)[:1200])
+print("\n=== contrasts skipped, listed rather than absent ===")
+for row in prov.get("skipped", []):
+    print(f"  {row['name']}: {row['reason']}")
+
+head = pd.read_csv(OUT / "phase4_compare_headline.csv")
+cols = ["contrast", "unit", "visibility_target", "seed", "operating_point",
+        "n_pairs", "mean_difference", "median_difference", "min_difference",
+        "max_difference", "n_positive", "n_zero", "n_negative",
+        "baseline_mean", "treatment_mean", "below_seed_noise_floor"]
+print("\n=== THE HEADLINE: relative recall, test, subset all, primary points ===")
+print(head[[c for c in cols if c in head.columns]].to_string(index=False))
+
+full = pd.read_csv(OUT / "phase4_compare.csv")
+raw = full[(full.metric == "campaign_recall")
+           & (full.eval_split == "test") & (full.test_subset == "all")
+           & (full.operating_point.isin(["f1", "total_10"]))]
+print("\n=== BESIDE IT: raw campaign recall, same points, 2/56 floor ===")
+print(raw[[c for c in cols if c in raw.columns]].to_string(index=False))
+
+print("""
+READ IT THE WAY THE PROPOSAL SAYS, NOT THE WAY THE NUMBERS SUGGEST:
+  * per target, never pooled over targets;
+  * total_10 is the volume-matched point; f1 carries a price that moves
+    5.2-54.4x across targets, so f1 is read within a target only;
+  * a difference flagged below_seed_noise_floor is not an effect;
+  * if the benefit concentrates at target 1.0, the claim is "score averaging
+    compensates for starvation", not "score averaging works".
+""")
+```
+
+```python
+# D2j - archive. Commit mode keeps /kaggle/working, so this is the handoff.
+import shutil, pathlib
+OUT = pathlib.Path("/kaggle/working")
+names = sorted(p.name for p in OUT.glob("phase4_fedavg*")) + sorted(
+    p.name for p in OUT.glob("phase4_compare*")) + sorted(
+    p.name for p in OUT.glob("evaluate_fedavg.*"))
+print("files to hand off:", names)
+shutil.make_archive(str(OUT / "phase4_fedavg_d2"), "gztar", root_dir=OUT,
+                    base_dir=".", logger=None)
+print("archived. Download evaluate_fedavg.{md,json}, the seven "
+      "phase4_fedavg_*.csv, and all four phase4_compare* files.")
+```
+
+**What to do with the result.** The twelve-cell `fedavg` report and
+`phase4_compare*` are the stage 4.2 result. File them the way 4.1's were:
+nine files under the plain `phase4_fedavg.*` names, the full outcome rows
+included, and the comparison's four files beside them. Then extend
+`verify_phase4_crosscheck.py` with a `twelve_cell_fedavg` section and a
+`comparison` section before any figure is quoted in the README — the
+2026-11-28 lesson is that a figure nothing re-derives is a figure asserted on
+trust, and the manifest will fail until the new names are added to it.
