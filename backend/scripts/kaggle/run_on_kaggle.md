@@ -3320,14 +3320,21 @@ print("decision threshold (2/56):", compare.SEED_NOISE_FLOOR["campaign_recall"])
 ```
 
 ```python
-# D1d2 - HARD STOP on the featurisation path. If the eight specs of a cell
-#        disagree on their one-hot vocabularies, `build_window_features_multi`
-#        falls back to featurising once per spec. The numbers are
-#        BIT-IDENTICAL either way - this is not a correctness stop - but the
-#        cost is 1.49-1.64x a cell, measured on two 1% sample cells on
-#        2026-11-28, which makes this session 6.1-7.5 h instead of 4.2-5.1 h.
-#        A run that takes a different code path from the one the estimate
-#        describes is not a run anyone should let proceed silently.
+# D1d2 - HARD STOP on the featurisation path, and a REPORT if it fires.
+#        If the eight specs of a cell disagree on their one-hot vocabularies,
+#        `build_window_features_multi` falls back to featurising once per
+#        spec. The numbers are BIT-IDENTICAL either way - this is not a
+#        correctness stop - but the cost is 1.49-1.64x a cell, measured on
+#        two 1% sample cells on 2026-11-28, making this session 6.1-7.5 h
+#        instead of 4.2-5.1 h.
+#
+#        A firing is a FINDING, not a scheduling event: it means some
+#        institution's view never sees a currency or payment format the
+#        others do, which is fragmentation showing up in the features. So
+#        the message names which institution is missing which value, at the
+#        moment it fires - learning that must not cost another session. The
+#        1% sample says 15/15/7 in every view at every target; if the full
+#        data differs, that difference is the result.
 import pathlib, sys
 sys.path.insert(0, "/kaggle/temp/repo/backend/src")
 from fraudcamp import features
@@ -3335,39 +3342,74 @@ from fraudcamp.federation import isolated
 from fraudcamp.models import xgb_baseline
 
 dest = pathlib.Path("/kaggle/working/models/isolated")
-disagree = []
+VOCABS = ("payment_currencies", "receiving_currencies", "payment_formats")
+reports = {}
+
 for target in (1.0, 0.75):
     for seed in (0, 1, 2):
-        specs = [
-            xgb_baseline.TrainedBaseline.load(
+        name = "t%03d_s%d" % (round(target * 100), seed)
+        specs = {
+            i: xgb_baseline.TrainedBaseline.load(
                 dest / isolated.cell_name(target, seed, i)).spec
             for i in range(8)
-        ]
-        agree = features.vocabularies_agree(specs)
-        sizes = sorted({(len(s.payment_currencies), len(s.receiving_currencies),
-                         len(s.payment_formats)) for s in specs})
-        name = "t%03d_s%d" % (round(target * 100), seed)
-        print(f"  {name}: vocabularies_agree={agree}  distinct sizes={sizes}")
-        if not agree:
-            disagree.append(name)
+        }
+        agree = features.vocabularies_agree(list(specs.values()))
+        sizes = sorted({tuple(len(getattr(s, v)) for v in VOCABS)
+                        for s in specs.values()})
+        print(f"  {name}: vocabularies_agree={agree}  "
+              f"(payment, receiving, formats) sizes {sizes}")
+        if agree:
+            continue
 
-if disagree:
+        lines = []
+        for vocab in VOCABS:
+            per = {i: set(getattr(s, vocab)) for i, s in specs.items()}
+            union = set().union(*per.values())
+            common = set.intersection(*per.values())
+            if union == common:
+                lines.append(f"    {vocab}: AGREES ({len(union)} values)")
+                continue
+            lines.append(
+                f"    {vocab}: {len(union)} values across the panel, "
+                f"{len(common)} in every view. "
+                f"CONTESTED: {sorted(union - common)}"
+            )
+            for i in sorted(per):
+                others = set().union(*(per[j] for j in per if j != i))
+                missing = sorted(union - per[i])
+                unique = sorted(per[i] - others)
+                if not missing and not unique:
+                    continue
+                lines.append(
+                    f"      institution {i}: holds {len(per[i])} of "
+                    f"{len(union)}"
+                    + (f"; MISSING {missing}" if missing else "")
+                    + (f"; SOLE HOLDER of {unique}" if unique else "")
+                )
+        reports[name] = "\n".join(lines)
+        print("\n".join(lines))
+
+if reports:
+    detail = "\n".join(f"  {name}:\n{body}" for name, body in reports.items())
     raise AssertionError(
-        "STOP - the featurisation fast path is NOT available in: "
-        + ", ".join(disagree) + ".\n"
-        "The eight boosters of those cells were fitted on views with "
-        "different one-hot vocabularies, so some institution's view never "
-        "sees a currency or payment format the others do.\n"
-        "The numbers would still be bit-identical; the COST would not. "
-        "Measured 2026-11-28 on two 1% sample cells: the fallback is "
-        "1.49-1.64x a cell, which is 61-75 min instead of 42-51, and "
-        "6.1-7.5 h for this session instead of 4.2-5.1 h.\n"
-        "Six cells still fit inside 12 h on the slow path, with ~4.5 h of "
-        "margin instead of ~7 h - so the fix is NOT to split the session "
-        "into three cells. Decide deliberately: either re-run accepting "
-        "6.1-7.5 h, or split, and record WHY a view is missing a vocabulary "
-        "before either, because that is a fact about the condition and not "
-        "only about the clock."
+        "STOP - the featurisation fast path is NOT available in "
+        f"{len(reports)} of 6 cells: {', '.join(sorted(reports))}.\n\n"
+        "WHAT DISAGREED (this is the finding, not the delay):\n"
+        f"{detail}\n\n"
+        "An institution missing a currency or payment format means its view "
+        "never contains a transaction carrying that value. On the 1% sample "
+        "every view at every target held all 15 payment currencies, all 15 "
+        "receiving currencies and all 7 payment formats, so a disagreement "
+        "here is a full-data property the sample could not show, and it "
+        "belongs in the record before anything is re-run.\n\n"
+        "COST, measured 2026-11-28 on two 1% sample cells: the fallback is "
+        "1.49-1.64x a cell - 61-75 min instead of 42-51, and 6.1-7.5 h for "
+        "this session instead of 4.2-5.1 h. The numbers would be "
+        "bit-identical; only the clock changes.\n"
+        "Six cells STILL FIT inside 12 h on the slow path, with ~4.5 h of "
+        "margin instead of ~7 h, so the fix is NOT to split the session into "
+        "three cells. Decide deliberately: record the fragmentation above, "
+        "then either re-run accepting 6.1-7.5 h or split for margin."
     )
 print("\nfast path available in all six cells: the 4.2-5.1 h estimate holds")
 ```
