@@ -3119,7 +3119,7 @@ scratch and must not see a staged 4.1 cell.
 | Mode | **Save & Run All (Commit)**, so `/kaggle/working` persists and the exit code lands in the log |
 | Inputs | the IBM AML dataset; **session A's output** (`models/isolated`, 96 cells) |
 | Cells evaluated | `t100_s0`, `t100_s1`, `t100_s2`, `t075_s0`, `t075_s1`, `t075_s2` |
-| Expected runtime | **4.2-5.1 h** (42-51 min a cell), plus ~1 min of pre-flight |
+| Expected runtime | **4.2-5.1 h** (42-51 min a cell), plus **~3-5 min** of pre-flight - `b2` builds the pipeline once (~30s) and `c`/`d2` load 96 and 48 boosters |
 | Expected exit code | **3**, and the reason is pre-registered below |
 | Writes | `evaluate_fedavg.{md,json}` and `phase4_fedavg_{institutions,ceilings,taus,summary,pooled,union,outcomes}.csv`, with per-cell CSVs staged under `evaluate_fedavg_cells/` |
 | Training | **none**. `evaluate-fedavg` never trains; it loads A's boosters |
@@ -3139,7 +3139,7 @@ Checked in `e` before the long cell and again in `g` after it:
 
 | Signal | Expected | Why it is the thing to watch |
 |---|---|---|
-| ceilings | **identical to 4.1's**, all 48 rows | averaging scores cannot change what an institution can see; if a ceiling moves, 4.2 is not a scoring contrast and no difference may be reported |
+| ceilings | **identical to 4.1's**, all **576** rows (48 institution-cells x 12 split/subset pairs) | averaging scores cannot change what an institution can see; if a ceiling moves, 4.2 is not a scoring contrast and no difference may be reported |
 | exclusions | **exactly 2**: `t100_s0`/0 and `t100_s2`/2 | reason (D) `VAL_UNREACHABLE` is oracle-driven, so it must recur. Exit 0 would mean it did not |
 | `participating()` | **8 of 8** in every cell | a mean over fewer than eight is not the condition |
 | identity check | the 8-copy mean equals one booster's own scores, bit for bit | pins the averaging and the shared featurisation (`b2`) |
