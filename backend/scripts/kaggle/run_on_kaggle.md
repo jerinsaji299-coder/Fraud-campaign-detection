@@ -3655,6 +3655,27 @@ end: `b2` now asserts the **compute path is byte-identical to D1's clone**,
 and `h` runs the comparison. There are still **no mutations** of a staged
 cell.
 
+**Eight of these twelve cells are committed files, as of 2026-11-30.** `c`,
+`d`, `d2`, `e`, `f`, `g`, `h` and `i` live in
+[`scripts/kaggle/d2/`](d2/) and each cell here is **one**
+`subprocess.run([...], check=True)` of one of them. Three reasons, in order
+of weight: a pasted cell cannot be reviewed or diffed, so a change to it
+leaves no trace; a pasted cell cannot be **run**, where `d2d_preflight.py`
+and `d2e_signals.py` are now executed against this checkout's committed
+artifacts by `tests/test_d2_cells.py`; and `check=True` **stops the
+session**, where IPython's `!python` prints a traceback and lets the next
+cell run anyway — which on this notebook would mean reading a comparison
+whose input check never passed. The same tests pin that no D2 cell uses `!`,
+that every file is invoked by exactly one cell, and that each file opens with
+the cell id it came from.
+
+**`a`, `b`, `b2` and `j` stay pasted, and that is not an oversight.** `a` is
+the dataset path and `b` **is** the clone, so neither can come from it; `b2`
+checks the clone's capabilities and hashes its compute path, and a check of
+the clone that runs from inside the clone it is checking is circular; `j`
+archives `/kaggle/working`, which is the session's own output rather than the
+repository's code.
+
 ### The compute path is pinned, not trusted
 
 D1 and D2 together produce the twelve cells the paired 4.2 − 4.1 comparison
@@ -3804,593 +3825,108 @@ print(f"mask-first and positional scatter OK: {int(mask.sum())} of "
 ```
 
 ```python
-# D2c - INPUT CHECK. A's 96 boosters, the 48 this session scores, AND D1's
-#       six staged cells - which are required, because D2 assembles the
-#       report over all twelve and without them it would publish six.
-import pathlib, shutil, subprocess, sys
-sys.path.insert(0, "/kaggle/temp/repo/backend/src")
-
-found = sorted(subprocess.run(
-    ["find", "/kaggle/input", "-maxdepth", "6", "-type", "d",
-     "-path", "*/models/isolated"],
-    capture_output=True, text=True, check=True).stdout.split())
-print("isolated model trees found:", found)
-assert found, "no models/isolated under /kaggle/input - attach session A's output"
-
-dest = pathlib.Path("/kaggle/working/models/isolated")
-dest.mkdir(parents=True, exist_ok=True)
-for tree in found:
-    for cell in sorted(pathlib.Path(tree).iterdir()):
-        if not (dest / cell.name).exists():
-            shutil.copytree(cell, dest / cell.name)
-cells = sorted(d for d in dest.iterdir() if d.is_dir())
-REQUIRED = ("xgb_model.json", "feature_spec.json", "model_meta.json")
-broken = [
-    c.name for c in cells
-    if not (c / "untrained.json").exists()
-    and any(not (c / n).exists() or (c / n).stat().st_size == 0 for n in REQUIRED)
-]
-print(f"{len(cells)} institution-cells, {len(broken)} broken")
-assert len(cells) == 96, f"expected 96, found {len(cells)}"
-assert not broken, f"{len(broken)} booster(s) incomplete - re-run session A"
-
-# the 48 this session scores: 2 targets x 3 seeds x 8 institutions. Every one
-# must be trained, because the average is over all eight and
-# `participating()` silently drops an untrained institution.
-from fraudcamp.models import xgb_baseline
-from fraudcamp.federation import isolated
-loaded = 0
-for target in (0.5, 0.25):
-    for seed in (0, 1, 2):
-        for i in range(8):
-            name = isolated.cell_name(target, seed, i)
-            directory = dest / name
-            assert not (directory / "untrained.json").exists(), (
-                f"{name} is UNTRAINED - the fedavg mean would be over fewer "
-                "than eight boosters in that cell, a different condition")
-            model = xgb_baseline.TrainedBaseline.load(directory)
-            assert model.lookback_h == 48, (name, model.lookback_h)
-            assert len(model.feature_names) == 66, (name, len(model.feature_names))
-            loaded += 1
-print(f"loaded all {loaded} boosters for targets 0.50 and 0.25, L = 48, "
-      "66 features")
-
-# D1's six cells, staged so `evaluate-fedavg` reloads rather than re-runs them
-staged_dir = pathlib.Path("/kaggle/working/evaluate_fedavg_cells")
-staged_dir.mkdir(parents=True, exist_ok=True)
-incoming = sorted(subprocess.run(
-    ["find", "/kaggle/input", "-maxdepth", "6", "-type", "d",
-     "-name", "evaluate_fedavg_cells"],
-    capture_output=True, text=True, check=True).stdout.split())
-print("D1 cell trees found:", incoming)
-assert incoming, (
-    "no evaluate_fedavg_cells under /kaggle/input - attach session D1's "
-    "output. Without it this session would assemble a report over six cells "
-    "and call it twelve.")
-for tree in incoming:
-    for f in sorted(pathlib.Path(tree).glob("*.csv")):
-        if not (staged_dir / f.name).exists():
-            shutil.copy2(f, staged_dir / f.name)
-
-SUFFIXES = ("institutions", "ceilings", "taus", "summary", "pooled", "union",
-            "outcomes")
-expected = [f"fedavg_{isolated.cell_name(t, s)}" for t in (1.0, 0.75)
-            for s in (0, 1, 2)]
-missing = [f"{stem}_{suffix}.csv" for stem in expected for suffix in SUFFIXES
-           if not (staged_dir / f"{stem}_{suffix}.csv").exists()]
-print(f"D1 cells staged: {len(expected)} expected, {len(missing)} file(s) missing")
-assert not missing, f"D1's output is incomplete: {missing[:8]}"
-
-staged = sorted(p.name.replace("_summary.csv", "")
-                for p in staged_dir.glob("*_summary.csv"))
-print("staged cells:", staged)
-assert staged == sorted(expected), (
-    "the staged set is not exactly D1's six cells. Extra cells would be "
-    "reloaded instead of evaluated, and this session must evaluate its own "
-    "six for real", staged)
-
-# 4.1's arm, from the COMMITTED twelve-cell report - not from a re-run
-REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
-OUT = pathlib.Path("/kaggle/working")
-for suffix in ("summary", "union"):
-    src = REF / f"phase4_isolated_{suffix}.csv"
-    assert src.exists(), f"{src} missing from the clone"
-    shutil.copy2(src, OUT / f"phase4_isolated_{suffix}.csv")
-    print(f"isolated arm: copied committed phase4_isolated_{suffix}.csv")
+# D2c - INPUT CHECK: A's 96 boosters, the 48 this session scores, and D1's
+#       six staged cells, which are required because D2 assembles over all
+#       twelve.
+#
+#       Committed as scripts/kaggle/d2/d2c_inputs.py on 2026-11-30:
+#       reviewable, diffable and testable instead of pasted. check=True is
+#       the point - a failing script STOPS the session, where `!python`
+#       prints a traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/d2/d2c_inputs.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
 ```
 
 ```python
-# D2d - PRE-FLIGHT. D1d verbatim: the frozen scope, then 4.2's own three.
-#       The floor block is D1d's, and D2 has not run, so unlike D1d it is
-#       the only form this cell has ever had.
-import pandas as pd, pathlib, sys
-sys.path.insert(0, "/kaggle/temp/repo/backend/src")
-REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
-from fraudcamp import constants, evaluation
-from fraudcamp.federation import compare, fedavg, isolated
-
-assert constants.PHASE4_SEEDS == [0, 1, 2]
-assert constants.PHASE4_LOOKBACK_H == 48
-assert constants.K_INSTITUTIONS == 8
-assert constants.VISIBILITY_TARGETS == [1.0, 0.75, 0.5, 0.25]
-grid = evaluation.MODEL_TAU_GRID
-assert len(grid) == 22, len(grid)
-assert grid[0] == 0.05, ("the grid FLOOR has moved; D1's six cells and 4.1's "
-                         "twelve were selected on a 22-point grid", grid[0])
-assert grid[1] == 0.1
-assert grid[-1] == 0.9999999 and 1.0 not in grid
-assert isolated.F1_DEGENERATE_EPSILON == 0.01, isolated.F1_DEGENERATE_EPSILON
-points = [p["operating_point"] for p in isolated.operating_points()]
-assert points == ["f1", "per_inst_10", "per_inst_50", "per_inst_100",
-                  "total_10", "total_50", "total_100"], points
-primary = [p["operating_point"] for p in isolated.operating_points() if p["primary"]]
-assert primary == ["f1", "total_10"], primary
-
-assert fedavg.CONDITION == "fedavg"
-assert compare.PER_INSTITUTION_CONDITIONS[0] == isolated.CONDITION
-# THE FLOOR IS TWO CAMPAIGNS, rendered from each row's own denominator.
-# Corrected 2026-11-30: it was the constant 2/56, which is two campaigns on
-# test/all and 0.07 to 2.71 campaigns on the other eleven (eval_split,
-# test_subset) slices. Pin the QUANTITY and the FUNCTION, not a number.
-assert compare.FLOOR_CAMPAIGNS == 2, (
-    "the decision threshold moved. It is TWO CAMPAIGNS - twice the metric's "
-    "resolution - and it is what 'works' is judged against",
-    compare.FLOOR_CAMPAIGNS)
-assert compare.FLOOR_DENOMINATOR == {
-    "campaign_recall": ("n_campaigns",),
-    "recall_relative_to_ceiling": ("n_campaigns", "oracle_recall"),
-}, compare.FLOOR_DENOMINATOR
-# on the headline slice it is still exactly the 0.0357 the proposal named
-headline_floor = compare.resolution_floor("campaign_recall", n_campaigns=56)
-assert abs(headline_floor - 2 / 56) < 1e-12, headline_floor
-assert round(headline_floor * 56) == 2, (
-    "the threshold is no longer two campaigns", headline_floor * 56)
-# and two campaigns on EVERY slice. The denominators come from 4.1's
-# committed rows, not from a table typed here - a table could carry the same
-# mistake the constant did.
-iso = pd.read_csv(REF / "phase4_isolated_summary.csv")
-iso_defined = iso[iso.defined.astype(str).str.lower().eq("true")]
-denominators = sorted({int(n) for n in iso_defined.n_campaigns.dropna() if n > 0})
-assert len(denominators) >= 10, (
-    "4.1 wrote fewer distinct campaign counts than the slices that exist, so "
-    "this file is not the full grid and the floor is unverified", denominators)
-for n in denominators:
-    assert round(
-        compare.resolution_floor("campaign_recall", n_campaigns=n) * n) == 2, n
-# A floor that is not BELOW what the slice can express cannot be cleared, so
-# such a row is UNDECIDABLE and carries no verdict - never "below the floor",
-# which would be true whatever any arm did. Pin which denominators that is,
-# again from the data: it is exactly those holding <= 2 campaigns.
-assert compare.max_expressible_difference(
-    "campaign_recall", n_campaigns=56) == 1.0, "raw recall spans 0 to 1"
-undecidable = [
-    n for n in denominators
-    if not compare.resolution_floor("campaign_recall", n_campaigns=n)
-    < compare.max_expressible_difference("campaign_recall", n_campaigns=n)
-]
-assert undecidable == [n for n in denominators if n <= 2], (
-    "the undecidable denominators are no longer the slices holding two "
-    "campaigns or fewer", undecidable)
-# and the relative metric's range is NOT 1.0: it is 1 / oracle_recall, above
-# 1 wherever the oracle misses something, because the ratio is not bounded by
-# 1 off the oracle_reachable subset. So a relative floor above 1.0 is still
-# clearable, and testing against a flat 1.0 would call it undecidable.
-thin = dict(n_campaigns=22, oracle_recall=1.65 / 22)   # val/fully_observed
-assert compare.resolution_floor("recall_relative_to_ceiling", **thin) > 1.0
-assert abs(compare.max_expressible_difference(
-    "recall_relative_to_ceiling", **thin) - 22 / 1.65) < 1e-9
-assert compare.resolution_floor("recall_relative_to_ceiling", **thin) \
-    < compare.max_expressible_difference("recall_relative_to_ceiling", **thin)
-print(f"floor: {compare.FLOOR_CAMPAIGNS} campaigns, and two on each of "
-      f"{len(denominators)} denominators {denominators[0]}-{denominators[-1]}"
-      f"; {headline_floor:.7f} on test/all, which is what the proposal named")
-print(f"undecidable denominators (floor is the whole slice): {undecidable}")
-# the relative floor is two ORACLE-REACHABLE campaigns, and on the headline
-# slice 4.1's own ceiling makes that exactly the 0.04 the proposal named
-relative_floor = compare.resolution_floor(
-    "recall_relative_to_ceiling", n_campaigns=56, oracle_recall=50 / 56)
-assert abs(relative_floor - 0.04) < 1e-12, relative_floor
-assert compare.CONTRASTS[0]["name"] == "fedavg - isolated", (
-    "the primary contrast must be first in the report", compare.CONTRASTS[0])
-assert compare.METRICS == ("campaign_recall", "recall_relative_to_ceiling")
-print(f"scope OK. grid floor {grid[0]}, top {grid[-1]}, {len(grid)} points")
-print("primary points:", primary, " primary contrast:", compare.CONTRASTS[0]["name"])
-print(f"on test/all: raw floor {headline_floor:.7f}, relative floor "
-      f"{relative_floor:.7f} - the two numbers the proposal pre-registered")
+# D2d - PRE-FLIGHT: the frozen scope, 4.2's three adds, and the resolution
+#       floor pinned as a function against the clone's own committed
+#       denominators.
+#
+#       Committed as scripts/kaggle/d2/d2d_preflight.py on 2026-11-30:
+#       reviewable, diffable and testable instead of pasted. check=True is
+#       the point - a failing script STOPS the session, where `!python`
+#       prints a traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/d2/d2d_preflight.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
 ```
 
 ```python
-# D2d2 - HARD STOP on the featurisation path, and a REPORT if it fires.
-#        D1d2 with the targets changed. Same reasons: the fallback is
-#        bit-identical, its full-data cost is unquantified (see D1d2, revised
-#        2026-11-30), and a firing is a finding about fragmentation rather
-#        than a scheduling event.
-import pathlib, sys
-sys.path.insert(0, "/kaggle/temp/repo/backend/src")
-from fraudcamp import features
-from fraudcamp.federation import isolated
-from fraudcamp.models import xgb_baseline
-
-dest = pathlib.Path("/kaggle/working/models/isolated")
-VOCABS = ("payment_currencies", "receiving_currencies", "payment_formats")
-reports = {}
-
-for target in (0.5, 0.25):
-    for seed in (0, 1, 2):
-        name = "t%03d_s%d" % (round(target * 100), seed)
-        specs = {
-            i: xgb_baseline.TrainedBaseline.load(
-                dest / isolated.cell_name(target, seed, i)).spec
-            for i in range(8)
-        }
-        agree = features.vocabularies_agree(list(specs.values()))
-        sizes = sorted({tuple(len(getattr(s, v)) for v in VOCABS)
-                        for s in specs.values()})
-        print(f"  {name}: vocabularies_agree={agree}  "
-              f"(payment, receiving, formats) sizes {sizes}")
-        if agree:
-            continue
-
-        lines = []
-        for vocab in VOCABS:
-            per = {i: set(getattr(s, vocab)) for i, s in specs.items()}
-            union = set().union(*per.values())
-            common = set.intersection(*per.values())
-            if union == common:
-                lines.append(f"    {vocab}: AGREES ({len(union)} values)")
-                continue
-            lines.append(
-                f"    {vocab}: {len(union)} values across the panel, "
-                f"{len(common)} in every view. "
-                f"CONTESTED: {sorted(union - common)}"
-            )
-            for i in sorted(per):
-                others = set().union(*(per[j] for j in per if j != i))
-                missing = sorted(union - per[i])
-                unique = sorted(per[i] - others)
-                if not missing and not unique:
-                    continue
-                lines.append(
-                    f"      institution {i}: holds {len(per[i])} of "
-                    f"{len(union)}"
-                    + (f"; MISSING {missing}" if missing else "")
-                    + (f"; SOLE HOLDER of {unique}" if unique else "")
-                )
-        reports[name] = "\n".join(lines)
-        print("\n".join(lines))
-
-if reports:
-    detail = "\n".join(f"  {name}:\n{body}" for name, body in reports.items())
-    names = ", ".join(sorted(reports))
-    raise AssertionError(f"""STOP - the featurisation fast path is NOT available.
-
-{len(reports)} of the 6 cells this session must evaluate fall back: {names}.
-
-WHAT DISAGREED (this is the finding, not the delay):
-{detail}
-
-An institution missing a currency or payment format means its view never
-contains a transaction carrying that value. On the 1% sample every view at
-every target held all 15 payment currencies, all 15 receiving currencies
-and all 7 payment formats, so a disagreement here is a full-data property
-the sample could not show, and it belongs in the record before anything is
-re-run.
-
-NOTE for D2 specifically: D1 passed this check on its six cells, so a
-firing here means the disagreement is confined to targets 0.50 or 0.25 -
-which is itself the finding, since lower targets spread a campaign's edges
-across more institutions.
-
-COST AT FULL SCALE: UNQUANTIFIED, and deliberately no longer quoted. The
-1% sample measured the fallback at 1.49-1.64x a cell on 2026-11-28. D1 then
-measured the FAST path on full data at 1.302-1.528x isolated - inside that
-same range - so the sample's ratios do not transfer and neither does the
-gap between its two paths. The numbers would still be bit-identical; only
-the clock changes, by an amount nothing at this scale has measured.
-THE ONLY INDICATION AVAILABLE, stated as one: the sample's own fast ->
-fallback multiplier is ~1.45x, and applied to D1's measured 6.39 h that
-puts six fallback cells near 9.3 h, ~2.2 h inside the 12 h limit rather
-than the ~4.5 h recorded on 2026-11-29. That multiplier is the same kind
-of cross-scale borrow that has just failed once, so it is an indication
-and not a budget.
-Decide deliberately: record the fragmentation above, then either re-run
-accepting an unmeasured slowdown or split for margin.""")
-print("\nfast path available in all six cells: the re-derived estimate holds")
+# D2d2 - HARD STOP on the featurisation path, with the fragmentation
+#        report if it fires.
+#
+#        Committed as scripts/kaggle/d2/d2d2_featurisation.py on
+#        2026-11-30: reviewable, diffable and testable instead of pasted.
+#        check=True is the point - a failing script STOPS the session,
+#        where `!python` prints a traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/d2/d2d2_featurisation.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
 ```
 
 ```python
-# D2e - the pre-registered signals and the COMPARISON SPECIFICATION, printed
-#       before anything long runs. The presentation is fixed here so it
-#       cannot be chosen once the direction of the difference is known.
-import pandas as pd, pathlib, sys
-sys.path.insert(0, "/kaggle/temp/repo/backend/src")
-from fraudcamp.federation import compare, isolated
-REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
-
-iso_taus = pd.read_csv(REF / "phase4_isolated_taus.csv")
-f1 = iso_taus[iso_taus.operating_point == "f1"]
-undef = f1[~f1.defined.astype(str).str.lower().eq("true")]
-print("4.1's two exclusions over all twelve cells, which MUST recur in 4.2:")
-print(undef[["visibility_target", "seed", "institution"]].to_string(index=False))
-print("\n4.1's degenerate F1 curves by cell (4.2's MAY differ):")
-for (t, s), g in f1.groupby(["visibility_target", "seed"]):
-    n = int(g.f1_degenerate.astype(str).str.lower().eq("true").sum())
-    if n:
-        print("  t%03d_s%d: %d of %d" % (round(float(t) * 100), int(s), n, len(g)))
-
-# Recomputed here rather than carried over from D2d, so this cell states the
-# floor it is specifying even if it is re-run on its own.
-headline_floor = compare.resolution_floor("campaign_recall", n_campaigns=56)
-relative_floor = compare.resolution_floor(
-    "recall_relative_to_ceiling", n_campaigns=56, oracle_recall=50 / 56)
-
-print(f"""
-THE COMPARISON, FIXED BEFORE THE NUMBERS EXIST
-----------------------------------------------
-`compare-conditions` emits four files, in this order:
-  1. phase4_compare.csv          every summarised difference row
-  2. phase4_compare_headline.csv the primary-point view
-  3. phase4_compare.json         checks, provenance, skipped contrasts
-  4. phase4_compare.md           the report
-
-Row order in phase4_compare.csv is fixed by the code, not chosen:
-  contrast (CONTRASTS order, "fedavg - isolated" FIRST)
-    -> unit (per_institution, then union)
-      -> metric {compare.METRICS}
-        -> group (visibility_target, seed, operating_point, eval_split,
-                  test_subset), ascending
-
-With only 4.1 and 4.2 present, ONE contrast is computed - "fedavg - isolated"
-- and the other four in CONTRASTS are listed under `skipped` with reason
-"one arm not present". They are not silently absent.
-
-PAIRING, per (visibility_target, seed, institution, operating_point,
-eval_split, test_subset) for the per-institution unit, and the same without
-`institution` for the union.
-
-A cell ABSENT on one side raises NonIdenticalCells and the command exits 4.
-That is a stop condition: an absent cell means a run did not cover it.
-
-A cell PRESENT BUT UNDEFINED - the grid-edge policy, or no affordable budget
-- is dropped on BOTH sides by the inner merge, never kept one-sided. Because
-both arms exclude the same institutions (reason (D) is oracle-driven), the
-drops are symmetric, so `pairs_dropped_undefined_on_one_side` should be 0 and
-the exclusions show up instead as n_pairs = 7 rather than 8 in the affected
-`f1` groups.
-
-EXPECTED COUNTS, derivable now:
-  cells_in_grid, per_institution = 12 x 8 x 7 x 12 = 8064
-  pairs_compared, per_institution = 8064 - 2 x 12 = 8040
-  cells_in_grid = pairs_compared, union = 12 x 7 x 12 = 1008
-  pairs_dropped_undefined_on_one_side = 0 for both units
-
-EACH DIFFERENCE IS SUMMARISED BY: n_pairs, mean, median, min, max,
-n_positive / n_zero / n_negative, the degenerate counts on each side, both
-arms' means, resolution_floor, max_expressible_difference, floor_decidable
-and below_resolution_floor. NO standard error and NO t-statistic across
-institutions - they are not exchangeable.
-
-THE FLOOR IS {compare.FLOOR_CAMPAIGNS} CAMPAIGNS, computed from each row's
-own denominator: 2/n_campaigns raw, 2/(n_campaigns x ceiling_i) relative. On
-this session's headline slice that comes to {headline_floor:.7f} raw and
-{relative_floor:.7f} relative - the two numbers the proposal named.
-
-  A CORRECTION, NOT A RE-SPECIFICATION, made 2026-11-30 before any 4.2 number
-  existed. The pre-registered quantity is "two campaigns, twice the metric's
-  resolution". 0.0357 was that quantity computed at a denominator of 56 and
-  then applied to slices whose denominators run 2 to 76. The definition is
-  unchanged; its rendering outside test/all was wrong.
-  THE HEADLINE SLICE IS NUMERICALLY UNCHANGED - test/all holds 56 campaigns,
-    so the fix returns 2/56 there. Every number this session reports as its
-    headline is judged against the same floor it would have been before.
-  AND WHERE THE FLOOR IS THE WHOLE SLICE, THE ROW IS UNDECIDABLE, not below
-    the floor: stress/fully_observed holds 2 campaigns, so 2 campaigns is the
-    largest difference it can express and every difference there would be
-    flagged whatever 4.2 did. Those rows carry floor_decidable false, a
-    floor_undecidable_reason, and below_resolution_floor NULL - no verdict
-    rather than one that cannot be wrong. EXPECT EXACTLY 168 OF THEM: 84
-    per-institution groups and 84 union rows (12 cells x 7 points), all
-    campaign_recall, all on stress/fully_observed; 0 for
-    recall_relative_to_ceiling, which has no rows there at all because that
-    slice's oracle ceiling is 0. Every below-floor count in the report is out
-    of the DECIDABLE rows and says so in floor_decision_counts.denominator.
-  DIRECTION ELSEWHERE: stricter in NINE of the twelve slices, LOOSER in TWO -
-    stress/all and stress/no_shared_accounts, which hold 76 campaigns, where
-    the old constant was worth 2.71 campaigns and the floor is now 2.00.
-  WHAT IT CORRECTS: under the old constant a uniform ONE-campaign move cleared
-    the bar in 588 of 1,008 per-institution groups, and a uniform 2.5-campaign
-    move was flagged in 168. Both are now what they should be: over the 924
-    DECIDABLE groups a one-campaign move is flagged in all 924 and a
-    2.5-campaign move in none.
-  WHERE IT CANNOT BE CLEARED the test is the floor against the slice's OWN
-    range, not against 1.0. For campaign_recall the range is 1.0 on every row,
-    so the floor is unclearable exactly where a slice holds <= 2 campaigns.
-    For recall_relative_to_ceiling the range is 1 / oracle_recall, which is
-    ABOVE 1 wherever the oracle misses something: 14 val/fully_observed groups
-    carry a relative floor above 1.0 and are still decidable, that floor being
-    2 campaigns of the 22 they hold. A floor above 1.0 means unclearable only
-    on oracle_reachable, whose ceiling is 1.0 by construction. Measured on
-    4.1's rows: 0 undecidable relative groups, 84 raw.
-
-THE HEADLINE TABLE is phase4_compare_headline.csv, which `compare.headline()`
-defines as: operating_point in {isolated.PRIMARY_POINTS}, eval_split "test",
-test_subset "all", metric "recall_relative_to_ceiling", sorted by contrast,
-unit, visibility_target DESCENDING, seed ascending.
-
-A DEVIATION FROM THE PROPOSAL, recorded 2026-11-30 while D1 was still
-running and therefore before any 4.2 number existed. The proposal named the
-headline as campaign recall; the headline here is RELATIVE recall. Kept on
-the merits, not because the code does it: each arm is measured against its
-OWN oracle ceiling, and the ceilings differ across institutions BY
-CONSTRUCTION of the visibility targets, so a raw difference is not
-comparable between institutions in the way a relative one is.
-
-CONSEQUENCE, which is why raw is quoted beside it: both arms share every
-ceiling, so delta-relative = delta-raw / ceiling_i and a MEAN over
-institutions of delta-relative is a ceiling-WEIGHTED mean of delta-raw,
-up-weighting the lowest ceilings. The spread that bounds it is the
-WITHIN-GROUP one, since the mean is over the eight institutions of one
-(target, seed, point, split, subset) group: at most 2.67x at target 1.0,
-falling to 1.27-1.67x at 0.25. It does not favour the hub - on the total_10
-rows alone, where all eight have three rows and neither F1 exclusion
-applies, institution 0's target-1.0 mean ceiling 0.1667 is BELOW the 0.1882
-panel mean. ACROSS targets the factor is 2.28x, which is why nothing pooled
-over targets is a headline. The union unit is immune, being one pooled
-ratio.
-
-So a POSITIVE result at target 1.0 reads conservatively from the RAW column,
-and the pre-registered framing - "compensates for starvation", not "works" -
-applies to both columns.
-""")
+# D2e - the pre-registered signals and the COMPARISON SPECIFICATION,
+#       printed BEFORE the six hours start.
+#
+#       Committed as scripts/kaggle/d2/d2e_signals.py on 2026-11-30:
+#       reviewable, diffable and testable instead of pasted. check=True is
+#       the point - a failing script STOPS the session, where `!python`
+#       prints a traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/d2/d2e_signals.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
 ```
 
 ```python
-# D2f - D2's six cells, then the report over all twelve. A plain
-#       `evaluate-fedavg` with no --targets: the six staged D1 cells are
-#       RELOADED and this session evaluates the six that are missing. Exit 3
-#       is expected, because the report carries D1's two exclusions.
-import subprocess
-code = subprocess.run(
-    ["python", "scripts/kaggle/kaggle_runner.py", "evaluate-fedavg",
-     "--config", "configs/kaggle.yaml"],
-    cwd="/kaggle/temp/repo/backend",
-).returncode
-print("evaluate-fedavg exit code:", code)
+# D2f - D2's six cells, then the report over all twelve. Exit 3 is pre-
+#       registered and the file stops on anything else.
+#
+#       Committed as scripts/kaggle/d2/d2f_cells.py on 2026-11-30:
+#       reviewable, diffable and testable instead of pasted. check=True is
+#       the point - a failing script STOPS the session, where `!python`
+#       prints a traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/d2/d2f_cells.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
 ```
 
 ```python
-# D2g - soundness of the twelve-cell fedavg report, before any difference is
-#       computed. The ceiling comparison comes first because it is the one
-#       that can invalidate everything.
-import pandas as pd, pathlib, sys
-sys.path.insert(0, "/kaggle/temp/repo/backend/src")
-REF = pathlib.Path("/kaggle/temp/repo/docs/reference")
-OUT = pathlib.Path("/kaggle/working")
-
-fed_ceil = pd.read_csv(OUT / "phase4_fedavg_ceilings.csv")
-iso_ceil = pd.read_csv(REF / "phase4_isolated_ceilings.csv")
-KEY = ["visibility_target", "seed", "institution", "eval_split", "test_subset"]
-merged = iso_ceil.merge(fed_ceil, on=KEY, suffixes=("_iso", "_fed"))
-moved = merged[(merged.oracle_recall_iso - merged.oracle_recall_fed).abs() > 1e-12]
-print(f"ceiling rows compared: {len(merged)}   moved: {len(moved)}")
-# all twelve cells: 12 x 8 institutions x 12 (split, subset) pairs
-assert len(merged) == 1152, (
-    "the ceiling join did not cover all twelve cells exactly", len(merged))
-assert len(moved) == 0, (
-    "A CEILING MOVED between 4.1 and 4.2. Averaging scores cannot change what "
-    "an institution can see, so this is a mis-specification: do not run the "
-    "comparison and do not report any difference.\n"
-    + moved[KEY + ["oracle_recall_iso", "oracle_recall_fed"]].to_string()
-)
-print("every ceiling identical to 4.1's, over all twelve cells")
-
-# this session's own six, isolated from the reloaded ones
-mine = merged[merged.visibility_target.isin([0.5, 0.25])]
-print(f"of which D2 evaluated: {len(mine)} rows (expect 576)")
-assert len(mine) == 576, len(mine)
-
-fed_taus = pd.read_csv(OUT / "phase4_fedavg_taus.csv")
-assert len(fed_taus) == 672, ("expected 96 institution-cells x 7 points",
-                              len(fed_taus))
-f1 = fed_taus[fed_taus.operating_point == "f1"]
-assert len(f1) == 96, len(f1)
-undef = f1[~f1.defined.astype(str).str.lower().eq("true")]
-got = sorted("t%03d_s%d/%d" % (round(float(t) * 100), int(s), int(i))
-             for t, s, i in zip(undef.visibility_target, undef.seed,
-                                undef.institution))
-print("\nexclusions over all twelve:", got)
-assert got == ["t100_s0/0", "t100_s2/2"], (
-    "the exclusion set changed. Reason (D) VAL_UNREACHABLE is oracle-driven, "
-    "so it must be exactly 4.1's two", got)
-reasons = sorted(set(undef.undefined_reason.astype(object).fillna("").astype(str)))
-assert len(reasons) == 1 and "reachable on validation" in reasons[0], reasons
-print("both exclusions recurred, worded as the validation-ceiling case")
-
-print("\ndegenerate F1 curves, 4.2 against 4.1's (2, 1, 2 at target 1.0; 0 "
-      "elsewhere):")
-iso_f1 = pd.read_csv(REF / "phase4_isolated_taus.csv")
-iso_f1 = iso_f1[iso_f1.operating_point == "f1"]
-for (t, s), g in f1.groupby(["visibility_target", "seed"]):
-    o = iso_f1[(iso_f1.visibility_target == t) & (iso_f1.seed == s)]
-    n_fed = int(g.f1_degenerate.astype(str).str.lower().eq("true").sum())
-    n_iso = int(o.f1_degenerate.astype(str).str.lower().eq("true").sum())
-    mark = "  <-- changed" if n_fed != n_iso else ""
-    print("  t%03d_s%d: 4.2 %d of %d, 4.1 %d of %d%s" % (
-        round(float(t) * 100), int(s), n_fed, len(g), n_iso, len(o), mark))
-
-assert int(f1.f1_best_value.isna().sum()) == 0, (
-    "an institution-cell has no f1_best_value", int(f1.f1_best_value.isna().sum()))
-print("\nno f1_best_value gaps in the 96")
+# D2g - soundness of the twelve-cell report, before any difference is
+#       computed.
+#
+#       Committed as scripts/kaggle/d2/d2g_soundness.py on 2026-11-30:
+#       reviewable, diffable and testable instead of pasted. check=True is
+#       the point - a failing script STOPS the session, where `!python`
+#       prints a traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/d2/d2g_soundness.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
 ```
 
 ```python
-# D2h - THE COMPARISON. The first and only place a 4.2 - 4.1 difference is
-#       computed. Exit 4 means a pairing rule was violated, which is a stop
-#       condition and not a bad number.
-import subprocess
-code = subprocess.run(
-    ["python", "scripts/kaggle/kaggle_runner.py", "compare-conditions",
-     "--config", "configs/kaggle.yaml"],
-    cwd="/kaggle/temp/repo/backend",
-).returncode
-print("compare-conditions exit code:", code)
-assert code == 0, (
-    "compare-conditions did not exit 0. Exit 4 means a pairing rule was "
-    "violated - read the STOPPING line above and find the run that did not "
-    "finish. Do NOT relax the rule.")
+# D2h - THE COMPARISON - the first and only place a 4.2 - 4.1 difference
+#       is computed.
+#
+#       Committed as scripts/kaggle/d2/d2h_compare.py on 2026-11-30:
+#       reviewable, diffable and testable instead of pasted. check=True is
+#       the point - a failing script STOPS the session, where `!python`
+#       prints a traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/d2/d2h_compare.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
 ```
 
 ```python
 # D2i - the headline, and the provenance that says how much it rests on.
-import json, pandas as pd, pathlib
-OUT = pathlib.Path("/kaggle/working")
-pd.set_option("display.width", 200)
-
-prov = json.loads((OUT / "phase4_compare.json").read_text(encoding="utf-8"))
-print("=== provenance, against the counts D2e pre-registered ===")
-for row in prov.get("provenance", []):
-    print(f"  {row['contrast']} [{row['unit']}]: cells_in_grid "
-          f"{row['cells_in_grid']}, pairs_compared {row['pairs_compared']}, "
-          f"dropped_undefined_one_side "
-          f"{row['pairs_dropped_undefined_on_one_side']}")
-print("\n=== checks that must hold before any difference is read ===")
-print(json.dumps(prov.get("checks", {}), indent=2)[:1200])
-print("\n=== contrasts skipped, listed rather than absent ===")
-for row in prov.get("skipped", []):
-    print(f"  {row['name']}: {row['reason']}")
-
-head = pd.read_csv(OUT / "phase4_compare_headline.csv")
-cols = ["contrast", "unit", "visibility_target", "seed", "operating_point",
-        "n_pairs", "mean_difference", "median_difference", "min_difference",
-        "max_difference", "n_positive", "n_zero", "n_negative",
-        "baseline_mean", "treatment_mean", "resolution_floor",
-        "max_expressible_difference", "floor_decidable",
-        "below_resolution_floor"]
-print("\n=== THE HEADLINE: relative recall, test, subset all, primary points ===")
-print(head[[c for c in cols if c in head.columns]].to_string(index=False))
-
-full = pd.read_csv(OUT / "phase4_compare.csv")
-raw = full[(full.metric == "campaign_recall")
-           & (full.eval_split == "test") & (full.test_subset == "all")
-           & (full.operating_point.isin(["f1", "total_10"]))]
-print("\n=== BESIDE IT: raw campaign recall, same points, 2-campaign floor "
-      "which is 2/56 on this slice ===")
-print(raw[[c for c in cols if c in raw.columns]].to_string(index=False))
-
-print("""
-READ IT THE WAY THE PROPOSAL SAYS, NOT THE WAY THE NUMBERS SUGGEST:
-  * per target, never pooled over targets;
-  * total_10 is the volume-matched point; f1 carries a price that moves
-    5.2-54.4x across targets, so f1 is read within a target only;
-  * a difference flagged below_resolution_floor is not an effect - the floor
-    is two campaigns, and resolution_floor on the row says what two came to;
-  * a row with floor_decidable false is UNDECIDABLE, not an effect and not an
-    absence of one: its slice cannot express a two-campaign difference at all,
-    so it belongs in neither count. Read floor_undecidable_reason, and do not
-    report "no effect on stress/fully_observed";
-  * if the benefit concentrates at target 1.0, the claim is "score averaging
-    compensates for starvation", not "score averaging works".
-""")
+#
+#       Committed as scripts/kaggle/d2/d2i_headline.py on 2026-11-30:
+#       reviewable, diffable and testable instead of pasted. check=True is
+#       the point - a failing script STOPS the session, where `!python`
+#       prints a traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/d2/d2i_headline.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
 ```
 
 ```python

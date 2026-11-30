@@ -2694,6 +2694,7 @@ one in either observed case — which is why the reason is
 | `federation/isolated.py` | the condition: the masking scorer, per-institution training, the per-institution oracle ceiling, the union (outcomes, and the deduplicating cluster pass), the two pooled means, the seven operating points, and `run_cell`, which both runners call so the local and Kaggle reports come from one code path |
 | `constants.PHASE4_SEEDS`, `constants.PHASE4_LOOKBACK_H` | the frozen scope **in code** — `[0, 1, 2]` and `48` — so a runner cannot drift from this README. `evaluate-isolated` refuses more than one lookback outright |
 | `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **471 passed, 25 skipped** |
+| `tests/test_d2_cells.py` | **14 tests** over the eight D2 cells that became files on 2026-11-30: each notebook cell is **one** `subprocess.run([...], check=True)` of one committed file and nothing more, no D2 cell uses IPython's `!python` (which does not raise on a nonzero exit), the files and the cells agree one-to-one, every file opens with the cell id it came from, `a` / `b` / `b2` / `j` are still pasted on purpose — and `d2d_preflight.py` and `d2e_signals.py` are **executed against this checkout's committed artifacts**, which is the thing a pasted cell could never offer |
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
@@ -5340,6 +5341,20 @@ copied from the **committed** twelve-cell report rather than re-run, so the
 comparison uses exactly the published 4.1 numbers. Its own `g` checks all
 **1,152** ceiling rows.
 
+**Eight of D2's twelve cells are committed files, as of 2026-11-30** —
+`c`, `d`, `d2`, `e`, `f`, `g`, `h`, `i` under
+[`scripts/kaggle/d2/`](backend/scripts/kaggle/d2/) — and each notebook cell
+is one `subprocess.run([...], check=True)` of one of them. The reasons, in
+order of weight: a pasted cell leaves no diff, so a change to it is
+invisible; a pasted cell cannot be run, where `d2d_preflight.py` and
+`d2e_signals.py` now execute against this checkout's committed artifacts in
+`tests/test_d2_cells.py`; and `check=True` **stops the session**, where
+IPython's `!python` prints a traceback and lets the next cell run — which
+here would mean reading a comparison whose input check never passed. `a`,
+`b`, `b2` and `j` stay pasted deliberately: `a` is the dataset path and `b`
+**is** the clone, `b2` checks the clone and a check of the clone run from
+inside it is circular, and `j` archives the session's own output.
+
 One session would fit at the optimistic end and leave no margin at the
 pessimistic end, which is the trap to avoid rather than the risk to take. The
 4.1 lesson — the session that assembles should evaluate the fewest cells,
@@ -6125,6 +6140,20 @@ project-root/
                                   oracle-diagnose / make-sample / train / evaluate /
                                   gpu-check / gpu-probe-windows / train-gnn / evaluate-gnn /
                                   compare-models
+        d2/                       session D2's cells as files, not pasted text (2026-11-30).
+                                    The notebook runs each as one subprocess.run([...],
+                                    check=True), so a failure stops the session
+          paths.py                REPO / OUT / INPUT / REF, defaulting to the Kaggle paths the
+                                    cells used inline, overridable by PHASE4_* so a cell can be
+                                    run against a local checkout
+          d2c_inputs.py           A's 96 boosters, the 48 D2 scores, D1's six staged cells
+          d2d_preflight.py        the frozen scope, 4.2's three adds, the floor as a function
+          d2d2_featurisation.py   the fast-path hard stop and its fragmentation report
+          d2e_signals.py          the pre-registered signals and the comparison specification
+          d2f_cells.py            the six cells and the twelve-cell report; exit 3 expected
+          d2g_soundness.py        1,152 ceiling rows, the exclusion set, degeneracy
+          d2h_compare.py          compare-conditions - the only 4.2 - 4.1 difference
+          d2i_headline.py         the headline table and its provenance
     tests/
       conftest.py                 src/ on sys.path, the `mini_dataset` synthetic-dataset fixture, and
                                     the dependency guard: a package declared in requirements.txt but not
@@ -8000,6 +8029,41 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-30 (D2's cells are committed files, not pasted text)** — `c`,
+  `d`, `d2`, `e`, `f`, `g`, `h` and `i` moved into
+  `backend/scripts/kaggle/d2/`, 566 lines of pasted notebook Python replaced
+  by eight one-line invocations: `subprocess.run([sys.executable,
+  "scripts/kaggle/d2/<file>.py"], cwd=..., check=True)`. The bodies are the
+  cells' own, unchanged apart from the paths, which now come from
+  `d2/paths.py` (`REPO` / `OUT` / `INPUT` / `REF`, defaulting to the Kaggle
+  paths the cells carried inline and overridable by `PHASE4_*`).
+
+  **Why it is worth doing:** a pasted cell leaves no diff; a pasted cell
+  cannot be run — `d2d_preflight.py` and `d2e_signals.py` are now executed
+  against this checkout's committed artifacts by `tests/test_d2_cells.py`;
+  and `check=True` stops the session where `!python` prints a traceback and
+  lets the next cell run anyway, which on this notebook would mean reading a
+  comparison whose input check never passed. Two cells gained a real exit
+  decision in the move: `d2f_cells.py` accepts the pre-registered 0 or 3 from
+  `evaluate-fedavg` and **stops** on anything else, where the cell only
+  printed the code, and `d2h_compare.py` raises `SystemExit` rather than an
+  assertion so the message survives `-O`.
+
+  **`a`, `b`, `b2` and `j` stay pasted**, which the new tests pin as a
+  decision rather than an omission: `a` is the dataset path and `b` **is**
+  the clone, so neither can come from it; `b2` checks the clone's
+  capabilities and hashes its compute path, and a check of the clone that
+  runs from inside the clone is circular; `j` archives `/kaggle/working`.
+
+  **14 new tests** hold the migration: one checked invocation per cell and
+  nothing more in the notebook, no `!python` anywhere in D2, files and cells
+  agreeing one-to-one, each file opening with the cell id it came from, the
+  four pasted cells still pasted, and the two self-contained cells running
+  green. Backend **495 passed, 25 skipped**; the run sheet's 117 snippets
+  still parse. The `§5o` heading's anchor changed with its figure, so the one
+  inbound link was updated and a harness now checks the sheet's internal
+  anchors.
 
 - **2026-11-30 (the runtime calibration did not transfer, and D2's estimate
   is re-derived from D1)** — the plan took `fedavg / isolated` from the 1%
