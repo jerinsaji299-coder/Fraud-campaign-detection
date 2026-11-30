@@ -1831,10 +1831,269 @@ def assembly_path(checker: Checker) -> None:
     )
 
 
+def relative_floor_and_weighting(checker: Checker) -> None:
+    """The headline deviation's two measured consequences, over real rows.
+
+    Added 2026-11-30 with the deviation itself. The headline table is
+    relative recall rather than campaign recall, which was pre-registered,
+    and the argument for keeping it rests on two claims about numbers:
+    that the ceiling weighting the choice implies is bounded, and that the
+    flat 0.04 floor on the relative column is sub-resolution. Both are
+    quoted in README 4b. Neither is checkable by reading code - they are
+    properties of the committed 4.1 rows - so they are re-derived here.
+
+    The row set matters and is the thing that went wrong once while this
+    was being written: the institution-0 comparison first took 0.1667 from
+    the `total_10` rows and the panel mean 0.1910 from `f1` and `total_10`
+    together, which is two row sets in one sentence. The f1 point is
+    undefined in the two excluded institution-cells, so a mean that
+    includes it is over 46 rows at target 1.0 rather than 48, and no longer
+    balanced across institutions. Everything institution-level here is read
+    off `total_10` alone and says so.
+    """
+    summary = pd.read_csv(REFERENCE / "phase4_isolated_summary.csv")
+    union = pd.read_csv(REFERENCE / "phase4_isolated_union.csv")
+    src = "phase4_isolated_summary.csv"
+
+    primary = summary[
+        (summary.eval_split == "test")
+        & (summary.test_subset == "all")
+        & (summary.defined.astype(object).fillna(False).astype(str)
+           .str.lower().eq("true"))
+        & (summary.operating_point.isin(["f1", "total_10"]))
+    ].copy()
+    primary["reach"] = (primary.n_campaigns * primary.oracle_recall).round(0)
+
+    checker.check(
+        "primary-point defined rows the weighting is measured over", 190,
+        len(primary), src,
+        "test, subset all, defined, operating_point in (f1, total_10)")
+
+    # --- the denominator both floors are campaign counts against ---------
+    # Written first as "every row has n_campaigns = 56", which is false and
+    # which this check caught: it is constant WITHIN a (split, subset) slice
+    # and takes twelve values across them. The floor is a constant, so it
+    # means a different number of campaigns in each slice.
+    defined = summary[
+        summary.defined.astype(object).fillna(False).astype(str)
+        .str.lower().eq("true")
+    ].copy()
+    checker.check(
+        "defined per-institution rows, which ARE the pairs compared", 8040,
+        len(defined), src,
+        "the same 8,040 as pairs_compared, because an undefined row is "
+        "dropped on both sides")
+    checker.check(
+        "(split, subset) slices the denominator differs across", 12,
+        defined.groupby(["eval_split", "test_subset"]).ngroups, src,
+        "the claim this replaces said 56 everywhere; it holds on the "
+        "headline slice alone")
+    checker.check(
+        "distinct denominators among them", 10,
+        defined.groupby(["eval_split", "test_subset"]).n_campaigns.min()
+        .nunique(), src,
+        "ten, not twelve: val/all and val/no_shared_accounts share 26, and "
+        "the two stress equivalents share 76")
+    slices = defined.groupby(["eval_split", "test_subset"]).n_campaigns
+    for split, subset, lo, hi in (
+        ("test", "all", 56, 56), ("val", "all", 26, 26),
+        ("stress", "all", 76, 76), ("test", "fully_observed", 38, 38),
+        ("test", "no_shared_accounts", 45, 45),
+        ("stress", "fully_observed", 2, 2),
+        ("test", "oracle_reachable", 6, 31),
+        ("val", "oracle_reachable", 0, 15),
+        ("stress", "oracle_reachable", 5, 25),
+    ):
+        got = slices.get_group((split, subset))
+        checker.check(
+            f"campaigns in {split}/{subset}, low", lo, float(got.min()), src,
+            "n_campaigns is the denominator of campaign_recall in that slice")
+        if hi != lo:
+            checker.check(
+                f"campaigns in {split}/{subset}, high", hi, float(got.max()),
+                src, "varies per institution-cell in this subset")
+    checker.check(
+        "the union rows agree on 56 on the headline slice", 56,
+        float(union[(union.eval_split == "test")
+                    & (union.test_subset == "all")].n_campaigns.iloc[0]),
+        "phase4_isolated_union.csv", "the union's own campaign count")
+    checker.check(
+        "the 0.0357 floor IS two campaigns on the headline slice", 2.0,
+        (2.0 / 56.0) * 56.0, src, "the floor times that slice's denominator")
+    checker.check(
+        "and 0.93 campaigns on val/all", 0.929,
+        (2.0 / 56.0) * 26.0, src, "the same floor, a different slice")
+    checker.check(
+        "and 0.07 campaigns on stress/fully_observed", 0.0714,
+        (2.0 / 56.0) * 2.0, src,
+        "two campaigns exist in that slice, so its resolution is 0.5")
+    checker.check(
+        "which is this many times below that slice's resolution", 14.0,
+        0.5 / (2.0 / 56.0), src,
+        "a floor a real change can never reach")
+    defined["floor_campaigns"] = (2.0 / 56.0) * defined.n_campaigns
+    checker.check(
+        "defined rows where the RAW floor is under one campaign", 4648,
+        int((defined.floor_campaigns < 1).sum()), src,
+        "58% of the rows compare-conditions will produce")
+    off = defined[~((defined.eval_split == "test")
+                    & (defined.test_subset == "all"))]
+    checker.check(
+        "every one of them outside the headline slice", 4648,
+        int((off.floor_campaigns < 1).sum()), src,
+        "so the headline's raw flag is sound and the rest are not")
+
+    # --- the ceiling weighting, per target -------------------------------
+    means = primary.groupby("visibility_target").oracle_recall.mean()
+    for target, claimed in ((1.0, 0.1910), (0.75, 0.3609),
+                            (0.50, 0.4062), (0.25, 0.4353)):
+        checker.check(
+            f"target {target:.2f} mean ceiling", claimed,
+            float(means.loc[target]), src,
+            "mean oracle_recall over the primary-point rows")
+
+    # The mean the weighting acts on is over the eight institutions of ONE
+    # group, so the bounding spread is within-group, not pooled over seeds.
+    grouped = primary.groupby(
+        ["visibility_target", "seed", "operating_point"]).oracle_recall
+    spread = (grouped.max() / grouped.min()).groupby(level=0)
+    for target, lo, hi in ((1.0, 2.143, 2.667), (0.75, 1.625, 2.364),
+                           (0.50, 1.421, 1.938), (0.25, 1.273, 1.667)):
+        got = spread.get_group(target)
+        checker.check(
+            f"target {target:.2f} within-group ceiling spread, low end", lo,
+            float(got.min()), src,
+            "min over groups of max(ceiling)/min(ceiling) within the group")
+        checker.check(
+            f"target {target:.2f} within-group ceiling spread, high end", hi,
+            float(got.max()), src,
+            "max over groups of max(ceiling)/min(ceiling) within the group")
+
+    checker.check(
+        "the across-target factor the per-target rule forbids pooling over",
+        2.28, float(means.loc[0.25] / means.loc[1.0]), src,
+        "mean ceiling at target 0.25 divided by the one at target 1.0",
+        tol=3e-3)
+
+    # --- institution 0 is not favoured; total_10 rows only ---------------
+    t10 = primary[primary.operating_point == "total_10"]
+    t10_100 = t10[t10.visibility_target == 1.0]
+    checker.check(
+        "total_10 rows at target 1.0 (8 institutions x 3 seeds, balanced)",
+        24, len(t10_100), src,
+        "the balanced row set; the f1 point would give 46, not 48, because "
+        "of the two VAL_UNREACHABLE exclusions")
+    checker.check(
+        "institution 0's mean ceiling at target 1.0, total_10 only", 0.1667,
+        float(t10_100[t10_100.institution == 0].oracle_recall.mean()), src,
+        "the hub holds the most training positives in all twelve cells and "
+        "still sits below the panel mean, so the weighting does not favour it")
+    checker.check(
+        "the panel mean it sits below", 0.1882,
+        float(t10_100.oracle_recall.mean()), src,
+        "mean over all 24 balanced rows")
+    per_inst = t10_100.groupby("institution").oracle_recall.mean()
+    checker.check(
+        "per-institution mean ceilings at target 1.0, lowest", 0.1310,
+        float(per_inst.min()), src, "min over the eight institution means")
+    checker.check(
+        "per-institution mean ceilings at target 1.0, highest", 0.2321,
+        float(per_inst.max()), src, "max over the eight institution means")
+
+    # --- the relative floor is sub-resolution ----------------------------
+    resolution = 1.0 / primary.reach
+    checker.check(
+        "relative recall's resolution, finest in the grid", 0.0323,
+        float(resolution.min()), src,
+        "1/(n_campaigns x ceiling) - one oracle-reachable campaign")
+    checker.check(
+        "relative recall's resolution, coarsest in the grid", 0.1667,
+        float(resolution.max()), src, "the same at the starved end")
+
+    floor_campaigns = 0.04 * primary.reach
+    checker.check(
+        "the flat 0.04 floor in campaign units, smallest", 0.24,
+        float(floor_campaigns.min()), src,
+        "0.04 x oracle-reachable campaigns; under one campaign is "
+        "sub-resolution, which is the defect")
+    checker.check(
+        "the flat 0.04 floor in campaign units, largest", 1.24,
+        float(floor_campaigns.max()), src, "the same at the richest end")
+    checker.check(
+        "primary-point rows where 0.04 is under one campaign", 146,
+        int((floor_campaigns < 1).sum()), src,
+        "count of rows where the floor cannot be reached by a one-campaign "
+        "change, so the flag carries no information there")
+    t100 = primary[primary.visibility_target == 1.0]
+    checker.check(
+        "of which at target 1.0, numerator", 46,
+        int((0.04 * t100.reach < 1).sum()), src,
+        "every defined primary-point row at target 1.0")
+    checker.check(
+        "of which at target 1.0, denominator", 46, len(t100), src,
+        "46 not 48 because the two exclusions remove the f1 rows")
+    checker.check(
+        "smallest possible non-zero relative delta at target 1.0, low end",
+        0.0625, float((1.0 / t100.reach).min()), src,
+        "one campaign at the richest target-1.0 institution-cell; above the "
+        "0.04 floor, so the flag fires on everything non-zero there")
+    checker.check(
+        "smallest possible non-zero relative delta at target 1.0, high end",
+        0.1667, float((1.0 / t100.reach).max()), src,
+        "one campaign at the poorest")
+    checker.check(
+        "the proposed two-campaign relative floor at target 1.0, low end",
+        0.125, float((2.0 / t100.reach).min()), src,
+        "2/(n_campaigns x ceiling); recorded as the coherent fix and NOT "
+        "applied, because it changes a pre-registered quantity")
+    checker.check(
+        "the proposed two-campaign relative floor at target 1.0, high end",
+        0.3333, float((2.0 / t100.reach).max()), src, "the same at the poorest")
+
+    # --- and the words, since the framing is the deliverable -------------
+    checker.text(
+        "4b records the headline as a DEVIATION, not a correction by the code",
+        "**A DEVIATION from the proposal, decided on the merits",
+        "README 4b", "the pre-registration must not be settled by the code")
+    checker.text(
+        "4b retracts 'the implementation wins' explicitly",
+        '*"The implementation wins" is not a reason',
+        "README 4b", "a retraction a reader can find, not a silent edit")
+    checker.text(
+        "4b dates the deviation to before any 4.2 number existed",
+        "2026-11-30, while D1 was still running, so no 4.2 figure existed",
+        "README 4b", "the date is the defence of the deviation")
+    checker.text(
+        "4b states the floor fix is recorded and NOT applied",
+        "**Not applied**: it changes a", "README 4b",
+        "a found defect must not read as a fixed one")
+    checker.text(
+        "4b owns the false claim the check caught, rather than quietly fixing it",
+        "*A false claim of mine, caught by the check written to pin it",
+        "README 4b",
+        "a corrected figure with no record of the correction is the defect "
+        "this suite exists to make impossible")
+    checker.text(
+        "4b says where the flag IS informative until the fix lands",
+        "the flag is informative on the headline\nslice's raw column and "
+        "nowhere else", "README 4b",
+        "a reader must be told which rows to trust, not only which to doubt")
+    checker.text(
+        "the pre-registered headline in 4 is marked rather than edited",
+        "> **DEVIATED FROM, 2026-11-30,", "README 4",
+        "editing a pre-registration in place destroys what it is for")
+    checker.text(
+        "the pre-registered floor sentence in 4 carries the same marker",
+        "> **Marked 2026-11-30 — BOTH floors are constants where the "
+        "resolution is", "README 4",
+        "the reader of 4 must be told which rows the flag is sound on")
+
+
 SECTIONS = (
     "phase3_centralized", "session_a", "float32_grid", "sample_runs",
     "dry_run", "session_c1", "session_c2", "assembly_path",
-    "twelve_cell_report", "uncommitted_session_b",
+    "twelve_cell_report", "relative_floor_and_weighting",
+    "uncommitted_session_b",
 )
 
 MANIFEST = BACKEND / "scripts" / "verify_phase4_crosscheck_manifest.txt"

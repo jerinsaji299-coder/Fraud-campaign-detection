@@ -2697,7 +2697,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **292 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **352 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4206,7 +4206,9 @@ rather than the run.
 | 2026-11-28 | **CONFIRMED against the code, not assumed: `fedavg` implements §1's order exactly — mask first, featurise once, eight predicts, per-edge mean, then threshold and cluster downstream. One runtime conditional is named, and NO code has to change before 4.2 runs** | Read rather than inferred: `averaged_scorer` wraps `isolated.masked_scorer`, which slices the visible rows and hands only those to the inner scorer; `predict_window_multi` returns an (8, n_visible) matrix and `.mean(axis=0)` takes the per-edge mean; the scatter back is 4.1's own code; thresholding, components and matching are all downstream. **The conditional**: `build_window_features_multi` shares the raw featurisation only when `vocabularies_agree(specs)`, and each institution's spec is fitted on its **own view**, so agreement is an empirical property of the data. Measured on the 1% sample at all four targets: all eight views carry all 15/15/7 values, so the fast path is the one the 1.03-1.12 ratio was timed on. Full-data agreement is more likely still — thickening a view can only add vocabulary — but unproven, since the 96 specs live with the boosters on Kaggle. If it failed, the fallback is **bit-identical** but up to ~8x the featurisation cost, which would break the 8.5-10.3 h estimate; the mitigation is one run-sheet line printing `vocabularies_agree` in D1's pre-flight, and no code. **The 'no code changed' status survives**: since the ratio was measured, no commit touches `fedavg.py`, `xgb_baseline.py` or `features.py`, and the one touching `isolated.py` (`531c9d1`) changed reporting downstream of scoring, not the compute path | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `fedavg.averaged_scorer`; `features.vocabularies_agree` |
 | 2026-11-29 | **The fallback's cost is MEASURED, not estimated: 1.49-1.64x a cell, not ~8x.** One 1% sample cell run three ways on the same boosters — isolated, fedavg fast, and fedavg with `vocabularies_agree` forced `False` — on two cells. So the full-data fallback is **61-75 min a cell and 6.1-7.5 h for six**, against 42-51 min and 4.2-5.1 h fast | `t100_s0`: 86.9 / 90.9 / 142.7 s. `t050_s0`: 94.0 / 96.2 / 140.4 s. Featurisation is **8.0-8.4%** of a fast cell and **36.5%** of a fallback one, and the featurisation work rises **6.65x** rather than 8x because the per-spec standardisation already repeats on the fast path — only the raw half multiplies. The two paths' summary rows were checked **bit-identical**, as the design claims. **This answers the contingency-split question**: six cells still fit inside 12 h on the slow path with ~4.5 h of margin, so the fallback plan is not three cells a session and not two — it is six cells and a smaller margin | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); §[6](#6-scope-runtime-and-where-the-sessions-cut) |
 | 2026-11-30 | **The COMPUTE PATH is pinned by hash, not trusted: D2's pre-flight asserts its clone scores identically to D1's.** 17 source files that could change a score, a tau, a cluster, a campaign match, a visibility mask or a split, hashed (sha256, CRLF normalised) and recorded at `dad9afc`. `D2b2` fails in minute one on any mismatch, naming each file and both hashes | D1 and D2 together produce the twelve cells the paired 4.2 − 4.1 comparison is taken over. Cells produced by two versions of the scoring code are not a paired comparison, and the difference between the versions would be indistinguishable from the effect being measured. The set is a **decision, not a sweep**: `federation/compare.py` is deliberately excluded because it computes differences *after* both arms exist, and so are the other conditions, the GNN, the Phase 3 reporting modules, `export` and `regression` — each named in §5p. **The manifest holds whatever SHA D1 printed**: the last commit to touch any of the 17 was `531c9d1` (2026-11-18), and all 15 commits from there to `dad9afc` leave every one byte-identical, verified by hashing each file at each commit. No file in the set contains CRLF in git, so the normalised hash equals the blob hash | `D2b2` in §5p; `hashes` evidence in the 2026-11-30 changelog entry |
-| 2026-11-30 | **CORRECTED before any number existed: the headline table is RELATIVE recall, not campaign recall.** The 4.2 proposal named *mean paired Δ campaign recall*; `compare.headline()` emits `recall_relative_to_ceiling`. The implementation wins and the proposal is corrected | Relative is the quantity this phase argues about, because each arm is measured against **its own** ceiling — `METRICS`' own comment says so. Raw campaign recall is reported immediately beside it from `phase4_compare.csv` at the same points, with the **2/56** floor on the raw column and **0.04** on the relative one. The two are not interchangeable even though 4.2 and 4.1 share every ceiling: Δ relative is Δ raw divided by each institution's own ceiling, so the mean over institutions weights them differently. Recorded while D1 was still running, so the presentation could not be chosen once the direction was known | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.headline` |
+| 2026-11-30 | **A DEVIATION from the 4.2 proposal, decided on the merits: the headline table is RELATIVE recall, not campaign recall.** The proposal pre-registered *mean paired Δ campaign recall*; `compare.headline()` emits `recall_relative_to_ceiling`, and the deviation is to keep relative and amend the proposal | **Recorded as a deviation, not as the code correcting the proposal** — *"the implementation wins"* was the wrong framing and is retracted: if the code's behaviour settles what the proposal said, the proposal constrains nothing. Kept because each arm is measured against **its own** ceiling and the ceilings differ across institutions **by construction** of the visibility targets, so a raw difference is not comparable between institutions in the way a relative one is. **The defence is the date**: 2026-11-30, while D1 was still running, so no 4.2 figure existed. **Consequence, measured not asserted**: Δ relative = Δ raw / ceiling_i, so a mean over institutions is a **ceiling-weighted** mean of Δ raw — the spread that bounds it is the **within-group** one, because the mean is over the eight institutions of one `(target, seed, point, split, subset)` group: at most **2.67x** at target 1.0, falling to 1.27–1.67x at target 0.25. It does not favour the hub — read off `total_10` alone, where all eight have three rows and neither F1 exclusion applies, institution 0's target-1.0 mean ceiling **0.1667** is *below* the **0.1882** panel mean. **Across** targets the factor is **2.28x** (0.4353 against 0.1910), which the per-target rule already forbids. Raw is quoted beside it at the same points, and the pre-registered *"compensates for starvation"* framing applies to both | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.headline` |
+| 2026-11-30 | **FOUND, NOT FIXED: BOTH floors are constants where the metric's resolution is not — and the first version of this finding was itself wrong.** I wrote that every row has `n_campaigns = 56`, so 2/56 is two campaigns everywhere. **The check written to pin that sentence went red**: the denominator is constant *within* a (`eval_split`, `test_subset`) slice and differs across them — twelve slices, **ten distinct denominators**, from **2** (`stress`/`fully_observed`) to 76 | So the 0.0357 floor is **2.00 campaigns on the headline slice and something else everywhere else**: 2.71 on `stress`/`all`, 1.61, 1.36, 0.93 on `val`/`all`, 0.21–1.11 on `test`/`oracle_reachable`, and **0.07 campaigns on `stress`/`fully_observed`, where only two campaigns exist and the resolution is 0.5 — a floor 14x below what any real change can express**. It is under one campaign in **4,648 of the 8,040** defined rows, 58%, every one outside the headline slice; 8,040 is `pairs_compared` because the defined rows *are* the pairs. The **relative** column has the same defect *on* the headline slice: its resolution is one oracle-reachable campaign, `1/(n_campaigns x ceiling_i)` = **0.0323–0.1667**, so a flat 0.04 is worth 0.24–1.24 campaigns, under one in **146 of 190** primary-point rows and **46 of 46** at target 1.0, where it fires on everything non-zero. **One fix, not two**: express both in campaign units per row — `2 / n_campaigns` and `2 / (n_campaigns x ceiling_i)`. **Not applied**, because it changes a pre-registered quantity and D1 is in flight; `federation/compare.py` is outside the hashed compute path, so it will touch neither arm's cells. Until then the flag is informative on the headline slice's raw column and nowhere else | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.SEED_NOISE_FLOOR`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
+| 2026-11-30 | **Exit codes are NOT unique per meaning inside `kaggle_runner.py`: 3 and 4 are each overloaded, between a result command and a hardware or diagnostic one.** **4** = a violated pairing rule in `compare-conditions` *and* a CUDA OOM in `train-gnn`; **3** = a chosen tau at a grid edge in five evaluate commands *and* a failed probe in `gpu-probe-windows`. `2` (bad or missing inputs), `1` (a failed check) and `0` are consistent | **No operational collision for D1 or D2**, which run `evaluate-fedavg` and `compare-conditions` only and can reach neither overloading command, and none for `pytest`'s exit 4 (a missing declared dependency) or `run_phase4_chain.py`'s exit 4 (the same pairing rule as the runner's), which are separate entry points. The cost is to the reader: *"exit 4 means a pairing rule was violated"* is true only of `compare-conditions`, so every statement of an exit code must name its subcommand | `kaggle_runner.py:3899`, `:6783`; `run_phase4_chain.py:253`; `tests/conftest.py` |
 | 2026-11-30 | **`compare-conditions` is specified in writing before it runs**: what it emits and in what order, how an absent cell differs from an undefined one, and exactly which table is the headline. **Pre-registered counts**: `pairs_compared` **8,040** per-institution and **1,008** union, with `pairs_dropped_undefined_on_one_side` **0** on both | Read off the implementation rather than proposed for it, so the specification cannot drift from the code. The two cases that matter are opposite: a cell **absent** on one side raises `NonIdenticalCells` and exits **4**, because a run did not cover it; a cell **present but undefined** removes the pair on **both** sides, because keeping the defined side would compare eight institutions against seven. Both arms exclude the same institutions, so the drops are symmetric and the two exclusions appear as `n_pairs = 7` rather than 8 in the affected `f1` groups — which is why the dropped count should be 0 and 8,064 − 24 = 8,040 | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `federation/compare.py` |
 | 2026-11-30 | **Session D2's notebook is written and not run**: twelve cells, order `a, b, b2, c, d, d2, e, f, g, h, i, j`. Inputs are the IBM dataset, A's 96 boosters **and D1's six staged cells**; the isolated arm is copied from the **committed** twelve-cell report rather than re-run | D1's cells are required rather than optional: D2 assembles the report over all twelve, so `c` asserts the staged set is **exactly** D1's six — fewer would publish a six-cell report as twelve, and extra would mean a cell was reloaded that this session must evaluate for real. Taking the isolated arm from the committed report means the comparison uses exactly the published 4.1 numbers rather than a re-derivation of them. `g` checks all **1,152** ceiling rows against 4.1 and raises if one moved, asserts the exclusion set is exactly the two, and prints 4.2's degeneracy counts against 4.1's with the changed cells marked | §5p |
 | 2026-11-30 | **CORRECTED: `D1c`'s comment said 16 where the code computes and prints 48.** The comment had dropped the seed dimension — it is 2 targets x 3 seeds x 8 institutions. Fixed in the cell, in §5o's table and in both README references | The code was right and the prose was wrong, which is the direction that matters least for the run and most for the reader: a 16 in the sheet beside a 48 in the log is exactly the kind of mismatch that gets explained away at the time and believed later | `D1c` in §5o |
@@ -4716,10 +4718,31 @@ Every difference also carries the flag the code calls
 **`below_seed_noise_floor`**, true when its absolute value is under **0.0357
 campaign recall** or 0.04 relative. §4a says exactly what that number is.
 
+> **Marked 2026-11-30 — BOTH floors are constants where the resolution is
+> not, so read the flag only on the headline slice's raw column.** `0.0357`
+> is exactly two campaigns where `n_campaigns = 56`, which is `test`/`all`
+> alone; across the twelve (split, subset) slices the denominator runs from
+> **2** to 76, so the same floor is worth 0.07 to 2.71 campaigns and is under
+> **one** campaign in 4,648 of the 8,040 defined rows. The 0.04 relative
+> floor is sub-resolution on the headline slice too — 0.24–1.24 campaigns,
+> and at target 1.0 it fires on every non-zero difference. Found before any
+> 4.2 number existed; the fix is `2 / n_campaigns` and
+> `2 / (n_campaigns x ceiling_i)`, it changes a pre-registered quantity, and
+> it awaits approval. See §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists).
+
 **The headline I will report, fixed now:** the mean paired Δ campaign recall
 at **`total_10`, test, subset `all`, per visibility target**, each with its
 median, range and sign count, and each flagged against the resolution floor
 of §4a.
+
+> **DEVIATED FROM, 2026-11-30, while D1 was running and before any 4.2
+> number existed.** The headline table is **relative** recall, not campaign
+> recall. The pre-registered wording above is left as written; the deviation,
+> the reason it was taken on the merits rather than conceded to the code, and
+> its ceiling-weighting consequence are in §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists). Raw campaign recall
+> is reported immediately beside the relative column at the same points, so
+> nothing pre-registered here is lost — only demoted from headline to
+> adjacent.
 The same at `f1`, **with the realised false-alarm rate of both arms printed
 beside it**. The union difference is reported separately and is never averaged
 with the per-institution one.
@@ -4853,17 +4876,126 @@ both were real.
 **`recall_relative_to_ceiling`**, sorted by contrast, unit,
 `visibility_target` **descending**, seed ascending.
 
-**A correction to this proposal, made before any number existed.** §4 above
-said the headline was *mean paired Δ campaign recall*. The implemented
-headline is **relative** recall, and the implementation wins: relative is the
-quantity this phase argues about, because each arm is measured against **its
-own** ceiling, and `METRICS`' own comment says so. Raw campaign recall is
-reported **immediately beside it** from `phase4_compare.csv` at the same
-points, with the **2/56** floor applied to it and 0.04 to the relative
-column. The two are not interchangeable even though 4.2 and 4.1 share every
-ceiling: Δ relative is Δ raw divided by each institution's own ceiling, so the
-mean over institutions weights them differently. Both are read **per target**;
-nothing pooled over targets is a headline.
+**A DEVIATION from the proposal, decided on the merits — not a correction
+the code made for us.** §4 above pre-registered the headline as *mean paired
+Δ campaign recall*; `compare.headline()` emits `recall_relative_to_ceiling`.
+The deviation is to **keep relative** and amend the proposal.
+
+*"The implementation wins" is not a reason, and was the wrong framing to
+record.* If the code's behaviour settles what the proposal said, the
+proposal constrains nothing and the pre-registration is decoration. The
+reason to keep relative is that each arm is measured against **its own**
+oracle ceiling, which is the quantity this phase argues about — and the
+ceilings differ across institutions **by construction** of the visibility
+targets, so a raw recall difference is not comparable between institutions
+in the way a relative one is. **The defence of the deviation is its date:
+2026-11-30, while D1 was still running, so no 4.2 figure existed and the
+direction of the difference was unknown.** It is logged as a deviation, with
+that date, in the decision log.
+
+**The consequence is not cosmetic, and it is why raw sits beside it.** Both
+arms share every ceiling exactly, so Δ relative = Δ raw / ceiling_i, and a
+**mean over institutions of Δ relative is a ceiling-weighted mean of Δ raw**,
+with weights proportional to 1/ceiling_i. It up-weights the institutions with
+the lowest ceilings — the starved ones.
+
+**The spread that bounds it is the within-group one**, because the mean the
+weighting acts on is taken over the eight institutions of **one** group
+`(target, seed, operating_point, eval_split, test_subset)` — not over a
+target's rows pooled across seeds, which would mix three assignments that
+each have their own ceilings. Measured over the committed 4.1 rows at the
+primary points (test, subset `all`, 190 defined rows):
+
+| target | mean ceiling | within-group ceiling spread (max/min) | oracle-reachable campaigns (median) |
+|---|---:|---:|---:|
+| 1.00 | 0.1910 | 2.14–**2.67x** | 10 |
+| 0.75 | 0.3609 | 1.63–2.36x | 20.5 |
+| 0.50 | 0.4062 | 1.42–1.94x | 23.5 |
+| 0.25 | 0.4353 | 1.27–1.67x | 24.5 |
+
+Two things in that table bound the concern. **Within a target the
+reweighting is modest** — at most **2.67x** between the extreme institutions
+of any single group — and it is *not* systematically for or against the hub.
+Read off the `total_10` rows alone, where all eight institutions have three
+rows and neither F1 exclusion applies, institution 0 — which holds the most
+training positives in all twelve cells — has mean ceiling **0.1667** at
+target 1.0, *below* the panel mean of **0.1882**, so the weighting
+up-weights it slightly; the per-institution means span 0.1310 to 0.2321.
+**The large factor is across targets** — mean ceiling 0.1910 at target 1.0
+against 0.4353 at 0.25, so the same Δ raw counts **2.28x** more at target
+1.0 — and that is exactly what the per-target rule already forbids: **both
+metrics are read per target; nothing pooled over targets is a headline.** The
+`union` unit is immune either way, being a single pooled ratio with no
+per-institution weighting in it.
+
+**Where this does bite is the pre-registered target-1.0 framing, and the two
+safeguards now interact.** Stage 4.2 pre-committed that if the benefit
+concentrates at target 1.0 — where all five degenerate curves and both
+exclusions sit — the claim is *"score averaging compensates for starvation"*
+rather than *"score averaging works"*. The relative headline is the more
+generous presentation of precisely that regime. So the raw column is the
+**conservative** reading of a positive target-1.0 result, it is quoted
+immediately beside the relative one at the same points from
+`phase4_compare.csv`, and the starvation framing applies to **both**.
+
+**One defect found while checking the above, and it is larger than the
+weighting: BOTH floors are constants where the metric's resolution is not.**
+It is recorded and **not fixed**.
+
+*A false claim of mine, caught by the check written to pin it, is part of
+the finding.* The first version of this paragraph said every row in the grid
+has `n_campaigns = 56`, so the **2/56** floor is two campaigns everywhere.
+That is true only of the **headline slice** — `eval_split` `test`,
+`test_subset` `all` — and the check went red against the committed rows:
+`n_campaigns` is constant *within* a (split, subset) slice and differs
+*across* them — **twelve slices, ten distinct denominators**, since `val`/`all`
+and `val`/`no_shared_accounts` share 26 and the two `stress` equivalents share
+76. So the 0.0357 floor means a different number
+of campaigns in each slice, and `phase4_compare.csv` groups by split and
+subset, which means most of its rows:
+
+| slice | campaigns | resolution (1 campaign) | the 0.0357 floor is worth |
+|---|---:|---:|---:|
+| `test` / `all` — **the headline** | 56 | 0.0179 | **2.00 campaigns** |
+| `stress` / `all`, `no_shared_accounts` | 76 | 0.0132 | 2.71 campaigns |
+| `test` / `no_shared_accounts` | 45 | 0.0222 | 1.61 campaigns |
+| `test` / `fully_observed` | 38 | 0.0263 | 1.36 campaigns |
+| `val` / `all`, `no_shared_accounts` | 26 | 0.0385 | 0.93 campaigns |
+| `val` / `fully_observed` | 22 | 0.0455 | 0.79 campaigns |
+| `test` / `oracle_reachable` | 6–31 | 0.032–0.167 | 0.21–1.11 campaigns |
+| `stress` / `oracle_reachable` | 5–25 | 0.04–0.20 | 0.18–0.89 campaigns |
+| `val` / `oracle_reachable` | 0–15 | ≥0.067 | 0.00–0.54 campaigns |
+| `stress` / `fully_observed` | **2** | **0.50** | **0.07 campaigns** |
+
+**The raw floor is below one campaign in 4,648 of the 8,040 defined rows** —
+58%, every one of them outside the headline slice — and at the bottom of that
+table it is **14x below the metric's resolution**: `stress`/`fully_observed`
+contains two campaigns in total, so the smallest change expressible there is
+0.5 and a 0.0357 floor can never be reached. 8,040 is not a coincidence: the
+defined rows *are* the pairs, which is why `pairs_compared` is the same
+number.
+
+**The relative column has the same defect and has it on the headline slice
+too.** Δ relative's resolution is one *oracle-reachable* campaign,
+`1/(n_campaigns x ceiling_i)` = **0.0323–0.1667** over the primary points, so
+the flat **0.04** is worth **0.24–1.24 campaigns**: under one campaign in
+**146 of 190** primary-point rows, and in **46 of 46** at target 1.0, where
+the smallest possible non-zero |Δ relative| is 1/16 to 1/6 =
+**0.0625–0.1667** and the flag therefore fires on **everything non-zero**.
+That is sub-resolution exactly where the ceiling weighting is largest, so the
+two compound in the same direction.
+
+**The coherent fix is one change, not two: express both floors in campaign
+units per row** — `2 / n_campaigns` for raw and `2 / (n_campaigns x
+ceiling_i)` for relative — so the flag means *"under two campaigns"* in every
+row of `phase4_compare.csv` instead of in one slice of it. At target 1.0 the
+relative floor would become 0.125–0.333. **Not applied**: it changes a
+pre-registered quantity ([§4a](#4a-what-the-00357-floor-is-and-what-it-is-not)
+fixed 0.0357 as *the* floor), and that is the user's call, not a change to
+make while D1 is in flight. `federation/compare.py` is deliberately outside
+the hashed compute path, so the change would touch neither arm's cells when
+it is made. **Until it is made, the flag is informative on the headline
+slice's raw column and nowhere else**, and §4 carries a marker saying so.
 
 ##### 5. `total_10` stays primary, and why
 
@@ -7598,6 +7730,101 @@ Tagged points in the repository, newest first. Check one out with
 
 ## Changelog
 
+- **2026-11-30 (the headline is recorded as a deviation, not as the code
+  correcting the proposal — and the relative floor turns out to be
+  sub-resolution)** — all prose and one message rewrite; **nothing here
+  touches the compute path**, and `federation/compare.py`, where the floor fix
+  would land, is deliberately outside the 17 hashed files because it computes
+  differences after both arms exist.
+
+  **The headline justification is rewritten as a deviation.** *"The
+  implementation wins"* is retracted: if the code's behaviour settles what the
+  proposal said, the pre-registration constrains nothing. The headline stays
+  **relative** recall, kept on the merits — each arm is measured against its
+  **own** oracle ceiling and the ceilings differ across institutions **by
+  construction** of the visibility targets, so a raw difference is not
+  comparable between institutions in the way a relative one is — and the
+  defence of the deviation is its **date**: 2026-11-30, with D1 still running,
+  so no 4.2 figure existed. The pre-registered wording in §4 is left as
+  written and carries a dated pointer to §4b instead of being edited.
+
+  **Its consequence is measured, not asserted.** Both arms share every
+  ceiling, so Δ relative = Δ raw / ceiling_i and a mean over institutions of
+  Δ relative is a **ceiling-weighted** mean of Δ raw, up-weighting the lowest
+  ceilings. Over the committed 4.1 rows at the primary points: within a target
+  the within-group 1/ceiling spread is at most **2.67x** at target 1.0, falling
+  to 1.27–1.67x at 0.25, and it does **not** favour the hub — read off
+  `total_10` alone, institution 0's mean target-1.0 ceiling **0.1667** sits
+  *below* the **0.1882** panel mean. The large factor is **across**
+  targets, 0.1910 against 0.4353, which the standing per-target rule already
+  forbids; the `union` unit is immune, being one pooled ratio. Where it does
+  bite is the pre-registered target-1.0 framing: the relative headline is the
+  more generous presentation of the starved regime, so raw is the conservative
+  reading and *"compensates for starvation"* applies to both columns.
+
+  **One defect found while checking that, recorded and NOT fixed — and my
+  first statement of it was wrong, which is part of the record.** I wrote that
+  every row has `n_campaigns = 56`, so the 2/56 floor is two campaigns
+  everywhere. **The check written to pin that sentence went red against the
+  committed rows.** The denominator is constant *within* a (`eval_split`,
+  `test_subset`) slice and differs across them: twelve slices, **ten distinct
+  denominators**, from **2** to 76. So the 0.0357 floor is 2.00 campaigns on
+  the headline slice and 2.71, 1.61, 1.36, 0.93, 0.21–1.11 or **0.07**
+  elsewhere — at the bottom, `stress`/`fully_observed` holds two campaigns in
+  total, so its resolution is 0.5 and the floor is **14x below** anything a
+  real change can express. **The raw floor is under one campaign in 4,648 of
+  the 8,040 defined rows**, 58%, every one outside the headline slice; 8,040
+  is `pairs_compared` because the defined rows *are* the pairs. The relative
+  column has the same defect *on* the headline slice: resolution
+  `1/(n_campaigns x ceiling_i)` = 0.0323–0.1667, so a flat 0.04 is worth
+  0.24–1.24 campaigns, under one in **146 of 190** primary-point rows and
+  **46 of 46** at target 1.0, where it fires on everything non-zero. So it is
+  **one fix, not two**: both floors in campaign units per row,
+  `2 / n_campaigns` and `2 / (n_campaigns x ceiling_i)`. **Not applied** — it
+  changes a pre-registered quantity and D1 is in flight. `D2e` prints the
+  warning beside the floors, and §4 carries a marker saying to read the flag
+  on the headline slice's raw column and nowhere else.
+
+  **And the suite now pins all of it: a new `relative_floor_and_weighting`
+  section, 60 checks, 352 passed / 0 failed / 0 skipped.** Verified the usual
+  way, by reinstating each bug: the *56-everywhere* claim (caught **live**,
+  against the README sentence I had just written, which is the strongest form
+  this verification takes); the row-set slip that compared institution 0's
+  `total_10` ceiling against an `f1`-and-`total_10` panel mean; and the spread
+  pooled over seeds instead of taken within a group, which collapses the
+  within-group minimum onto the pooled maximum at all four targets. Then a
+  deliberate crash at the top of the new section: reported as a FAIL with the
+  full traceback, the run continued, and the manifest audit named all **90**
+  lost checks — the section's 60 and the 30 in the section after it. The
+  manifest diff is **62 insertions, 0 deletions**.
+
+  **Exit codes audited, one overlap each at 3 and 4.** Inside
+  `kaggle_runner.py`, **4** means a violated pairing rule in
+  `compare-conditions` *and* a CUDA OOM in `train-gnn`; **3** means a chosen
+  tau at a grid edge in five evaluate commands *and* a failed probe in
+  `gpu-probe-windows`. `2`, `1` and `0` are consistent. No operational
+  collision for D1 or D2, which can reach neither overloading command, and
+  none with `pytest`'s exit 4 or `run_phase4_chain.py`'s, which are separate
+  entry points — but every written exit code must now name its subcommand.
+
+  **`D1d2`'s and `D2d2`'s failure message is one triple-quoted literal.** It
+  was 21 and 25 concatenated fragments, correct only because a boundary space
+  was placed by hand in each; a dropped one is invisible in the source and
+  silently joins two words. The text and every number are unchanged, the
+  message is now hard-wrapped deterministically rather than emitted as one
+  long line, and the interpolated cell count was moved off a wrap boundary.
+  Verified by exercising **both** raise paths end to end against fabricated
+  specs — agreeing panel passes, institution 2 missing a currency and
+  institution 7 missing a format stops with the full report — with each cell
+  asserted by the targets it loops over before it runs, after a heredoc
+  swallowed a backslash and made one harness test `D1d2` twice while
+  reporting `D2d2`.
+
+  **The 72-character reflow check specified alongside it was withdrawn before
+  being built**: the line that broke was 69 characters while 79-character
+  lines in the same cell arrived intact, so the mechanism is not a width wrap
+  and the guard would have passed the failing line while flagging sound ones.
+
 - **2026-11-30 (D2 is written, the compute path is pinned by hash, and the
   comparison is specified before any number exists)** — D1 is running; D2 has
   not been started. **Nothing in this entry touches the compute path**, by
@@ -7641,13 +7868,24 @@ Tagged points in the repository, newest first. Check one out with
   each.
 
   **One correction the specification forced, made before any number existed.**
-  The proposal named the headline as *campaign recall*; `compare.headline()`
-  emits **relative** recall. The implementation wins — relative is what this
-  phase argues about, each arm against its own ceiling — and raw campaign
-  recall is reported immediately beside it at the same points, with the 2/56
-  floor on the raw column and 0.04 on the relative one. They are not
-  interchangeable even though the two arms share every ceiling, because Δ
-  relative is Δ raw divided by each institution's own ceiling.
+  The proposal pre-registered the headline as *campaign recall*;
+  `compare.headline()` emits **relative** recall, and the deviation is to keep
+  relative. Recorded as a **deviation decided on the merits**, not as the code
+  correcting the proposal — *"the implementation wins"* is retracted, because
+  if the code's behaviour settles what the proposal said then the
+  pre-registration constrains nothing. Kept because the ceilings differ across
+  institutions **by construction** of the visibility targets. **Its
+  consequence is measured**: Δ relative = Δ raw / ceiling_i, so a mean over
+  institutions is a ceiling-weighted mean of Δ raw — at most **2.67x** within
+  one `(target, seed, point, split, subset)` group, which is the spread that
+  bounds it, and 2.28x across targets, which is why nothing pooled over
+  targets is a headline. Raw is quoted beside it, and the *"compensates for starvation"*
+  framing applies to both. **And one defect found while checking it, recorded
+  and not fixed**: the flat **0.04** relative floor is worth 0.24–1.24
+  campaigns and is sub-resolution in 146 of 190 primary-point rows — at target
+  1.0, in 46 of 46, where it flags everything non-zero. The coherent fix is
+  `2 / (56 x ceiling_i)`; it changes a pre-registered quantity, so it awaits
+  approval.
 
   **D2's notebook**: twelve cells, same shape as D1, plus the hash pin first
   and `compare-conditions` last. Its inputs include **D1's six staged cells**,

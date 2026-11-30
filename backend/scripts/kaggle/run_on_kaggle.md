@@ -3391,26 +3391,29 @@ for target in (1.0, 0.75):
 
 if reports:
     detail = "\n".join(f"  {name}:\n{body}" for name, body in reports.items())
-    raise AssertionError(
-        "STOP - the featurisation fast path is NOT available in "
-        f"{len(reports)} of 6 cells: {', '.join(sorted(reports))}.\n\n"
-        "WHAT DISAGREED (this is the finding, not the delay):\n"
-        f"{detail}\n\n"
-        "An institution missing a currency or payment format means its view "
-        "never contains a transaction carrying that value. On the 1% sample "
-        "every view at every target held all 15 payment currencies, all 15 "
-        "receiving currencies and all 7 payment formats, so a disagreement "
-        "here is a full-data property the sample could not show, and it "
-        "belongs in the record before anything is re-run.\n\n"
-        "COST, measured 2026-11-28 on two 1% sample cells: the fallback is "
-        "1.49-1.64x a cell - 61-75 min instead of 42-51, and 6.1-7.5 h for "
-        "this session instead of 4.2-5.1 h. The numbers would be "
-        "bit-identical; only the clock changes.\n"
-        "Six cells STILL FIT inside 12 h on the slow path, with ~4.5 h of "
-        "margin instead of ~7 h, so the fix is NOT to split the session into "
-        "three cells. Decide deliberately: record the fragmentation above, "
-        "then either re-run accepting 6.1-7.5 h or split for margin."
-    )
+    names = ", ".join(sorted(reports))
+    raise AssertionError(f"""STOP - the featurisation fast path is NOT available.
+
+{len(reports)} of the 6 cells this session must evaluate fall back: {names}.
+
+WHAT DISAGREED (this is the finding, not the delay):
+{detail}
+
+An institution missing a currency or payment format means its view never
+contains a transaction carrying that value. On the 1% sample every view at
+every target held all 15 payment currencies, all 15 receiving currencies
+and all 7 payment formats, so a disagreement here is a full-data property
+the sample could not show, and it belongs in the record before anything is
+re-run.
+
+COST, measured 2026-11-28 on two 1% sample cells: the fallback is
+1.49-1.64x a cell - 61-75 min instead of 42-51, and 6.1-7.5 h for this
+session instead of 4.2-5.1 h. The numbers would be bit-identical; only the
+clock changes.
+Six cells STILL FIT inside 12 h on the slow path, with ~4.5 h of margin
+instead of ~7 h, so the fix is NOT to split the session into three cells.
+Decide deliberately: record the fragmentation above, then either re-run
+accepting 6.1-7.5 h or split for margin.""")
 print("\nfast path available in all six cells: the 4.2-5.1 h estimate holds")
 ```
 
@@ -3918,30 +3921,34 @@ for target in (0.5, 0.25):
 
 if reports:
     detail = "\n".join(f"  {name}:\n{body}" for name, body in reports.items())
-    raise AssertionError(
-        "STOP - the featurisation fast path is NOT available in "
-        f"{len(reports)} of 6 cells: {', '.join(sorted(reports))}.\n\n"
-        "WHAT DISAGREED (this is the finding, not the delay):\n"
-        f"{detail}\n\n"
-        "An institution missing a currency or payment format means its view "
-        "never contains a transaction carrying that value. On the 1% sample "
-        "every view at every target held all 15 payment currencies, all 15 "
-        "receiving currencies and all 7 payment formats, so a disagreement "
-        "here is a full-data property the sample could not show, and it "
-        "belongs in the record before anything is re-run.\n\n"
-        "NOTE for D2 specifically: D1 passed this check on its six cells, so "
-        "a firing here means the disagreement is confined to targets 0.50 or "
-        "0.25 - which is itself the finding, since lower targets spread a "
-        "campaign's edges across more institutions.\n\n"
-        "COST, measured 2026-11-28 on two 1% sample cells: the fallback is "
-        "1.49-1.64x a cell - 61-75 min instead of 42-51, and 6.1-7.5 h for "
-        "this session instead of 4.2-5.1 h. The numbers would be "
-        "bit-identical; only the clock changes.\n"
-        "Six cells STILL FIT inside 12 h on the slow path, with ~4.5 h of "
-        "margin instead of ~7 h, so the fix is NOT to split the session into "
-        "three cells. Decide deliberately: record the fragmentation above, "
-        "then either re-run accepting 6.1-7.5 h or split for margin."
-    )
+    names = ", ".join(sorted(reports))
+    raise AssertionError(f"""STOP - the featurisation fast path is NOT available.
+
+{len(reports)} of the 6 cells this session must evaluate fall back: {names}.
+
+WHAT DISAGREED (this is the finding, not the delay):
+{detail}
+
+An institution missing a currency or payment format means its view never
+contains a transaction carrying that value. On the 1% sample every view at
+every target held all 15 payment currencies, all 15 receiving currencies
+and all 7 payment formats, so a disagreement here is a full-data property
+the sample could not show, and it belongs in the record before anything is
+re-run.
+
+NOTE for D2 specifically: D1 passed this check on its six cells, so a
+firing here means the disagreement is confined to targets 0.50 or 0.25 -
+which is itself the finding, since lower targets spread a campaign's edges
+across more institutions.
+
+COST, measured 2026-11-28 on two 1% sample cells: the fallback is
+1.49-1.64x a cell - 61-75 min instead of 42-51, and 6.1-7.5 h for this
+session instead of 4.2-5.1 h. The numbers would be bit-identical; only the
+clock changes.
+Six cells STILL FIT inside 12 h on the slow path, with ~4.5 h of margin
+instead of ~7 h, so the fix is NOT to split the session into three cells.
+Decide deliberately: record the fragmentation above, then either re-run
+accepting 6.1-7.5 h or split for margin.""")
 print("\nfast path available in all six cells: the 4.2-5.1 h estimate holds")
 ```
 
@@ -4011,21 +4018,53 @@ arms' means, and below_seed_noise_floor. NO standard error and NO
 t-statistic across institutions - they are not exchangeable.
 
 THE FLOORS: {compare.SEED_NOISE_FLOOR}
-  campaign_recall 2/56 = two campaigns, twice the metric's resolution;
-  recall_relative_to_ceiling 0.04.
+  BOTH ARE CONSTANTS WHERE THE RESOLUTION IS NOT. Recorded 2026-11-30, found
+  before any 4.2 number existed, and NOT yet changed.
+  campaign_recall 2/56 = two campaigns ONLY where n_campaigns = 56, which is
+    the test/all headline slice alone. Across the twelve (eval_split,
+    test_subset) slices the denominator runs from 2 to 76 - ten distinct
+    values - so the same floor is worth 0.07 to 2.71 campaigns. It is under
+    ONE campaign in 4,648 of the 8,040 defined rows, 58%, every one of them
+    outside the headline slice. Worst case: stress/fully_observed holds two
+    campaigns, so its resolution is 0.5 and this floor is 14x below it.
+  recall_relative_to_ceiling 0.04 - sub-resolution on the headline slice too.
+    Relative recall's resolution is one oracle-reachable campaign,
+    1/(n_campaigns x ceiling_i) = 0.0323-0.1667, so 0.04 is worth 0.24-1.24
+    campaigns, under one in 146 of 190 primary-point rows and 46 of 46 at
+    target 1.0, where it fires on everything non-zero.
+  SO: read the flag on the test/all RAW column and nowhere else. The fix is
+    one change, 2/n_campaigns and 2/(n_campaigns x ceiling_i); it alters a
+    pre-registered quantity and is not applied.
 
 THE HEADLINE TABLE is phase4_compare_headline.csv, which `compare.headline()`
 defines as: operating_point in {isolated.PRIMARY_POINTS}, eval_split "test",
 test_subset "all", metric "recall_relative_to_ceiling", sorted by contrast,
 unit, visibility_target DESCENDING, seed ascending.
 
-NOTE, recorded 2026-11-30 before any number existed: the 4.2 proposal named
-the headline as campaign recall; the implemented headline is RELATIVE recall.
-The implementation wins and the proposal is corrected, because relative is
-the quantity the phase argues about - each arm against its OWN ceiling. Raw
-campaign recall is reported immediately beside it from phase4_compare.csv,
-at the same points, with the 2/56 floor applied to it. Both are read per
-target; nothing pooled over targets is a headline.
+A DEVIATION FROM THE PROPOSAL, recorded 2026-11-30 while D1 was still
+running and therefore before any 4.2 number existed. The proposal named the
+headline as campaign recall; the headline here is RELATIVE recall. Kept on
+the merits, not because the code does it: each arm is measured against its
+OWN oracle ceiling, and the ceilings differ across institutions BY
+CONSTRUCTION of the visibility targets, so a raw difference is not
+comparable between institutions in the way a relative one is.
+
+CONSEQUENCE, which is why raw is quoted beside it: both arms share every
+ceiling, so delta-relative = delta-raw / ceiling_i and a MEAN over
+institutions of delta-relative is a ceiling-WEIGHTED mean of delta-raw,
+up-weighting the lowest ceilings. The spread that bounds it is the
+WITHIN-GROUP one, since the mean is over the eight institutions of one
+(target, seed, point, split, subset) group: at most 2.67x at target 1.0,
+falling to 1.27-1.67x at 0.25. It does not favour the hub - on the total_10
+rows alone, where all eight have three rows and neither F1 exclusion
+applies, institution 0's target-1.0 mean ceiling 0.1667 is BELOW the 0.1882
+panel mean. ACROSS targets the factor is 2.28x, which is why nothing pooled
+over targets is a headline. The union unit is immune, being one pooled
+ratio.
+
+So a POSITIVE result at target 1.0 reads conservatively from the RAW column,
+and the pre-registered framing - "compensates for starvation", not "works" -
+applies to both columns.
 """)
 ```
 

@@ -303,6 +303,68 @@ the report states the F1 point's price beside it
 the report forbids a cross-target reading at the F1 point
 the report keeps the primary points as designated
 
+## relative_floor_and_weighting
+primary-point defined rows the weighting is measured over
+defined per-institution rows, which ARE the pairs compared
+(split, subset) slices the denominator differs across
+distinct denominators among them
+campaigns in test/all, low
+campaigns in val/all, low
+campaigns in stress/all, low
+campaigns in test/fully_observed, low
+campaigns in test/no_shared_accounts, low
+campaigns in stress/fully_observed, low
+campaigns in test/oracle_reachable, low
+campaigns in test/oracle_reachable, high
+campaigns in val/oracle_reachable, low
+campaigns in val/oracle_reachable, high
+campaigns in stress/oracle_reachable, low
+campaigns in stress/oracle_reachable, high
+the union rows agree on 56 on the headline slice
+the 0.0357 floor IS two campaigns on the headline slice
+and 0.93 campaigns on val/all
+and 0.07 campaigns on stress/fully_observed
+which is this many times below that slice's resolution
+defined rows where the RAW floor is under one campaign
+every one of them outside the headline slice
+target 1.00 mean ceiling
+target 0.75 mean ceiling
+target 0.50 mean ceiling
+target 0.25 mean ceiling
+target 1.00 within-group ceiling spread, low end
+target 1.00 within-group ceiling spread, high end
+target 0.75 within-group ceiling spread, low end
+target 0.75 within-group ceiling spread, high end
+target 0.50 within-group ceiling spread, low end
+target 0.50 within-group ceiling spread, high end
+target 0.25 within-group ceiling spread, low end
+target 0.25 within-group ceiling spread, high end
+the across-target factor the per-target rule forbids pooling over
+total_10 rows at target 1.0 (8 institutions x 3 seeds, balanced)
+institution 0's mean ceiling at target 1.0, total_10 only
+the panel mean it sits below
+per-institution mean ceilings at target 1.0, lowest
+per-institution mean ceilings at target 1.0, highest
+relative recall's resolution, finest in the grid
+relative recall's resolution, coarsest in the grid
+the flat 0.04 floor in campaign units, smallest
+the flat 0.04 floor in campaign units, largest
+primary-point rows where 0.04 is under one campaign
+of which at target 1.0, numerator
+of which at target 1.0, denominator
+smallest possible non-zero relative delta at target 1.0, low end
+smallest possible non-zero relative delta at target 1.0, high end
+the proposed two-campaign relative floor at target 1.0, low end
+the proposed two-campaign relative floor at target 1.0, high end
+4b records the headline as a DEVIATION, not a correction by the code
+4b retracts 'the implementation wins' explicitly
+4b dates the deviation to before any 4.2 number existed
+4b states the floor fix is recorded and NOT applied
+4b owns the false claim the check caught, rather than quietly fixing it
+4b says where the flag IS informative until the fix lands
+the pre-registered headline in 4 is marked rather than edited
+the pre-registered floor sentence in 4 carries the same marker
+
 ## uncommitted_session_b
 union test oracle recall (session B)
 lone institution relative, seed 0

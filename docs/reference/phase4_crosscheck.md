@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 292 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 352 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -362,6 +362,43 @@ the argument for the section existing.
 nothing yet re-derives a figure from them, because no figure in the README or
 the report is taken from them directly. The `--force` path of the backfill and
 the notebook cells themselves remain untested by anything.
+
+## 5e. `relative_floor_and_weighting` — the headline deviation's two measured consequences (added 2026-11-30, 60 checks)
+
+The headline table is **relative** recall where the 4.2 proposal
+pre-registered campaign recall. That deviation is defended on two claims
+about numbers, neither checkable by reading code, because both are properties
+of the committed 4.1 rows:
+
+1. **the ceiling weighting the choice implies is bounded.** Delta-relative =
+   delta-raw / ceiling_i, so a mean over institutions is a ceiling-weighted
+   mean of delta-raw. The spread that bounds it is the **within-group** one,
+   since the mean is over the eight institutions of one
+   `(target, seed, operating_point, eval_split, test_subset)` group — at most
+   **2.67x**, and it does not favour the hub.
+2. **both decision floors are constants where the metric's resolution is
+   not.** `n_campaigns` is constant within a (split, subset) slice and differs
+   across them, 2 to 76, so the 0.0357 floor is two campaigns on the headline
+   slice and 0.07 to 2.71 elsewhere — under one campaign in **4,648 of 8,040**
+   defined rows.
+
+**The second claim is here because the first version of it was false.** The
+README said every row has `n_campaigns = 56`; the check written to pin that
+sentence went red immediately. That is the strongest form this verification
+takes — a check catching a live error in the prose it was written for, rather
+than a bug reinstated afterwards to prove it bites.
+
+The row set is the other thing this section is careful about. The `f1` point
+is undefined in the two excluded institution-cells, so a target-1.0 mean that
+includes it is over 46 rows rather than 48 and is no longer balanced across
+institutions. Everything institution-level reads `total_10` alone and says so
+in the check's own text.
+
+Verified by reinstating three bugs — the 56-everywhere claim, the mixed row
+set, and a spread pooled over seeds instead of taken within a group — and by a
+deliberate crash at the top of the section, which was reported as a FAIL with
+its full traceback while the manifest audit named all **90** checks lost with
+it (this section's 60 and the 30 in the section after it).
 
 ## 6. Nothing is skipped — closed 2026-11-28
 
