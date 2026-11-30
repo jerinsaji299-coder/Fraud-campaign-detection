@@ -46,3 +46,9 @@ desktop.ini
 # individually under docs/reference/phase4_isolated.*, so committing it would
 # store every one of them twice; see the Decision log, 2026-11-28.
 docs/reference/phase4_isolated_complete.tar.gz
+
+# --- phase 4 stage 4.2: the same, for session D1's six-cell bundle. Its
+# report and seven CSVs are tracked individually under
+# docs/reference/phase4_fedavg_d1.*; the plain phase4_fedavg.* names stay
+# reserved for D2's twelve-cell report. Same ground as the line above.
+docs/reference/phase4_fedavg_d1.tar.gz

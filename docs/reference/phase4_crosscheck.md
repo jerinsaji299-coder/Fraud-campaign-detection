@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 409 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 439 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -434,6 +434,45 @@ red, and 14 real relative groups wrongly marked undecidable) — and by a
 deliberate crash at the top of the section, which was reported as a FAIL with
 its full traceback while the manifest audit named all **90** checks lost with
 it (this section's 60 and the 30 in the section after it).
+
+## 5f. `session_d1` — stage 4.2's first six cells (added 2026-11-30, 30 checks)
+
+Source for all of these: **`docs/reference/phase4_fedavg_d1*`**, the nine
+artifacts of the six cells D1 evaluated, read against 4.1's committed files
+where a figure is a comparison. Every one of them was reported by the session
+log first; this section is what re-derives them from the files.
+
+**No 4.2 - 4.1 difference is computed here, and none exists yet.** The
+ceiling comparison is not a difference in a metric: it is the check that both
+arms saw the same thing, which is a precondition for the differences
+`compare-conditions` will compute in D2.
+
+| Figure | Claimed | Source row |
+|---|---|---|
+| cells, targets, seeds, lookback | 6; 1.0 and 0.75; 0,1,2; 48 | `cells`, `targets`, `seeds`, `lookback_h` in `phase4_fedavg_d1.json` |
+| institution-cells, and boosters retrained | 48, and **0.0 s of training** | `_institutions.csv`, row count and `train_seconds` |
+| ceiling rows, and how many pair 1:1 with 4.1's | 576 and **576** | `_ceilings.csv` merged on (target, seed, institution, split, subset) |
+| ceiling rows where anything moved | **0** across `oracle_recall`, `n_oracle_reachable`, `tier` | the merge above; `condition` is the only column that differs |
+| grid-edge taus, and which cells | 2: `t100_s0`/0 and `t100_s2`/2 | `tau_at_grid_edge` in the JSON, cross-read against `_institutions.csv` |
+| their edge, tau and `f1_best_value` | all **high**, **0.9999999**, **0.0** | the same rows — a zero validation ceiling, the exclusion *reason* |
+| degenerate F1 curves at target 1.0, per seed | **1 / 1 / 2** of eight | `_institutions.csv`, `f1_degenerate` |
+| 4.1's, for the same cells | **2 / 1 / 2** | `phase4_isolated_institutions.csv` |
+| at target 0.75, both arms | 0 / 0 / 0 | both files |
+| the one that cleared: `t100_s0` institution 3 | tau **0.1 → 0.6**, `f1_best_value` **0.0025 → 0.0451** | the two institutions files |
+| the lowest selected tau over 48 institution-cells | **0.4**, and 0 cells below it | `_institutions.csv`, `tau_f1` |
+| budget rows of raw campaign recall, and how many are over fewer than eight institutions | 108 and **0** | `_pooled.csv`, `n_institutions_in_mean` |
+| budget rows of RELATIVE recall over seven | **12** | the same file |
+| which cells and split those are | `t100_s0` and `t100_s2`, **val only** | the same rows |
+| 4.1's identical rows | **12** | `phase4_isolated_pooled.csv` |
+
+The last four rows are the correction this section exists for. *"Eight
+institutions in every budget mean"* is true of `campaign_recall` on every
+split, and false of `recall_relative_to_own_ceiling` on **val**, where two
+institutions have a zero own-ceiling and the ratio is undefined rather than
+zero. 4.1's pooled file carries the same twelve rows, so the shortfall is
+inherited from the visibility assignment rather than introduced by score
+averaging — which is also why it cannot bias a 4.2 - 4.1 difference: the two
+arms' panel denominators agree row for row.
 
 ## 6. Nothing is skipped — closed 2026-11-28
 

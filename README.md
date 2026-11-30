@@ -2697,7 +2697,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **409 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **439 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4211,6 +4211,8 @@ rather than the run.
 | 2026-11-30 | **APPLIED, as a CORRECTION rather than a re-specification: both floors are now two campaigns rendered from each row's own denominator** — `2 / n_campaigns` for raw recall and `2 / (n_campaigns x oracle_recall)` for relative, which is two *oracle-reachable* campaigns. A group's floor is the **mean of its rows' floors**, the exact rendering of *two campaigns per institution*: if every institution moved by exactly two, the mean difference would equal the floor | **The headline slice is numerically unchanged, and that is the point** — `test` / subset `all` holds 56 campaigns, so the correction returns exactly 2/56 = 0.0357 and 0.04 there, and §8's pre-registered *"above +0.0357 at `total_10`, test, subset `all`"* criterion is untouched. That is what separates this from moving a threshold mid-stage. The pre-registered quantity is *two campaigns, twice the metric's resolution*; `0.0357` was that quantity computed at a denominator of 56 and then applied to slices whose denominators run 2 to 76. **Direction: stricter in nine slices, unchanged in one, LOOSER in two** — `stress`/`all` and `stress`/`no_shared_accounts`, both at 76 campaigns, where the constant was worth 2.71 and the floor is now 2.00 — and **no slice's rows pull both ways**. **What it corrects, over 4.1's real rows**: a uniform one-campaign move is flagged in all **1,008** per-institution groups where the constant flagged **420**, and a uniform 2.5-campaign move is flagged in **0** where the constant flagged **168**. **Made before any 4.2 number existed**: D1 does not run `compare-conditions` — D2h is the first and only place a 4.2 − 4.1 difference is computed — and `federation/compare.py` is outside the 17 hashed files, so neither arm's cells or scores are touched | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.FLOOR_CAMPAIGNS`, `compare.resolution_floor` |
 | 2026-11-30 | **A zero denominator is ASSERTED, not guarded: `compare.NoResolution` raises rather than returning `inf` or `nan`.** 718 of the 8,040 defined rows carry no relative column at all — `oracle_recall` is 0 on 706 and `n_campaigns` is 0 on 12 — because `evaluate.recall_relative_to_ceiling` returns `None` at a zero ceiling | **A guard would have to invent a floor**: `inf` flags everything, `nan` and 0 flag nothing, and each is a claim about a difference nobody measured. Asserting is safe because it is measured: over all 8,040 defined rows, **no row carries a value for a metric and a non-positive denominator for it**, so a row that reaches the floor always has one. `stress`/`fully_observed` therefore produces **no relative rows at all**, which is the honest outcome for a slice whose ceiling is zero, and in the thinnest `oracle_reachable` cells the floor runs **above 1.0** — a slice that cannot express two campaigns cannot support the claim, and the flag now says so instead of passing. **The assertion fired once, inside the cross-check written to pin the correction**: the per-slice direction was first taken from each slice's *minimum* `n_campaigns`, and `val`/`oracle_reachable` has cells where the oracle reaches nothing, so that minimum is 0. The direction is now measured per row over the **8,028** rows with a positive denominator | `compare.NoResolution`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
 | 2026-11-30 | **RENAMED with the fix, closing the 2026-11-28 ticket: `SEED_NOISE_FLOOR` → `FLOOR_CAMPAIGNS` (the integer 2) plus `resolution_floor()`; the row fields `seed_noise_floor` / `below_seed_noise_floor` → `resolution_floor` / `below_resolution_floor`, with `floor_campaigns` beside them** | The name was **imprecise** before and **false** after: the quantity is now literally the metric's resolution per slice, and nothing about it is a seed-noise estimate. 4a logged the rename on 2026-11-28 as belonging with 4.2's reporting code, and this is that code. `floor_campaigns` travels on every row so one row states the quantity as well as its rendering, the way the degenerate counts travel with a mean. **Historical artifacts keep the old names** — `backend/artifacts/phase4_*/`, `docs/reference/phase4_chain_sample.md` — because they are records of runs that happened. The one surviving `SEED_NOISE_FLOOR` in the run sheet is `D1d`'s dated note of the assertion the in-flight D1 session actually ran | §[4a](#4a-what-the-00357-floor-is-and-what-it-is-not); `compare.FLOOR_CAMPAIGNS` |
+| 2026-11-30 | **D1's nine artifacts are filed session-scoped as `phase4_fedavg_d1.*`**, the report and seven CSVs with the outcome rows among them; `phase4_fedavg_d1.tar.gz` is gitignored. **D1's six cells are session evidence and are superseded once D2 assembles the twelve-cell report** | Exactly C1's and C2's convention: the plain `phase4_fedavg.*` names are reserved for the authoritative twelve-cell report, and the bundle is excluded on the one ground 4.1 used - it stores files that are already tracked individually a second time. The outcome rows are committed because 4.1 tracks C1's, C2's and the twelve-cell one, so leaving D1's out would be the divergence | `docs/reference/phase4_fedavg_d1.*`; `.gitignore`; the repository inventory above |
+| 2026-11-30 | **A NAMED PATTERN, on the user's instruction, now that it has happened three times: an INTENTION WRITTEN AS A FACT.** A README sentence saying *what the code now does* is written in the same commit as the change meant to make it true, and nothing checks the second half. (1) `degenerate_summary` 2026-11-18: the figure's fix landed in the function and not in the assembly path, while the prose described the figure as correct. (2) `backfill-f1-value` 2026-11-18: documented as filling the gap the zero-ceiling derivation was written for, while its per-cell gate skipped exactly that cell. (3) §4b 2026-11-30: *"where the floor cannot be cleared, it now says so"* - it did not; such a row carried `below_resolution_floor` true like any other small difference | **A `checker.text` check is not a behaviour check.** It pins that the sentence exists, which is why all three sentences were green in the cross-check while two of them were false. The mitigation is specific: a claim of the form *"the code now does X"* needs a **value check or a test for X**, not only a prose check for the sentence - which is how (3) was fixed (84 / 924 / 13.29 as `checker.check` figures and five tests, with the prose checks kept beside them). Distinct from the assembly pattern stated in §3f, which is about *where* a fix lands; this one is about a claim outrunning the code | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); §3f's four-step shape; `verify_phase4_crosscheck.py` |
 | 2026-11-30 | **A floor that is a slice's whole range is marked UNDECIDABLE, not below the floor.** `stress`/`fully_observed` holds two campaigns, so two campaigns is the largest difference it can express: every difference there would be flagged whatever any arm did, and a column of those flags reads as *no effect*. Such rows now carry `floor_decidable` false, a `floor_undecidable_reason`, and `below_resolution_floor` **null**, and are excluded from every below-floor count — **84 of the 1,008** per-institution groups, plus 84 union rows, so **168** in D2's report, all `campaign_recall`, all on that one slice; **0 of 924** for the relative metric. This also **retracts a paragraph written earlier the same day** which said the flag already reported an unclearable floor: it did not | *"No effect of the required size is expressible here"* and *"no effect"* are different claims, and the project separates them elsewhere — an unreachable campaign is not a missed one, and a degenerate `f1` cell is undefined rather than zero. The test is the floor against the slice's **own range**, not against 1.0: `max_expressible_difference` is 1.0 for raw recall but `1 / oracle_recall` (to **13.29**) for relative, which is why a flat 1.0 would have wrongly marked **14** `val`/`fully_observed` groups whose floor is 9.1% of their range. Per row it reduces to `n_campaigns <= 2` in both metrics | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.max_expressible_difference`, `compare._floor_decision_counts`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
 | 2026-11-30 | **A gap closed that is independent of the floor: `n_campaigns` must agree between arms, and was never checked.** `check_ceilings_agree` now checks it alongside `oracle_recall` and raises `NonIdenticalCells` on a disagreement; both are also checked as a **NaN pattern**, not only as a value | The floor is computed from `n_campaigns`, which brought it into view — but the gap predates the floor. Two arms counting different campaigns would have produced a difference between two recalls taken over **different denominators**, and nothing would have said so. The NaN check matters because `max()` skips NaN: one side missing a ceiling where the other has one would have shown as a difference of NaN and passed. `paired` records the two sides' maximum denominator disagreement in provenance for **every** pairing, including union-against-centralized, where `check_union_ceiling_matches_centralized` deliberately reports rather than raises — so 4.4's existing policy is unchanged | `compare.check_ceilings_agree`; `compare.DENOMINATOR_COLUMNS` |
 | 2026-11-30 | **Exit codes are NOT unique per meaning inside `kaggle_runner.py`: 3 and 4 are each overloaded, between a result command and a hardware or diagnostic one.** **4** = a violated pairing rule in `compare-conditions` *and* a CUDA OOM in `train-gnn`; **3** = a chosen tau at a grid edge in five evaluate commands *and* a failed probe in `gpu-probe-windows`. `2` (bad or missing inputs), `1` (a failed check) and `0` are consistent | **No operational collision for D1 or D2**, which run `evaluate-fedavg` and `compare-conditions` only and can reach neither overloading command, and none for `pytest`'s exit 4 (a missing declared dependency) or `run_phase4_chain.py`'s exit 4 (the same pairing rule as the runner's), which are separate entry points. The cost is to the reader: *"exit 4 means a pairing rule was violated"* is true only of `compare-conditions`, so every statement of an exit code must name its subcommand | `kaggle_runner.py:3899`, `:6783`; `run_phase4_chain.py:253`; `tests/conftest.py` |
@@ -5208,7 +5210,45 @@ smaller margin — and since `D1d2` stops the session before the slow path can
 start, the fallback column is what a *deliberate* re-run would cost after the
 stop fired and was accepted, not what D1 will silently do.
 
-**Both notebooks are written, and D2 has not been run.** D1 is
+**D1 is done — 2026-11-30, six of six cells, and its artifacts are committed
+session-scoped** as
+[`docs/reference/phase4_fedavg_d1.*`](docs/reference/phase4_fedavg_d1.md):
+the report and seven CSVs, the outcome rows among them, exactly as C1's and
+C2's were filed. The plain `phase4_fedavg.*` names stay **reserved for D2's
+twelve-cell report**, so **D1's six cells are session evidence and are
+superseded the moment D2 assembles over all twelve**. Only
+`phase4_fedavg_d1.tar.gz` is left out, because it bundles the eight files now
+tracked individually — 4.1's ground, unchanged. The report's own `files` list
+names the plain CSV names the runner wrote on Kaggle; the committed names
+carry the `_d1` scope, which is the same divergence C1's and C2's files
+carry.
+
+**What D1 reported, re-derived here from those committed files rather than
+read off the log:** **576** ceiling rows compared against 4.1 and **0**
+moved — every `oracle_recall`, `n_oracle_reachable` and `tier` identical, the
+`condition` column being the only difference; the grid-edge set exactly
+`t100_s0`/0 and `t100_s2`/2, both at tau **0.9999999** with `f1_best_value`
+**0.0**, which is 4.1's own exclusion set; degeneracy at target 1.0 of
+**1/1/2** of eight against 4.1's **2/1/2**, the one that cleared being
+`t100_s0` institution 3, whose tau moved **0.1 → 0.6** and whose
+`f1_best_value` rose 0.0025 → 0.0451; zero degeneracy at 0.75 in both arms;
+and **no selected tau below 0.4** across the 48 institution-cells, so the
+grid floor (0.05) and its second point (0.1) are never chosen. **No 4.2 − 4.1
+difference has been computed**, and none should be until `compare-conditions`
+runs in D2.
+
+**One correction to that list.** *"Eight institutions in every budget mean"*
+holds for **`campaign_recall` on all three splits** — all 108 budget rows —
+but not for `recall_relative_to_own_ceiling` on **val**, where
+`n_institutions_in_mean` is **7** in 12 rows: `t100_s0` institution 0 and
+`t100_s2` institution 2, whose **own val ceiling is 0**, so the ratio is
+undefined there rather than zero. That is the zero-ceiling case, not the F1
+exclusion, and **4.1's pooled file carries the identical 12 rows** — so it is
+a property of the visibility assignment that D1 inherits, not anything 4.2
+did. The `f1` point is separately over seven in the same two cells, 12 of 36
+rows, in both arms.
+
+**D2 has not been run.** D1 is
 [`scripts/kaggle/run_on_kaggle.md` §5o](backend/scripts/kaggle/run_on_kaggle.md).
 CPU, internet on, commit mode, inputs = the IBM dataset plus session A's
 output and nothing else. Ten cells in the order `a, b, b2, c, d, d2, e, f, g,
@@ -5941,6 +5981,15 @@ project-root/
       phase4_isolated_{institutions,ceilings,summary}.csv  the rest of the twelve cells, as written
       (the plain names, which is why C1's and C2's are session-scoped. Only phase4_isolated_complete.tar.gz
        is gitignored, and only because it bundles the nine files above; see the Decision log, 2026-11-28)
+      --- phase 4 stage 4.2, session D1 (2026-11-30): targets 1.0 and 0.75, all three seeds ---
+      phase4_fedavg_d1.{md,json}      the six cells D1 evaluated, their per-cell seconds, and a tau_at_grid_edge of exactly two - the same two 4.1 excluded
+      phase4_fedavg_d1_institutions.csv  48 institution-cells: eval_seconds per institution (the fedavg/isolated cost ratio is measured from this file and 4.1's), chosen tau, f1_best_value, f1_degenerate
+      phase4_fedavg_d1_ceilings.csv   576 ceiling rows, every one identical to 4.1's for the same cell - the measurable form of "averaging scores cannot change what an institution can see"
+      phase4_fedavg_d1_taus.csv       the chosen taus: none below 0.4, so the grid floor and its second point are never selected
+      phase4_fedavg_d1_{summary,pooled,union,outcomes}.csv  the rest of the six cells, as written
+      (session-scoped for the same reason C1's and C2's are: the plain phase4_fedavg.* names are reserved
+       for D2's twelve-cell report, and D1's six cells are SUPERSEDED once D2 assembles it. Only
+       phase4_fedavg_d1.tar.gz is gitignored, on the same ground as 4.1's bundle; see the Decision log)
   backend/
     requirements.txt               Python dependencies: pandas, numpy, pyarrow, pyyaml, pytest, fastapi, uvicorn, pydantic
     pyproject.toml                 setuptools packaging for `fraudcamp` (src/ layout) + pytest `fulldata` marker
@@ -7892,6 +7941,33 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-30 (D1's artifacts committed session-scoped)** — six of six cells,
+  filed as `docs/reference/phase4_fedavg_d1.*`: the report plus seven CSVs,
+  the 11.7 MB of outcome rows among them, on exactly C1's and C2's
+  convention. The plain `phase4_fedavg.*` names stay reserved for D2's
+  twelve-cell report, so **D1's six cells are superseded once D2 assembles**.
+  `phase4_fedavg_d1.tar.gz` is gitignored on 4.1's ground — it bundles files
+  now tracked individually — by a named line beside 4.1's, not a new glob.
+
+  Every figure D1 reported is **re-derived from the committed files** in a new
+  `session_d1` cross-check section rather than read off the session log: 576
+  ceiling rows and 0 moved, the two grid-edge exclusions at tau 0.9999999 with
+  `f1_best_value` 0.0, degeneracy 1/1/2 against 4.1's 2/1/2 with institution
+  3's tau moving 0.1 → 0.6, and no selected tau below 0.4 in the 48
+  institution-cells. **One correction**: *"eight institutions in every budget
+  mean"* holds for `campaign_recall` but not for the relative metric on
+  **val**, where two cells average over seven because their own val ceiling is
+  zero — and 4.1's pooled file carries the identical 12 rows, so it is
+  inherited, not introduced. No 4.2 − 4.1 difference has been computed.
+
+  Cross-check **439 passed, 0 failed, 0 skipped** (30 new in `session_d1`,
+  the twelfth section; manifest +32, no deletions).
+
+  Also recorded: **a named pattern** the user asked for — *an intention
+  written as a fact*, three instances now, and the mitigation that a prose
+  check pins a sentence while only a value check or a test pins the
+  behaviour.
 
 - **2026-11-30 (a floor that is the whole slice is UNDECIDABLE, not below
   it)** — the same day as the correction below, and still before any 4.2

@@ -1075,6 +1075,201 @@ def twelve_cell_report(checker: Checker) -> None:
     )
 
 
+def session_d1(checker: Checker) -> None:
+    """D1's six fedavg cells, re-derived from the committed artifacts.
+
+    Every figure here is read out of `docs/reference/phase4_fedavg_d1.*` and,
+    where it is a comparison, out of 4.1's committed files beside it - never
+    off the session log, which is what reported them in the first place.
+
+    These are **six cells of 4.2, not a 4.2 result**: no 4.2 - 4.1 difference
+    is computed anywhere in this section, and none exists until
+    `compare-conditions` runs in D2. The ceiling comparison is not a
+    difference in a metric - it is the check that the two arms saw the same
+    thing, which is a precondition for any later difference.
+    """
+    stem = "phase4_fedavg_d1"
+    source = f"docs/reference/{stem}_*"
+    report_path = REFERENCE / f"{stem}.json"
+    if not report_path.exists():
+        checker.skip("session D1", "all", source, "file missing")
+        return
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    inst = pd.read_csv(REFERENCE / f"{stem}_institutions.csv")
+    iso_inst = pd.read_csv(REFERENCE / "phase4_isolated_institutions.csv")
+    how = "D1's own report and institution rows"
+
+    # --- scope -----------------------------------------------------------
+    checker.check("D1 cells evaluated", 6, len(report["cells"]), source, how)
+    checker.check(
+        "D1 targets", [1.0, 0.75], report["targets"], source,
+        "the session cut is at the target boundary, so a third target here "
+        "would mean D2's six cells are not the remaining six")
+    checker.check("D1 seeds", [0, 1, 2], report["seeds"], source, how)
+    checker.check("D1 lookback", 48, report["lookback_h"], source, how)
+    checker.check(
+        "D1 institution-cells", 48, len(inst), source,
+        "2 targets x 3 seeds x 8 institutions")
+    checker.check(
+        "D1 boosters retrained", 0.0, float(inst.train_seconds.sum()), source,
+        "4.2 reuses session A's boosters and trains nothing; a non-zero sum "
+        "here would mean the arm is not the one the stage specifies")
+
+    # --- the ceilings: the precondition, not a difference ----------------
+    ceil = pd.read_csv(REFERENCE / f"{stem}_ceilings.csv")
+    iso_ceil = pd.read_csv(REFERENCE / "phase4_isolated_ceilings.csv")
+    keys = ["visibility_target", "seed", "institution", "eval_split",
+            "test_subset"]
+    merged = ceil.merge(iso_ceil, on=keys, suffixes=("_f", "_i"))
+    checker.check(
+        "D1 ceiling rows", 576, len(ceil), source,
+        "6 cells x 8 institutions x 12 (eval_split, test_subset) slices")
+    checker.check(
+        "D1 ceiling rows that pair 1:1 with 4.1's", 576, len(merged), source,
+        "an unmatched row either side would mean the arms are not over the "
+        "same cells, which stops the comparison before any metric is read")
+    moved = sum(
+        int((merged[f"{c}_f"].fillna(-1) != merged[f"{c}_i"].fillna(-1)).sum())
+        for c in ("oracle_recall", "n_oracle_reachable", "tier")
+    )
+    checker.check(
+        "D1 ceiling rows where anything moved", 0, moved, source,
+        "oracle_recall, n_oracle_reachable and tier across all 576; the only "
+        "column that differs is `condition`, by construction. This is the "
+        "measurable form of 'averaging scores cannot change what an "
+        "institution can see'")
+
+    # --- the exclusion set, which must be 4.1's -------------------------
+    edges = report["tau_at_grid_edge"]
+    checker.check("D1 grid-edge taus", 2, len(edges), source, how)
+    checker.check(
+        "D1 grid-edge cells and institutions", [(1.0, 0, 0), (1.0, 2, 2)],
+        sorted((e["visibility_target"], e["seed"], e["institution"])
+               for e in edges), source,
+        "t100_s0 institution 0 and t100_s2 institution 2 - 4.1's own "
+        "exclusion set, arrived at independently from averaged scores")
+    checker.check(
+        "D1 grid-edge taus are all at the high edge", ["high"],
+        sorted({e["edge"] for e in edges}), source,
+        "a LOW edge would be the 2026-11-16 recording policy instead, which "
+        "keeps and flags the cell rather than excluding it")
+    excluded = inst[inst.tau_at_grid_edge.astype(str).str.lower().eq("true")]
+    checker.check(
+        "D1 excluded institution-cells", 2, len(excluded), source,
+        "the institutions file must agree with the report's own list")
+    checker.check(
+        "D1 excluded taus", [0.9999999],
+        sorted({round(float(t), 7) for t in excluded.tau_f1}), source,
+        "the grid's top point; 1.0 is not in the grid")
+    checker.check(
+        "D1 excluded f1_best_value", 0.0,
+        float(excluded.f1_best_value.max()), source,
+        "a zero validation ceiling, which is the exclusion REASON and not "
+        "merely a tau at an edge")
+
+    # --- degeneracy, against 4.1's own count ----------------------------
+    def degenerate(frame, target):
+        at = frame[frame.visibility_target == target]
+        flagged = at[at.f1_degenerate.astype(str).str.lower().eq("true")]
+        return [int((flagged.seed == seed).sum()) for seed in (0, 1, 2)]
+
+    checker.check(
+        "D1 degenerate curves at target 1.0, per seed", [1, 1, 2],
+        degenerate(inst, 1.0), source,
+        "of eight institutions in each cell")
+    checker.check(
+        "4.1's degenerate curves at target 1.0, per seed", [2, 1, 2],
+        degenerate(iso_inst, 1.0), "docs/reference/phase4_isolated_*",
+        "the arm D1 is read against; the difference is one institution in "
+        "one cell")
+    checker.check(
+        "D1 degenerate curves at target 0.75", [0, 0, 0],
+        degenerate(inst, 0.75), source,
+        "the degenerate regime is target 1.0 only, as 4.1 measured")
+    checker.check(
+        "4.1's degenerate curves at target 0.75", [0, 0, 0],
+        degenerate(iso_inst, 0.75), "docs/reference/phase4_isolated_*",
+        "unchanged between the arms")
+
+    def cell(frame, target, seed, institution, column):
+        row = frame[(frame.visibility_target == target)
+                    & (frame.seed == seed)
+                    & (frame.institution == institution)]
+        return float(row[column].iloc[0])
+
+    checker.check(
+        "t100_s0 institution 3's tau in 4.1", 0.1,
+        cell(iso_inst, 1.0, 0, 3, "tau_f1"),
+        "docs/reference/phase4_isolated_*",
+        "the grid's second point, and the cell 4.1 flagged degenerate")
+    checker.check(
+        "t100_s0 institution 3's tau under fedavg", 0.6,
+        cell(inst, 1.0, 0, 3, "tau_f1"), source,
+        "the one institution whose degeneracy cleared; its curve now has a "
+        "maximum away from the grid floor")
+    checker.check(
+        "t100_s0 institution 3's f1_best_value in 4.1", 0.0025338,
+        cell(iso_inst, 1.0, 0, 3, "f1_best_value"),
+        "docs/reference/phase4_isolated_*", "flat to within the epsilon",
+        tol=5e-4)
+    checker.check(
+        "t100_s0 institution 3's f1_best_value under fedavg", 0.0451128,
+        cell(inst, 1.0, 0, 3, "f1_best_value"), source,
+        "17.8x 4.1's, which is why the curve is no longer degenerate",
+        tol=5e-4)
+
+    # --- the selected taus ----------------------------------------------
+    checker.check(
+        "D1's lowest selected tau", 0.4, float(inst.tau_f1.min()), source,
+        "so the grid floor 0.05 and its second point 0.1 are never chosen "
+        "in 4.2's first six cells")
+    checker.check(
+        "D1 institution-cells with a tau below 0.4", 0,
+        int((inst.tau_f1 < 0.4).sum()), source,
+        "the low-edge recording policy therefore has nothing to record here")
+
+    # --- the panel denominators, where the claim needed correcting -------
+    pooled = pd.read_csv(REFERENCE / f"{stem}_pooled.csv")
+    iso_pooled = pd.read_csv(REFERENCE / "phase4_isolated_pooled.csv")
+    iso_pooled = iso_pooled[iso_pooled.visibility_target.isin([1.0, 0.75])]
+    raw = pooled[(pooled.metric == "campaign_recall")
+                 & (pooled.operating_point != "f1")]
+    checker.check(
+        "D1 budget rows of raw campaign recall", 108, len(raw), source,
+        "6 cells x 6 budget points x 3 splits")
+    checker.check(
+        "D1 budget rows of raw recall NOT over all eight institutions", 0,
+        int((raw.n_institutions_in_mean != 8).sum()), source,
+        "'eight institutions in every budget mean' holds here and on every "
+        "split")
+    rel = pooled[(pooled.metric == "recall_relative_to_own_ceiling")
+                 & (pooled.operating_point != "f1")]
+    short = rel[rel.n_institutions_in_mean != 8]
+    checker.check(
+        "D1 budget rows of RELATIVE recall over seven institutions", 12,
+        len(short), source,
+        "the correction to that claim: the relative metric is undefined "
+        "where an institution's own ceiling is 0, so the mean is over seven")
+    checker.check(
+        "the cells and split those twelve rows come from",
+        [(1.0, 0, "val"), (1.0, 2, "val")],
+        sorted(set(zip(short.visibility_target, short.seed,
+                       short.eval_split))), source,
+        "val only, and the same two institution-cells as the F1 exclusions - "
+        "a zero VALIDATION ceiling, which is why test and stress are "
+        "unaffected")
+    iso_rel = iso_pooled[
+        (iso_pooled.metric == "recall_relative_to_own_ceiling")
+        & (iso_pooled.operating_point != "f1")]
+    checker.check(
+        "4.1's identical rows over seven institutions", 12,
+        int((iso_rel.n_institutions_in_mean != 8).sum()),
+        "docs/reference/phase4_isolated_*",
+        "so this is INHERITED from the visibility assignment, not something "
+        "4.2 introduced - the two arms' panel denominators agree row for row")
+
+
 def uncommitted_session_b(checker: Checker) -> None:
     """Session B's figures, now re-derivable from the twelve-cell report.
 
@@ -2423,7 +2618,7 @@ def relative_floor_and_weighting(checker: Checker) -> None:
 SECTIONS = (
     "phase3_centralized", "session_a", "float32_grid", "sample_runs",
     "dry_run", "session_c1", "session_c2", "assembly_path",
-    "twelve_cell_report", "relative_floor_and_weighting",
+    "twelve_cell_report", "relative_floor_and_weighting", "session_d1",
     "uncommitted_session_b",
 )
 

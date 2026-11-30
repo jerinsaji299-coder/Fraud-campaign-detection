@@ -422,6 +422,38 @@ the pre-registered floor sentence in 4 is marked CORRECTED, not edited
 4a records the rename it logged on 2026-11-28 as done
 4a says 2/56 is this floor on one slice and not anywhere else
 
+## session_d1
+D1 cells evaluated
+D1 targets
+D1 seeds
+D1 lookback
+D1 institution-cells
+D1 boosters retrained
+D1 ceiling rows
+D1 ceiling rows that pair 1:1 with 4.1's
+D1 ceiling rows where anything moved
+D1 grid-edge taus
+D1 grid-edge cells and institutions
+D1 grid-edge taus are all at the high edge
+D1 excluded institution-cells
+D1 excluded taus
+D1 excluded f1_best_value
+D1 degenerate curves at target 1.0, per seed
+4.1's degenerate curves at target 1.0, per seed
+D1 degenerate curves at target 0.75
+4.1's degenerate curves at target 0.75
+t100_s0 institution 3's tau in 4.1
+t100_s0 institution 3's tau under fedavg
+t100_s0 institution 3's f1_best_value in 4.1
+t100_s0 institution 3's f1_best_value under fedavg
+D1's lowest selected tau
+D1 institution-cells with a tau below 0.4
+D1 budget rows of raw campaign recall
+D1 budget rows of raw recall NOT over all eight institutions
+D1 budget rows of RELATIVE recall over seven institutions
+the cells and split those twelve rows come from
+4.1's identical rows over seven institutions
+
 ## uncommitted_session_b
 union test oracle recall (session B)
 lone institution relative, seed 0
