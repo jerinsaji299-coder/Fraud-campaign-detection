@@ -1962,7 +1962,8 @@ print("\nprimary points, test, subset all, relative to own ceiling:")
 print(head[["contrast", "unit", "visibility_target", "seed", "operating_point",
             "n_pairs", "mean_difference", "median_difference",
             "min_difference", "max_difference", "n_positive", "n_negative",
-            "resolution_floor", "below_resolution_floor"]].to_string(index=False))
+            "resolution_floor", "floor_decidable",
+            "below_resolution_floor"]].to_string(index=False))
 ```
 
 ### Session G — stage 4.3, the 96 augmented boosters, CPU, commit mode
@@ -2216,7 +2217,8 @@ print("\nprimary points, test, subset all, relative to own ceiling:")
 print(head[["contrast", "unit", "visibility_target", "seed", "operating_point",
             "n_pairs", "mean_difference", "median_difference",
             "min_difference", "max_difference", "n_positive", "n_negative",
-            "resolution_floor", "below_resolution_floor"]].to_string(index=False))
+            "resolution_floor", "floor_decidable",
+            "below_resolution_floor"]].to_string(index=False))
 ```
 
 ### Dropping 4.3
@@ -2254,7 +2256,13 @@ output. A low-edge tau on its own no longer stops anything (policy changed
   can express. Every row carries `resolution_floor` — two campaigns in that
   row's own units, from that row's own `n_campaigns` and ceiling, not one
   constant for all twelve (split, subset) slices — and rows flagged
-  `below_resolution_floor` must not be written up as results. On test/all that
+  `below_resolution_floor` must not be written up as results. Where the floor
+  is not below the largest difference the slice could express, the row is
+  **undecidable** instead and carries no verdict: `stress`/`fully_observed`
+  holds two campaigns, so two campaigns is everything it can express, and
+  reading a column of below-floor flags there as "no effect" would be a claim
+  the slice cannot support either way. Every below-floor count is out of the
+  decidable rows. On test/all that
   floor is 0.0357 raw and 0.04 relative, which is also what Phase 3's
   five-model-seed spread at centralized comes to (0.661-0.696 recall,
   0.74-0.78 relative): a seventh to a fifth of the union → centralized gap.
@@ -3347,9 +3355,34 @@ assert len(denominators) >= 10, (
 for n in denominators:
     assert round(
         compare.resolution_floor("campaign_recall", n_campaigns=n) * n) == 2, n
+# A floor that is not BELOW what the slice can express cannot be cleared, so
+# such a row is UNDECIDABLE and carries no verdict - never "below the floor",
+# which would be true whatever any arm did. Pin which denominators that is,
+# again from the data: it is exactly those holding <= 2 campaigns.
+assert compare.max_expressible_difference(
+    "campaign_recall", n_campaigns=56) == 1.0, "raw recall spans 0 to 1"
+undecidable = [
+    n for n in denominators
+    if not compare.resolution_floor("campaign_recall", n_campaigns=n)
+    < compare.max_expressible_difference("campaign_recall", n_campaigns=n)
+]
+assert undecidable == [n for n in denominators if n <= 2], (
+    "the undecidable denominators are no longer the slices holding two "
+    "campaigns or fewer", undecidable)
+# and the relative metric's range is NOT 1.0: it is 1 / oracle_recall, above
+# 1 wherever the oracle misses something, because the ratio is not bounded by
+# 1 off the oracle_reachable subset. So a relative floor above 1.0 is still
+# clearable, and testing against a flat 1.0 would call it undecidable.
+thin = dict(n_campaigns=22, oracle_recall=1.65 / 22)   # val/fully_observed
+assert compare.resolution_floor("recall_relative_to_ceiling", **thin) > 1.0
+assert abs(compare.max_expressible_difference(
+    "recall_relative_to_ceiling", **thin) - 22 / 1.65) < 1e-9
+assert compare.resolution_floor("recall_relative_to_ceiling", **thin) \
+    < compare.max_expressible_difference("recall_relative_to_ceiling", **thin)
 print(f"floor: {compare.FLOOR_CAMPAIGNS} campaigns, and two on each of "
       f"{len(denominators)} denominators {denominators[0]}-{denominators[-1]}"
       f"; {headline_floor:.7f} on test/all, which is what the proposal named")
+print(f"undecidable denominators (floor is the whole slice): {undecidable}")
 print(f"scope OK. grid floor {grid[0]}, top {grid[-1]}, {len(grid)} points")
 print("primary points:", primary)
 ```
@@ -3915,9 +3948,34 @@ assert len(denominators) >= 10, (
 for n in denominators:
     assert round(
         compare.resolution_floor("campaign_recall", n_campaigns=n) * n) == 2, n
+# A floor that is not BELOW what the slice can express cannot be cleared, so
+# such a row is UNDECIDABLE and carries no verdict - never "below the floor",
+# which would be true whatever any arm did. Pin which denominators that is,
+# again from the data: it is exactly those holding <= 2 campaigns.
+assert compare.max_expressible_difference(
+    "campaign_recall", n_campaigns=56) == 1.0, "raw recall spans 0 to 1"
+undecidable = [
+    n for n in denominators
+    if not compare.resolution_floor("campaign_recall", n_campaigns=n)
+    < compare.max_expressible_difference("campaign_recall", n_campaigns=n)
+]
+assert undecidable == [n for n in denominators if n <= 2], (
+    "the undecidable denominators are no longer the slices holding two "
+    "campaigns or fewer", undecidable)
+# and the relative metric's range is NOT 1.0: it is 1 / oracle_recall, above
+# 1 wherever the oracle misses something, because the ratio is not bounded by
+# 1 off the oracle_reachable subset. So a relative floor above 1.0 is still
+# clearable, and testing against a flat 1.0 would call it undecidable.
+thin = dict(n_campaigns=22, oracle_recall=1.65 / 22)   # val/fully_observed
+assert compare.resolution_floor("recall_relative_to_ceiling", **thin) > 1.0
+assert abs(compare.max_expressible_difference(
+    "recall_relative_to_ceiling", **thin) - 22 / 1.65) < 1e-9
+assert compare.resolution_floor("recall_relative_to_ceiling", **thin) \
+    < compare.max_expressible_difference("recall_relative_to_ceiling", **thin)
 print(f"floor: {compare.FLOOR_CAMPAIGNS} campaigns, and two on each of "
       f"{len(denominators)} denominators {denominators[0]}-{denominators[-1]}"
       f"; {headline_floor:.7f} on test/all, which is what the proposal named")
+print(f"undecidable denominators (floor is the whole slice): {undecidable}")
 # the relative floor is two ORACLE-REACHABLE campaigns, and on the headline
 # slice 4.1's own ceiling makes that exactly the 0.04 the proposal named
 relative_floor = compare.resolution_floor(
@@ -4092,8 +4150,9 @@ EXPECTED COUNTS, derivable now:
 
 EACH DIFFERENCE IS SUMMARISED BY: n_pairs, mean, median, min, max,
 n_positive / n_zero / n_negative, the degenerate counts on each side, both
-arms' means, resolution_floor and below_resolution_floor. NO standard error
-and NO t-statistic across institutions - they are not exchangeable.
+arms' means, resolution_floor, max_expressible_difference, floor_decidable
+and below_resolution_floor. NO standard error and NO t-statistic across
+institutions - they are not exchangeable.
 
 THE FLOOR IS {compare.FLOOR_CAMPAIGNS} CAMPAIGNS, computed from each row's
 own denominator: 2/n_campaigns raw, 2/(n_campaigns x ceiling_i) relative. On
@@ -4108,16 +4167,34 @@ this session's headline slice that comes to {headline_floor:.7f} raw and
   THE HEADLINE SLICE IS NUMERICALLY UNCHANGED - test/all holds 56 campaigns,
     so the fix returns 2/56 there. Every number this session reports as its
     headline is judged against the same floor it would have been before.
+  AND WHERE THE FLOOR IS THE WHOLE SLICE, THE ROW IS UNDECIDABLE, not below
+    the floor: stress/fully_observed holds 2 campaigns, so 2 campaigns is the
+    largest difference it can express and every difference there would be
+    flagged whatever 4.2 did. Those rows carry floor_decidable false, a
+    floor_undecidable_reason, and below_resolution_floor NULL - no verdict
+    rather than one that cannot be wrong. EXPECT EXACTLY 168 OF THEM: 84
+    per-institution groups and 84 union rows (12 cells x 7 points), all
+    campaign_recall, all on stress/fully_observed; 0 for
+    recall_relative_to_ceiling, which has no rows there at all because that
+    slice's oracle ceiling is 0. Every below-floor count in the report is out
+    of the DECIDABLE rows and says so in floor_decision_counts.denominator.
   DIRECTION ELSEWHERE: stricter in NINE of the twelve slices, LOOSER in TWO -
     stress/all and stress/no_shared_accounts, which hold 76 campaigns, where
     the old constant was worth 2.71 campaigns and the floor is now 2.00.
   WHAT IT CORRECTS: under the old constant a uniform ONE-campaign move cleared
     the bar in 588 of 1,008 per-institution groups, and a uniform 2.5-campaign
-    move was flagged in 168. Both are now what they should be.
-  WHERE IT CANNOT BE CLEARED: two oracle-reachable campaigns exceed the whole
-    reachable set in the thinnest cells, so the relative floor runs above 1.0
-    on parts of val/oracle_reachable. A slice that cannot express the floor
-    cannot support the claim, and the flag now says so instead of passing.
+    move was flagged in 168. Both are now what they should be: over the 924
+    DECIDABLE groups a one-campaign move is flagged in all 924 and a
+    2.5-campaign move in none.
+  WHERE IT CANNOT BE CLEARED the test is the floor against the slice's OWN
+    range, not against 1.0. For campaign_recall the range is 1.0 on every row,
+    so the floor is unclearable exactly where a slice holds <= 2 campaigns.
+    For recall_relative_to_ceiling the range is 1 / oracle_recall, which is
+    ABOVE 1 wherever the oracle misses something: 14 val/fully_observed groups
+    carry a relative floor above 1.0 and are still decidable, that floor being
+    2 campaigns of the 22 they hold. A floor above 1.0 means unclearable only
+    on oracle_reachable, whose ceiling is 1.0 by construction. Measured on
+    4.1's rows: 0 undecidable relative groups, 84 raw.
 
 THE HEADLINE TABLE is phase4_compare_headline.csv, which `compare.headline()`
 defines as: operating_point in {isolated.PRIMARY_POINTS}, eval_split "test",
@@ -4271,6 +4348,7 @@ cols = ["contrast", "unit", "visibility_target", "seed", "operating_point",
         "n_pairs", "mean_difference", "median_difference", "min_difference",
         "max_difference", "n_positive", "n_zero", "n_negative",
         "baseline_mean", "treatment_mean", "resolution_floor",
+        "max_expressible_difference", "floor_decidable",
         "below_resolution_floor"]
 print("\n=== THE HEADLINE: relative recall, test, subset all, primary points ===")
 print(head[[c for c in cols if c in head.columns]].to_string(index=False))
@@ -4290,6 +4368,10 @@ READ IT THE WAY THE PROPOSAL SAYS, NOT THE WAY THE NUMBERS SUGGEST:
     5.2-54.4x across targets, so f1 is read within a target only;
   * a difference flagged below_resolution_floor is not an effect - the floor
     is two campaigns, and resolution_floor on the row says what two came to;
+  * a row with floor_decidable false is UNDECIDABLE, not an effect and not an
+    absence of one: its slice cannot express a two-campaign difference at all,
+    so it belongs in neither count. Read floor_undecidable_reason, and do not
+    report "no effect on stress/fully_observed";
   * if the benefit concentrates at target 1.0, the claim is "score averaging
     compensates for starvation", not "score averaging works".
 """)

@@ -281,6 +281,7 @@ def main() -> int:
         "skipped_contrasts": comparison["skipped"],
         "floor_campaigns": comparison["floor_campaigns"],
         "resolution_floor_observed": comparison["resolution_floor_observed"],
+        "floor_decision_counts": comparison["floor_decision_counts"],
         "centralized_reproduction": central["reproduction"],
         "evidence_stats": evidence_stats,
         "cells": cell_reports,
@@ -352,7 +353,7 @@ def _print_headline(head: pd.DataFrame, comparison: dict) -> None:
     cols = ["contrast", "unit", "visibility_target", "seed", "operating_point",
             "n_pairs", "mean_difference", "median_difference",
             "min_difference", "max_difference", "n_positive", "n_negative",
-            "resolution_floor", "below_resolution_floor"]
+            "resolution_floor", "floor_decidable", "below_resolution_floor"]
     _say(head[[c for c in cols if c in head.columns]].to_string(index=False))
 
 
@@ -390,6 +391,22 @@ def _markdown(payload: dict, head: pd.DataFrame, comparison: dict) -> str:
         "on test is a spread of exactly two campaigns of 56. Phase 4 holds the",
         "model seed fixed, so that spread is not a noise estimate here.",
         "",
+        "**A row whose floor is its whole range is UNDECIDABLE, not below the",
+        "floor.** Two campaigns is the most a two-campaign slice can express,",
+        "so there every difference would be flagged whatever any arm did, and",
+        "the flag would read as *no effect* where the honest statement is *no",
+        "effect of the required size is expressible here*. Those rows carry",
+        "`floor_decidable` false with a `floor_undecidable_reason`, and",
+        "`below_resolution_floor` null. The counts below are out of the",
+        "**decidable** rows and exclude them. The per-row sign counts are a",
+        "different denominator: that row's own `n_pairs`, every cell in the",
+        "group, undecidable groups included - a direction is expressible",
+        "where a size is not.",
+        "",
+        "```json",
+        json.dumps(payload["floor_decision_counts"], indent=2, default=str),
+        "```",
+        "",
         "## Primary points: `f1` and `total_10`, test, subset `all`",
         "",
     ]
@@ -398,7 +415,7 @@ def _markdown(payload: dict, head: pd.DataFrame, comparison: dict) -> str:
                 "operating_point", "n_pairs", "mean_difference",
                 "median_difference", "min_difference", "max_difference",
                 "n_positive", "n_negative", "resolution_floor",
-                "below_resolution_floor"]
+                "floor_decidable", "below_resolution_floor"]
         keep = [c for c in cols if c in head.columns]
         lines.append("| " + " | ".join(keep) + " |")
         lines.append("|" + "---|" * len(keep))

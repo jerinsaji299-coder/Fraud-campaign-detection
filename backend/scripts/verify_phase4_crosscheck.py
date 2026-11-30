@@ -2143,7 +2143,7 @@ def relative_floor_and_weighting(checker: Checker) -> None:
     group = ("visibility_target", "seed", "operating_point", "eval_split",
              "test_subset")
     old_constant = 0.0357142857142857
-    for k, flagged_now, flagged_then in ((1.0, 1008, 420), (1.5, 1008, 336),
+    for k, flagged_now, flagged_then in ((1.0, 924, 420), (1.5, 924, 336),
                                          (2.5, 0, 168), (3.0, 0, 0)):
         moved = summary.copy()
         moved["condition"] = "fedavg"
@@ -2160,17 +2160,24 @@ def relative_floor_and_weighting(checker: Checker) -> None:
             f"groups a uniform {k}-campaign move produces", 1008, len(rows),
             src, "12 cells x 7 operating points x 12 slices")
         checker.check(
-            f"flagged under the CORRECTED floor at {k} campaigns",
-            flagged_now, int(rows.below_resolution_floor.astype(bool).sum()),
+            f"flagged under the CORRECTED floor at {k} campaigns, of the 924 "
+            "DECIDABLE groups",
+            flagged_now, int(rows.below_resolution_floor.eq(True).sum()),
             src,
             "a move of k campaigns must be flagged exactly when k < 2, in "
-            "every slice")
+            "every slice that can express the question at all. Out of the "
+            "decidable groups, not all 1,008: the other 84 carry no verdict")
         checker.check(
-            f"flagged under the 0.0357 CONSTANT at {k} campaigns",
+            f"undecidable at {k} campaigns, in neither direction", 84,
+            int(rows.floor_decidable.eq(False).sum()), src,
+            "the same 84 groups at every k, because undecidability is a "
+            "property of the slice and not of the difference")
+        checker.check(
+            f"flagged under the 0.0357 CONSTANT at {k} campaigns, of all 1,008",
             flagged_then, int((rows.mean_difference.abs() < old_constant).sum()),
             src,
-            "what the constant did on the same rows; the gap between these "
-            "two numbers is the defect the correction removes")
+            "what the constant did on the same rows; it had no undecidable "
+            "category, so its denominator is every group")
         if k == 2.0:
             continue
 
@@ -2193,6 +2200,143 @@ def relative_floor_and_weighting(checker: Checker) -> None:
         src,
         "the measurement that lets compare.NoResolution be an assertion "
         "rather than a guard: a guard would have to invent a floor")
+
+    # --- UNDECIDABLE rows, added 2026-11-30 ------------------------------
+    # Where the floor is not BELOW what the slice can express, every
+    # difference is under it whatever any arm does, so "below the floor" is a
+    # label no result could contradict. These re-derive the mark and every
+    # count README 4b states, including the denominators.
+    checker.check(
+        "the largest difference campaign_recall can express, any row", 1.0,
+        compare_mod.max_expressible_difference(
+            "campaign_recall", n_campaigns=56),
+        "federation/compare.py",
+        "k / n_campaigns over k in 0..n_campaigns, so the range is "
+        "n_campaigns steps of 1/n_campaigns")
+    checker.check(
+        "the largest difference the relative metric can express, val/fully_observed",
+        13.3333333333,
+        compare_mod.max_expressible_difference(
+            "recall_relative_to_ceiling", n_campaigns=22,
+            oracle_recall=1.65 / 22),
+        "federation/compare.py",
+        "1 / oracle_recall, NOT 1.0: the ratio is not bounded by 1 off the "
+        "oracle_reachable subset, because a model can detect a campaign the "
+        "oracle declines")
+    naive = [
+        n for n in counts
+        if not compare_mod.resolution_floor("campaign_recall", n_campaigns=n)
+        < compare_mod.max_expressible_difference(
+            "campaign_recall", n_campaigns=n)
+    ]
+    checker.check(
+        "denominators whose floor is the whole slice", [1, 2], naive, src,
+        "the floor is 2 campaigns and the range is n campaigns, so the test "
+        "reduces to n <= 2 in BOTH metrics - the denominator cancels")
+
+    # the verdict, over the same 1,008 groups the k-move table uses
+    moved = summary.copy()
+    moved["condition"] = "fedavg"
+    moved["campaign_recall"] = (
+        moved.campaign_recall + 1.0 / moved.n_campaigns
+    )
+    merged, _ = compare_mod.paired(
+        summary, moved, compare_mod.PER_INSTITUTION_KEYS,
+        metrics=("campaign_recall",), label="one campaign, for the verdict",
+    )
+    verdict = pd.DataFrame(compare_mod.summarise_difference(
+        merged, "campaign_recall", group, "per_institution"))
+    undecided = verdict[verdict.floor_decidable.eq(False)]
+    checker.check(
+        "per-institution groups the floor cannot be cleared in", 84,
+        len(undecided), src,
+        "12 cells x 7 operating points on stress/fully_observed, which holds "
+        "two campaigns in total")
+    checker.check(
+        "slices those groups come from", ["stress/fully_observed"],
+        sorted({f"{a}/{b}" for a, b in zip(undecided.eval_split,
+                                           undecided.test_subset)}), src,
+        "undecidability is a property of the slice, not of any arm, so it "
+        "will be the same list in 4.3 and 4.4")
+    checker.check(
+        "those groups' below_resolution_floor verdicts", 0,
+        int(verdict[verdict.floor_decidable.eq(False)]
+            .below_resolution_floor.notna().sum()), src,
+        "an undecidable row carries NO verdict: True would read as 'no "
+        "effect' and False as 'cleared the floor', and the slice supports "
+        "neither")
+    decidable = verdict[verdict.floor_decidable.eq(True)]
+    checker.check(
+        "decidable per-institution groups", 924, len(decidable), src,
+        "the denominator every below-floor count uses; 1,008 - 84")
+    tally = compare_mod._floor_decision_counts(verdict)["campaign_recall"]
+    checker.check(
+        "below_floor + at_or_above_floor, which must be the DECIDABLE count",
+        924, tally["below_floor"] + tally["at_or_above_floor"], src,
+        "if it summed to 1,008 an undecidable row would have landed in one "
+        "of the two directions")
+    checker.check(
+        "a one-campaign move, flagged over the decidable groups", 924,
+        tally["below_floor"], src,
+        "the k-move table's first row, with its denominator named")
+    checker.check(
+        "union rows the floor cannot be cleared in", 84,
+        int(pd.DataFrame(compare_mod.summarise_difference(
+            merged, "campaign_recall",
+            ("visibility_target", "seed", "operating_point", "eval_split",
+             "test_subset"), "union")).floor_decidable.eq(False).sum()),
+        src,
+        "so D2's report should carry exactly 168 undecidable rows, 84 of "
+        "each unit, and that is derivable before it runs")
+    checker.check(
+        "institution-cells holding two campaigns or fewer", 712,
+        int((summary[summary.campaign_recall.notna()].n_campaigns <= 2).sum()),
+        src,
+        "670 on stress/fully_observed and 42 on val/oracle_reachable; the 42 "
+        "sit INSIDE decidable groups, because the mark is computed on the "
+        "reported row and the other cells there can express a difference")
+    checker.check(
+        "the closest a decidable group comes to its own range", 0.9833333333,
+        float((decidable.resolution_floor
+               / decidable.max_expressible_difference).max()), src,
+        "val/oracle_reachable, where a difference would have to be 98% of "
+        "everything the slice can express; decidable, and only just")
+
+    # the relative metric, where a floor above 1.0 is NOT unclearable
+    rel_moved = summary.copy()
+    rel_moved["condition"] = "fedavg"
+    rel_moved["recall_relative_to_ceiling"] = (
+        rel_moved.recall_relative_to_ceiling
+        + 1.0 / (rel_moved.n_campaigns * rel_moved.oracle_recall)
+    )
+    rel_merged, _ = compare_mod.paired(
+        summary, rel_moved, compare_mod.PER_INSTITUTION_KEYS,
+        metrics=("recall_relative_to_ceiling",), label="one oracle campaign",
+    )
+    rel = pd.DataFrame(compare_mod.summarise_difference(
+        rel_merged, "recall_relative_to_ceiling", group, "per_institution"))
+    checker.check(
+        "relative groups the floor cannot be cleared in", 0,
+        int(rel.floor_decidable.eq(False).sum()), src,
+        "stress/fully_observed has no relative rows at all, and no other "
+        "group's mean floor reaches its mean range")
+    checker.check(
+        "the widest relative range on 4.1's own rows", 13.2916666667,
+        float(rel.max_expressible_difference.max()), src,
+        "val/fully_observed, where the oracle reaches 1.65 of 22 campaigns; "
+        "a flat range of 1.0 would understate it 13-fold")
+    above_one = rel[rel.resolution_floor >= 1.0]
+    checker.check(
+        "relative groups whose floor exceeds 1.0 and is still clearable", 14,
+        int(above_one.floor_decidable.eq(True).sum()), src,
+        "val/fully_observed; a test of floor >= 1.0 would have called these "
+        "undecidable, which is why the range is derived rather than assumed")
+    checker.check(
+        "their floor as a fraction of what they can express", 0.0909090909,
+        float((above_one.resolution_floor
+               / above_one.max_expressible_difference).max()), src,
+        "2 campaigns of the 22 val/fully_observed holds - FLOOR_CAMPAIGNS / "
+        "n_campaigns, which is what that ratio always is")
 
     # --- and the words, since the framing is the deliverable -------------
     checker.text(
@@ -2221,6 +2365,22 @@ def relative_floor_and_weighting(checker: Checker) -> None:
         "stricter in nine, unchanged in one, LOOSER in two", "README 4b",
         "a correction that only ever tightened would be indistinguishable "
         "from choosing a bar that flags more")
+    checker.text(
+        "4b marks an unclearable floor UNDECIDABLE rather than below-floor",
+        "**A floor that is the whole slice is UNDECIDABLE, not below it.**",
+        "README 4b",
+        "every difference in such a slice is under the floor whatever any "
+        "arm does, so the flag is not a finding about an arm")
+    checker.text(
+        "4b retracts the claim that the flag already reported this",
+        "more than the code did", "README 4b",
+        "the earlier paragraph said the flag reported an unclearable floor; "
+        "it did not, and a reader must be able to find that")
+    checker.text(
+        "4b names the denominator of every below-floor count",
+        "out of the **924 decidable** groups", "README 4b",
+        "a proportion below the floor is meaningless without saying whether "
+        "undecidable rows are in it")
     checker.text(
         "4b says a zero ceiling is asserted rather than guarded",
         "**A zero ceiling is asserted, not guarded.**", "README 4b",

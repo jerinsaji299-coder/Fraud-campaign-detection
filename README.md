@@ -2697,7 +2697,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **386 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **409 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4211,6 +4211,7 @@ rather than the run.
 | 2026-11-30 | **APPLIED, as a CORRECTION rather than a re-specification: both floors are now two campaigns rendered from each row's own denominator** — `2 / n_campaigns` for raw recall and `2 / (n_campaigns x oracle_recall)` for relative, which is two *oracle-reachable* campaigns. A group's floor is the **mean of its rows' floors**, the exact rendering of *two campaigns per institution*: if every institution moved by exactly two, the mean difference would equal the floor | **The headline slice is numerically unchanged, and that is the point** — `test` / subset `all` holds 56 campaigns, so the correction returns exactly 2/56 = 0.0357 and 0.04 there, and §8's pre-registered *"above +0.0357 at `total_10`, test, subset `all`"* criterion is untouched. That is what separates this from moving a threshold mid-stage. The pre-registered quantity is *two campaigns, twice the metric's resolution*; `0.0357` was that quantity computed at a denominator of 56 and then applied to slices whose denominators run 2 to 76. **Direction: stricter in nine slices, unchanged in one, LOOSER in two** — `stress`/`all` and `stress`/`no_shared_accounts`, both at 76 campaigns, where the constant was worth 2.71 and the floor is now 2.00 — and **no slice's rows pull both ways**. **What it corrects, over 4.1's real rows**: a uniform one-campaign move is flagged in all **1,008** per-institution groups where the constant flagged **420**, and a uniform 2.5-campaign move is flagged in **0** where the constant flagged **168**. **Made before any 4.2 number existed**: D1 does not run `compare-conditions` — D2h is the first and only place a 4.2 − 4.1 difference is computed — and `federation/compare.py` is outside the 17 hashed files, so neither arm's cells or scores are touched | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.FLOOR_CAMPAIGNS`, `compare.resolution_floor` |
 | 2026-11-30 | **A zero denominator is ASSERTED, not guarded: `compare.NoResolution` raises rather than returning `inf` or `nan`.** 718 of the 8,040 defined rows carry no relative column at all — `oracle_recall` is 0 on 706 and `n_campaigns` is 0 on 12 — because `evaluate.recall_relative_to_ceiling` returns `None` at a zero ceiling | **A guard would have to invent a floor**: `inf` flags everything, `nan` and 0 flag nothing, and each is a claim about a difference nobody measured. Asserting is safe because it is measured: over all 8,040 defined rows, **no row carries a value for a metric and a non-positive denominator for it**, so a row that reaches the floor always has one. `stress`/`fully_observed` therefore produces **no relative rows at all**, which is the honest outcome for a slice whose ceiling is zero, and in the thinnest `oracle_reachable` cells the floor runs **above 1.0** — a slice that cannot express two campaigns cannot support the claim, and the flag now says so instead of passing. **The assertion fired once, inside the cross-check written to pin the correction**: the per-slice direction was first taken from each slice's *minimum* `n_campaigns`, and `val`/`oracle_reachable` has cells where the oracle reaches nothing, so that minimum is 0. The direction is now measured per row over the **8,028** rows with a positive denominator | `compare.NoResolution`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
 | 2026-11-30 | **RENAMED with the fix, closing the 2026-11-28 ticket: `SEED_NOISE_FLOOR` → `FLOOR_CAMPAIGNS` (the integer 2) plus `resolution_floor()`; the row fields `seed_noise_floor` / `below_seed_noise_floor` → `resolution_floor` / `below_resolution_floor`, with `floor_campaigns` beside them** | The name was **imprecise** before and **false** after: the quantity is now literally the metric's resolution per slice, and nothing about it is a seed-noise estimate. 4a logged the rename on 2026-11-28 as belonging with 4.2's reporting code, and this is that code. `floor_campaigns` travels on every row so one row states the quantity as well as its rendering, the way the degenerate counts travel with a mean. **Historical artifacts keep the old names** — `backend/artifacts/phase4_*/`, `docs/reference/phase4_chain_sample.md` — because they are records of runs that happened. The one surviving `SEED_NOISE_FLOOR` in the run sheet is `D1d`'s dated note of the assertion the in-flight D1 session actually ran | §[4a](#4a-what-the-00357-floor-is-and-what-it-is-not); `compare.FLOOR_CAMPAIGNS` |
+| 2026-11-30 | **A floor that is a slice's whole range is marked UNDECIDABLE, not below the floor.** `stress`/`fully_observed` holds two campaigns, so two campaigns is the largest difference it can express: every difference there would be flagged whatever any arm did, and a column of those flags reads as *no effect*. Such rows now carry `floor_decidable` false, a `floor_undecidable_reason`, and `below_resolution_floor` **null**, and are excluded from every below-floor count — **84 of the 1,008** per-institution groups, plus 84 union rows, so **168** in D2's report, all `campaign_recall`, all on that one slice; **0 of 924** for the relative metric. This also **retracts a paragraph written earlier the same day** which said the flag already reported an unclearable floor: it did not | *"No effect of the required size is expressible here"* and *"no effect"* are different claims, and the project separates them elsewhere — an unreachable campaign is not a missed one, and a degenerate `f1` cell is undefined rather than zero. The test is the floor against the slice's **own range**, not against 1.0: `max_expressible_difference` is 1.0 for raw recall but `1 / oracle_recall` (to **13.29**) for relative, which is why a flat 1.0 would have wrongly marked **14** `val`/`fully_observed` groups whose floor is 9.1% of their range. Per row it reduces to `n_campaigns <= 2` in both metrics | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.max_expressible_difference`, `compare._floor_decision_counts`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
 | 2026-11-30 | **A gap closed that is independent of the floor: `n_campaigns` must agree between arms, and was never checked.** `check_ceilings_agree` now checks it alongside `oracle_recall` and raises `NonIdenticalCells` on a disagreement; both are also checked as a **NaN pattern**, not only as a value | The floor is computed from `n_campaigns`, which brought it into view — but the gap predates the floor. Two arms counting different campaigns would have produced a difference between two recalls taken over **different denominators**, and nothing would have said so. The NaN check matters because `max()` skips NaN: one side missing a ceiling where the other has one would have shown as a difference of NaN and passed. `paired` records the two sides' maximum denominator disagreement in provenance for **every** pairing, including union-against-centralized, where `check_union_ceiling_matches_centralized` deliberately reports rather than raises — so 4.4's existing policy is unchanged | `compare.check_ceilings_agree`; `compare.DENOMINATOR_COLUMNS` |
 | 2026-11-30 | **Exit codes are NOT unique per meaning inside `kaggle_runner.py`: 3 and 4 are each overloaded, between a result command and a hardware or diagnostic one.** **4** = a violated pairing rule in `compare-conditions` *and* a CUDA OOM in `train-gnn`; **3** = a chosen tau at a grid edge in five evaluate commands *and* a failed probe in `gpu-probe-windows`. `2` (bad or missing inputs), `1` (a failed check) and `0` are consistent | **No operational collision for D1 or D2**, which run `evaluate-fedavg` and `compare-conditions` only and can reach neither overloading command, and none for `pytest`'s exit 4 (a missing declared dependency) or `run_phase4_chain.py`'s exit 4 (the same pairing rule as the runner's), which are separate entry points. The cost is to the reader: *"exit 4 means a pairing rule was violated"* is true only of `compare-conditions`, so every statement of an exit code must name its subcommand | `kaggle_runner.py:3899`, `:6783`; `run_phase4_chain.py:253`; `tests/conftest.py` |
 | 2026-11-30 | **`compare-conditions` is specified in writing before it runs**: what it emits and in what order, how an absent cell differs from an undefined one, and exactly which table is the headline. **Pre-registered counts**: `pairs_compared` **8,040** per-institution and **1,008** union, with `pairs_dropped_undefined_on_one_side` **0** on both | Read off the implementation rather than proposed for it, so the specification cannot drift from the code. The two cases that matter are opposite: a cell **absent** on one side raises `NonIdenticalCells` and exits **4**, because a run did not cover it; a cell **present but undefined** removes the pair on **both** sides, because keeping the defined side would compare eight institutions against seven. Both arms exclude the same institutions, so the drops are symmetric and the two exclusions appear as `n_pairs = 7` rather than 8 in the affected `f1` groups — which is why the dropped count should be 0 and 8,064 − 24 = 8,040 | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `federation/compare.py` |
@@ -4733,8 +4734,11 @@ campaign recall** or 0.04 relative. §4a says exactly what that number is.
 > too. The flag is now `2 / n_campaigns` and
 > `2 / (n_campaigns x oracle_recall)`, which returns exactly these two
 > numbers on `test`/`all` and two campaigns everywhere else. The column is
-> `below_resolution_floor`, not `below_seed_noise_floor`. The wording above
-> is left as written. See §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists).
+> `below_resolution_floor`, not `below_seed_noise_floor`, and it is **null
+> where the floor is the whole slice** — `stress`/`fully_observed` holds two
+> campaigns, so there the flag would be true whatever any arm did, and those
+> rows are marked undecidable instead of counted as no effect. The wording
+> above is left as written. See §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists).
 
 **The headline I will report, fixed now:** the mean paired Δ campaign recall
 at **`total_10`, test, subset `all`, per visibility target**, each with its
@@ -4880,7 +4884,11 @@ appear instead as `n_pairs = 7` rather than 8 in the affected `f1` groups.
 **Each difference is summarised by** `n_pairs`, mean, median, min, max,
 `n_positive` / `n_zero` / `n_negative`, the degenerate-curve count on each
 side, both arms' means, and `floor_campaigns` / `resolution_floor` /
-`below_resolution_floor`. **No standard error and
+`max_expressible_difference` / `floor_decidable` /
+`floor_undecidable_reason` / `below_resolution_floor`. The **sign counts are
+out of that row's own `n_pairs`** — every cell in the group, undecidable
+groups included, because a direction is expressible where a size is not.
+**No standard error and
 no t-statistic across institutions** — they are not exchangeable. The
 degenerate counts travel with the difference rather than being summarised
 away, because a difference whose cells were chosen out of flat F1 curves on
@@ -5038,14 +5046,17 @@ indistinguishable from choosing a bar that flags more.
 
 **What it corrects, measured over 4.1's real rows.** Move every institution
 in every cell by exactly *k* campaigns and compare the two floors over the
-1,008 per-institution groups:
+1,008 per-institution groups. The corrected column is **out of the 924
+decidable** groups, because the other 84 carry no verdict either way — see
+the next paragraph but one; the constant had no such category, so its column
+is out of all 1,008:
 
-| uniform move | flagged, corrected floor | flagged, old constant | verdict |
+| uniform move | flagged, corrected floor (of 924) | flagged, old constant (of 1,008) | verdict |
 |---:|---:|---:|---|
-| 1 campaign | **1,008 / 1,008** | 420 / 1,008 | the constant let **588** one-campaign moves clear a two-campaign bar |
-| 1.5 campaigns | 1,008 / 1,008 | 336 / 1,008 | 672 more |
-| 2.5 campaigns | **0 / 1,008** | 168 / 1,008 | the constant flagged **168** moves that cleared two campaigns, all on the two 76-campaign slices |
-| 3 campaigns | 0 / 1,008 | 0 / 1,008 | agree |
+| 1 campaign | **924 / 924** | 420 / 1,008 | the constant let **588** one-campaign moves clear a two-campaign bar |
+| 1.5 campaigns | 924 / 924 | 336 / 1,008 | 672 more |
+| 2.5 campaigns | **0 / 924** | 168 / 1,008 | the constant flagged **168** moves that cleared two campaigns, all on the two 76-campaign slices |
+| 3 campaigns | 0 / 924 | 0 / 1,008 | agree |
 
 At an exact two-campaign move the corrected floor equals the mean difference
 to within 8e-16 campaigns, which is the float noise of `(x + 2/n) - x` and
@@ -5066,12 +5077,65 @@ everything, `nan` and 0 flag nothing, and each is a claim about a difference
 nobody measured. `stress`/`fully_observed` consequently produces **no relative
 rows at all**, which is the honest outcome for a slice whose ceiling is zero.
 
-**Where the floor cannot be cleared, it now says so.** Two campaigns exceeds
-the whole reachable set in the thinnest `oracle_reachable` cells, so the
-relative floor runs **above 1.0** there and the raw floor reaches 2.0 where a
-cell holds a single campaign. Such a slice cannot express the quantity the
-phase judges by, so it cannot support the claim — and the flag reports that
-instead of passing a difference it could never have measured.
+**A floor that is the whole slice is UNDECIDABLE, not below it.** Added
+2026-11-30, the same day, and it replaces a paragraph here that **claimed
+more than the code did**: *"where the floor cannot be cleared, it now says
+so"* — it did not. Such a row simply carried `below_resolution_floor` **true**
+like any other small difference. `stress`/`fully_observed` holds **two
+campaigns**, so two campaigns is the largest difference it can express: every
+difference there is under the floor, and always will be, whatever 4.2 or 4.3
+does. A reader scanning that column sees a run of below-floor flags and reads
+*no effect*, when the only true statement is *no effect of the required size
+is expressible here*. Those are different claims, and this project separates
+them elsewhere — a campaign the oracle cannot reach is not a campaign a model
+failed on, and the `f1` point's degenerate cells are reported as undefined
+rather than as zero. So such a row now carries `floor_decidable` **false**, a
+`floor_undecidable_reason` naming the numbers, and `below_resolution_floor`
+**null**: no verdict, rather than a verdict no result could contradict.
+
+**The test is the floor against the slice's own range, not against 1.0**, and
+getting that wrong would have mislabelled rows in both directions. Every
+metric here is `k / D` for a campaign count `k` in `0 .. n_campaigns`, so the
+range is `n_campaigns` steps and the floor is two of them — the row-level test
+reduces to **`n_campaigns <= 2`** in both metrics, the denominator cancelling.
+`max_expressible_difference` is on every row: **1.0** for `campaign_recall`,
+and `1 / oracle_recall` for `recall_relative_to_ceiling`, which runs to
+**13.29** on 4.1's rows and *must* be allowed above 1, since that ratio is not
+bounded by 1 off the `oracle_reachable` subset (§[4a](#4a-what-the-00357-floor-is-and-what-it-is-not)
+records the measured case). A flat test of *floor ≥ 1.0* would have called
+**14** `val`/`fully_observed` groups undecidable whose floor is two campaigns
+of the 22 they hold — **9.1%** of their range.
+
+**Counted, with the denominators named.** Of the 1,008 per-institution groups
+on 4.1's rows, **84 are undecidable and 924 decidable**, and every below-floor
+count in this README, in `floor_decision_counts` and in both runners' reports
+is **out of the **924 decidable** groups** with the 84 in neither direction.
+The 84 are the twelve cells x seven operating points of
+`stress`/`fully_observed`; the union unit adds 84 more of its own, so **D2's
+report should carry exactly 168 undecidable rows**, all `campaign_recall`,
+and that is derivable before it runs. For `recall_relative_to_ceiling` the
+count is **0 of 924** — that slice produces no relative rows at all, its
+ceiling being zero. At row level **712** institution-cells hold two campaigns
+or fewer (670 there, 42 on `val`/`oracle_reachable`); the 42 sit **inside
+decidable groups**, because the mark is computed on the reported row the same
+way the floor is, and the other cells in those groups can express a
+difference large enough to move the mean past the mean floor. The closest a
+decidable group comes to its own range is **0.983** of it, on
+`val`/`oracle_reachable`, with 21 groups above half: decidable, and only just.
+
+**The boundary is deliberate.** `stress`/`fully_observed`'s floor is 1.0 and
+its range is exactly 1.0, so the floor is *equal* to the range, not above it,
+and the one difference that could clear it is the maximum one — every
+institution going from detecting neither campaign to detecting both. A bar
+only the extreme can reach does not discriminate, so the test is
+`floor >= range`, and that slice is undecidable rather than clearable in
+principle. What it can actually express is worth stating: with two campaigns
+a cell's recall is 0, 0.5 or 1.0, so a group mean difference is a multiple of
+**1/16**, and in 4.1 every cell there scores **0.0** against an oracle that
+reaches **none** of the two. The old constant called any nonzero group mean
+there an effect; the per-row floor calls everything short of a total swing
+noise; neither is a statement the slice can support, which is the whole
+point.
 
 **The name was imprecise before and false after, so it was renamed with the
 fix.** `SEED_NOISE_FLOOR` → `FLOOR_CAMPAIGNS` (the integer **2**) plus
@@ -7828,6 +7892,49 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-11-30 (a floor that is the whole slice is UNDECIDABLE, not below
+  it)** — the same day as the correction below, and still before any 4.2
+  number existed. `stress`/`fully_observed` holds **two campaigns**, so two
+  campaigns is the largest difference it can express: every difference there
+  sits under the floor whatever any arm does, and a column of
+  `below_resolution_floor` flags reads as *no effect* where the only true
+  statement is *no effect of the required size is expressible here*.
+
+  Such a row now carries `floor_decidable` **false**, a
+  `floor_undecidable_reason` naming the numbers, and `below_resolution_floor`
+  **null** — no verdict, rather than one no result could contradict — and is
+  excluded from every below-floor count. **84 of the 1,008** per-institution
+  groups on 4.1's rows, plus **84** union rows, so **168** in D2's report,
+  all `campaign_recall`, all on that one slice; **0 of 924** for the relative
+  metric, which has no rows there at all.
+
+  **The test is the floor against the slice's own range, not against 1.0.**
+  `compare.max_expressible_difference` is new beside `resolution_floor`: 1.0
+  for `campaign_recall`, `1 / oracle_recall` for
+  `recall_relative_to_ceiling`, which runs to **13.29** on 4.1's rows and has
+  to be allowed above 1 because that ratio is not bounded by 1 off the
+  `oracle_reachable` subset. A flat *floor ≥ 1.0* test would have marked
+  **14** `val`/`fully_observed` groups undecidable whose floor is **9.1%** of
+  what they can express. Per row the test reduces to `n_campaigns <= 2` in
+  both metrics.
+
+  **It also retracts a paragraph written earlier the same day.** §4b said
+  *"where the floor cannot be cleared, it now says so"* — it did not; such a
+  row carried `below_resolution_floor` true like any other small difference.
+  The retraction is in §4b where the claim was, not only here.
+
+  Changed: `federation/compare.py` (`max_expressible_difference`,
+  `_resolution_denominator`, `_floor_decision_counts`, three new row fields),
+  both runners' reports and their column lists, `run_on_kaggle.md` (the
+  shared floor block in D1d and D2d, D2e's pre-registered counts, D2i's
+  reading rules), `LiveDemoPage.tsx` (an undecidable row renders as
+  *undecidable*, never as a blank cell, which the panel reads as *cleared the
+  floor*), five new tests, and **23** new cross-checks. Cross-check **409
+  passed, 0 failed, 0 skipped**; backend **481 passed, 25 skipped** (was 476);
+  frontend 56 passed; the run sheet's 117 snippets parse. Safe mid-flight for the same two reasons as the correction below:
+  `compare.py` is outside D2b2's 17 hashed files, and D1 never runs
+  `compare-conditions`.
 
 - **2026-11-30 (the resolution floor is corrected: two campaigns, rendered
   from each row's own denominator)** — approved and applied the same day the

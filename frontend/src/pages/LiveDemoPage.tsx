@@ -422,6 +422,18 @@ function fallbackInstitution(manifest: DemoManifest | undefined): number {
   return holding.find((i) => withModel.includes(i)) ?? withModel[0] ?? 0
 }
 
+/** CSV-backed artifact columns arrive as booleans or as their strings. */
+function isTrue(value: unknown): boolean {
+  return value === true || value === 'True' || value === 'true' || value === 1
+}
+
+/** Not `!isTrue`: null means *no verdict*, which is neither true nor false. */
+function isFalse(value: unknown): boolean {
+  return (
+    value === false || value === 'False' || value === 'false' || value === 0
+  )
+}
+
 export function LiveDemoPage() {
   const manifest = useDemoManifest()
   const aggregate = useDemoAggregate()
@@ -732,7 +744,7 @@ export function LiveDemoPage() {
                   <th className="pb-1 pr-3">Point</th>
                   <th className="pb-1 pr-3 text-right">Pairs</th>
                   <th className="pb-1 pr-3 text-right">Mean difference</th>
-                  <th className="pb-1 pr-3">Under 2 campaigns?</th>
+                  <th className="pb-1 pr-3">Floor verdict</th>
                 </tr>
               </thead>
               <tbody>
@@ -758,7 +770,17 @@ export function LiveDemoPage() {
                         : String(row.mean_difference ?? '')}
                     </td>
                     <td className="py-1 pr-3">
-                      {row.below_resolution_floor === true ? (
+                      {isFalse(row.floor_decidable) ? (
+                        <span
+                          title={
+                            typeof row.floor_undecidable_reason === 'string'
+                              ? row.floor_undecidable_reason
+                              : undefined
+                          }
+                        >
+                          <Pill>undecidable</Pill>
+                        </span>
+                      ) : isTrue(row.below_resolution_floor) ? (
                         <Pill tone="warning">under 2 campaigns</Pill>
                       ) : (
                         ''
@@ -777,7 +799,12 @@ export function LiveDemoPage() {
               campaign count rather than held as one constant. Phase 3&apos;s
               spread across five model seeds at centralized comes to the same
               two campaigns of 56 on test, which corroborates the floor
-              without being how it is defined.
+              without being how it is defined. A row marked{' '}
+              <em>undecidable</em> carries no verdict either way: its floor is
+              not below the largest difference its slice could express, so
+              every difference there would be flagged whatever the arms did —
+              which is a fact about the slice, not a finding about an arm. A
+              blank cell means the difference cleared the floor.
             </p>
           </div>
         )}

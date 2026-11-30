@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 386 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 409 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -363,7 +363,7 @@ nothing yet re-derives a figure from them, because no figure in the README or
 the report is taken from them directly. The `--force` path of the backfill and
 the notebook cells themselves remain untested by anything.
 
-## 5e. `relative_floor_and_weighting` — the headline deviation, and the floor correction (added 2026-11-30, 94 checks)
+## 5e. `relative_floor_and_weighting` — the headline deviation, the floor correction, and the undecidable mark (added 2026-11-30, 117 checks)
 
 The headline table is **relative** recall where the 4.2 proposal
 pre-registered campaign recall. That deviation is defended on two claims
@@ -386,9 +386,23 @@ of the committed 4.1 rows:
    4.1's rows contain, and the direction per slice is **9 stricter, 1
    unchanged, 2 looser** with no slice pulling both ways. What it corrects is
    measured over the real rows: a uniform one-campaign move is now flagged in
-   all **1,008** per-institution groups where the constant flagged **420**,
-   and a uniform 2.5-campaign move is flagged in **0** where the constant
-   flagged **168**.
+   all **924 decidable** per-institution groups where the constant flagged
+   **420 of 1,008**, and a uniform 2.5-campaign move is flagged in **0**
+   where the constant flagged **168**.
+3. **a floor that is a slice's whole range was labelled "below the floor".**
+   `stress`/`fully_observed` holds two campaigns, so two campaigns is the
+   largest difference it can express and every difference there is under the
+   floor whatever any arm does — which reads as *no effect* rather than *no
+   effect of the required size is expressible here*. Marked **undecidable**
+   the same day, and re-derived here: **84** of the 1,008 per-institution
+   groups and 84 union rows, all on that one slice, carrying no
+   `below_resolution_floor` verdict; **924** decidable, which is the
+   denominator every below-floor count uses, and `below_floor +
+   at_or_above_floor` is checked to equal it rather than 1,008. The range
+   itself is checked as a derived quantity, not 1.0: **13.29** at its widest
+   on the relative metric, where a flat 1.0 would have marked **14**
+   `val`/`fully_observed` groups undecidable whose floor is **9.1%** of what
+   they can express.
 
 **The second claim is here because the first version of it was false.** The
 README said every row has `n_campaigns = 56`; the check written to pin that
@@ -410,11 +424,13 @@ inside the suite that was written to pin it. The direction is now measured per
 row over the **8,028** rows with a positive denominator, with a check that no
 slice's rows pull both ways.
 
-Verified by reinstating four bugs — the 56-everywhere claim, the mixed row
-set, a spread pooled over seeds instead of taken within a group, and the
-floor reverted to a constant, which turns **11** checks red while the
-headline-slice checks stay green because 2/56 is genuinely unchanged there —
-and by a
+Verified by reinstating six bugs — the 56-everywhere claim, the mixed row
+set, a spread pooled over seeds instead of taken within a group, the floor
+reverted to a constant, which turns **11** checks red while the headline-slice
+checks stay green because 2/56 is genuinely unchanged there, the undecidable
+category removed so every row gets a verdict (**13** red, the headline again
+green), and the expressible range flattened to 1.0 for both metrics (**5**
+red, and 14 real relative groups wrongly marked undecidable) — and by a
 deliberate crash at the top of the section, which was reported as a FAIL with
 its full traceback while the manifest audit named all **90** checks lost with
 it (this section's 60 and the 30 in the section after it).

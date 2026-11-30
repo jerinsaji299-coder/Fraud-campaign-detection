@@ -6844,6 +6844,34 @@ def command_compare_conditions(args: argparse.Namespace) -> int:
             "seed spread at centralized is 0.661-0.696 recall, which on test",
             "is exactly two campaigns of 56.",
             "",
+            "**Where the floor cannot be cleared, the row is UNDECIDABLE and",
+            "carries no verdict.** A slice holding two campaigns can express",
+            "a difference of at most two campaigns, so the floor is its whole",
+            "range: every difference in it would be flagged below the floor",
+            "whatever any arm did, and a column of such flags reads as *no",
+            "effect* when the true statement is *no effect of the required",
+            "size is expressible here*. Such rows carry `floor_decidable`",
+            "false, a `floor_undecidable_reason`, and",
+            "`below_resolution_floor` **null**. They are excluded from every",
+            "below-floor count below. `max_expressible_difference` is on",
+            "every row so the comparison can be checked: it is 1.0 for",
+            "`campaign_recall` and `1 / oracle_recall` for",
+            "`recall_relative_to_ceiling`, which is above 1 where the oracle",
+            "does not reach everything - that ratio is not bounded by 1 off",
+            "the `oracle_reachable` subset.",
+            "",
+            "## The floor verdict, and what each count is out of",
+            "",
+            "```json",
+            json.dumps(comparison["floor_decision_counts"], indent=2,
+                       default=str),
+            "```",
+            "",
+            "Per-row `n_positive` / `n_zero` / `n_negative` are a different",
+            "denominator: the institution-cells inside one group, all of them,",
+            "including groups that came out undecidable - a direction is",
+            "expressible where a size is not.",
+            "",
             "## Checks that must hold before any difference is read",
             "",
             "```json",
@@ -6866,6 +6894,17 @@ def command_compare_conditions(args: argparse.Namespace) -> int:
     print(f"{_NEWLINE}Wrote {out / 'phase4_compare.md'} (+ .json and 2 CSVs)")
     for key, value in comparison["checks"].items():
         print(f"  check {key}: {value}")
+    for metric, counts in comparison["floor_decision_counts"].items():
+        if not counts:
+            continue
+        print(
+            f"  floor {metric}: {counts['below_floor']} below / "
+            f"{counts['at_or_above_floor']} at or above, out of "
+            f"{counts['decidable']} decidable rows; {counts['undecidable']} "
+            f"UNDECIDABLE (no verdict, not counted either way)"
+            + (f" on {', '.join(counts['undecidable_slices'])}"
+               if counts["undecidable_slices"] else "")
+        )
     return 0
 
 

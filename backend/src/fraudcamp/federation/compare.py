@@ -54,6 +54,24 @@ own units from the row's own denominator, and a group's floor is the mean of
 its rows', which is the exact rendering of *two campaigns per institution*.
 On the headline slice that returns 2/56 and nothing changes. The definition
 did not move; its rendering outside that one slice was wrong.
+
+**Where the floor cannot be cleared, the row is UNDECIDABLE, not below the
+floor.** A slice holding two campaigns can express a difference of at most
+two campaigns, so two campaigns is its whole range: every difference in it is
+under the floor, and always will be, whatever any arm does.
+``below_resolution_floor`` would then read as *"no effect"* across a whole
+column of the table when the true statement is *"no effect of the required
+size is expressible here"*. Those are different claims, and this project
+separates them elsewhere - a campaign the oracle cannot reach is not a
+campaign a model failed on, and the `f1` point's degenerate cells are
+reported as undefined rather than as zero. So
+:func:`max_expressible_difference` is computed beside the floor, and a row
+whose floor is not below it carries ``floor_decidable`` false,
+``floor_undecidable_reason`` saying why, and ``below_resolution_floor``
+**null** - no verdict, rather than a verdict that cannot be wrong. Per row
+the test reduces to ``n_campaigns <= 2`` in both metrics; a count of
+below-floor rows therefore has a denominator, and every count this module
+reports names it.
 """
 
 from __future__ import annotations
@@ -169,25 +187,17 @@ class NoResolution(RuntimeError):
     """
 
 
-def resolution_floor(
-    metric: str,
-    n_campaigns=None,
-    oracle_recall=None,
-    *,
-    where: str = "",
-) -> float | None:
-    """:data:`FLOOR_CAMPAIGNS` campaigns, in ``metric``'s own units.
+def _resolution_denominator(metric: str, values: dict, *, where: str):
+    """The product of ``metric``'s :data:`FLOOR_DENOMINATOR` columns.
 
-    Returns ``None`` for a metric with no entry in :data:`FLOOR_DENOMINATOR`,
-    which is how a difference on a metric whose resolution is undefined comes
-    to carry no floor rather than a borrowed one. Raises
-    :class:`NoResolution` on a denominator that is not positive, rather than
-    returning ``inf`` or ``nan``.
+    ``None`` for a metric with no entry, which is how a difference on a metric
+    whose resolution is undefined comes to carry no floor rather than a
+    borrowed one. Raises :class:`NoResolution` on a denominator that is not
+    positive, rather than returning ``inf`` or ``nan``.
     """
     columns = FLOOR_DENOMINATOR.get(metric)
     if columns is None:
         return None
-    values = {"n_campaigns": n_campaigns, "oracle_recall": oracle_recall}
     denominator = 1.0
     for column in columns:
         value = values[column]
@@ -204,7 +214,75 @@ def resolution_floor(
             "the finding; do not relax this into a guard, which would have to "
             "invent a floor for a difference nobody measured."
         )
-    return FLOOR_CAMPAIGNS / denominator
+    return denominator
+
+
+def resolution_floor(
+    metric: str,
+    n_campaigns=None,
+    oracle_recall=None,
+    *,
+    where: str = "",
+) -> float | None:
+    """:data:`FLOOR_CAMPAIGNS` campaigns, in ``metric``'s own units.
+
+    ``None`` for a metric with no entry in :data:`FLOOR_DENOMINATOR`. Raises
+    :class:`NoResolution` on a denominator that is not positive.
+    """
+    denominator = _resolution_denominator(
+        metric,
+        {"n_campaigns": n_campaigns, "oracle_recall": oracle_recall},
+        where=where,
+    )
+    return None if denominator is None else FLOOR_CAMPAIGNS / denominator
+
+
+def max_expressible_difference(
+    metric: str,
+    n_campaigns=None,
+    oracle_recall=None,
+    *,
+    where: str = "",
+) -> float | None:
+    """The largest difference ``metric`` can take on this row, in its units.
+
+    Every metric here is ``k / D`` for an integer count of campaigns ``k`` in
+    ``0 .. n_campaigns`` over a denominator fixed by the slice, so the whole
+    range it can express is ``n_campaigns`` steps of ``1 / D`` - that is,
+    ``n_campaigns / D``. For ``campaign_recall`` that is 1.0 on every row. For
+    ``recall_relative_to_ceiling`` it is ``1 / oracle_recall``, which is
+    **above 1 wherever the oracle does not reach everything**, and it has to
+    be: the ratio is not bounded by 1 off the ``oracle_reachable`` subset,
+    because the oracle keeps exactly the laundering edges and a model keeps
+    whatever scores above tau, so a model can detect a campaign the oracle
+    declines (:func:`evaluation.evaluate.recall_relative_to_ceiling` records
+    the measured case). Assuming 1.0 for both metrics would therefore have
+    called slices undecidable that are not.
+
+    Compared against :func:`resolution_floor` the row-level test reduces to
+    ``n_campaigns <= FLOOR_CAMPAIGNS`` in both metrics, since the floor is
+    :data:`FLOOR_CAMPAIGNS` steps and the range is ``n_campaigns`` of them.
+    The denominator cancels, which is why the reduction is the same for a
+    metric measured against a ceiling as for one measured against the slice.
+    """
+    columns = FLOOR_DENOMINATOR.get(metric)
+    if columns is None:
+        return None
+    if "n_campaigns" not in columns:
+        raise NoResolution(
+            f"{metric}'s resolution is not formed from n_campaigns at "
+            f"{where or 'an unnamed cell'}, so how many steps of it the metric "
+            "can express is unknown and the largest expressible difference "
+            "cannot be stated. Give the step count explicitly rather than "
+            "assuming a range of 1.0, which is only true of a metric measured "
+            "against its own slice."
+        )
+    denominator = _resolution_denominator(
+        metric,
+        {"n_campaigns": n_campaigns, "oracle_recall": oracle_recall},
+        where=where,
+    )
+    return float(n_campaigns) / denominator
 
 
 # ---------------------------------------------------------------------------
@@ -559,6 +637,7 @@ def summarise_difference(
     # is the whole of the test / subset `all` headline slice.
     needed = FLOOR_DENOMINATOR.get(metric, ())
     rows = []
+
     for key, chunk in frame.groupby(list(group), dropna=False, sort=True):
         values = pd.to_numeric(chunk[column], errors="coerce").dropna()
         if not len(values):
@@ -568,16 +647,39 @@ def summarise_difference(
         denominators = {c: _denominator(chunk, c) for c in needed}
         if needed and all(d is not None for d in denominators.values()):
             where = f"{unit} / {metric} at {dict(row)}"
-            floor = float(np.mean([
-                resolution_floor(
-                    metric,
-                    **{c: denominators[c].loc[i] for c in needed},
-                    where=where,
-                )
+            per_row = [
+                {c: denominators[c].loc[i] for c in needed}
                 for i in values.index
+            ]
+            floor = float(np.mean([
+                resolution_floor(metric, **d, where=where) for d in per_row
             ]))
+            # The largest difference these cells could express, averaged the
+            # same way, so the two numbers are comparable term by term.
+            span = float(np.mean([
+                max_expressible_difference(metric, **d, where=where)
+                for d in per_row
+            ]))
+            mean_campaigns = float(np.mean(
+                [d["n_campaigns"] for d in per_row]
+            ))
         else:
-            floor = None
+            floor = span = mean_campaigns = None
+        # A floor that is not below what the slice can express cannot be
+        # cleared by any difference, so "below the floor" would be a label
+        # that is true whatever happens - it says nothing about an effect.
+        undecidable = floor is not None and not floor < span
+        reason = None
+        if undecidable:
+            reason = (
+                f"UNDECIDABLE: {FLOOR_CAMPAIGNS} campaigns is {floor:.6g} "
+                f"here, and these cells hold {mean_campaigns:.6g} campaigns on "
+                f"average, so the largest difference they can express is "
+                f"{span:.6g} - not above the floor. No difference of the "
+                "required size can exist in this slice, whatever any arm does. "
+                "This is not evidence of no effect, and it is not counted as "
+                "below the floor."
+            )
         row.update({
             "unit": unit,
             "metric": metric,
@@ -608,8 +710,18 @@ def summarise_difference(
             # counts travel with a mean.
             "floor_campaigns": FLOOR_CAMPAIGNS,
             "resolution_floor": floor,
+            "max_expressible_difference": span,
+            # Null where there is no floor to decide against; false where
+            # there is one and it cannot be cleared.
+            "floor_decidable": None if floor is None else not undecidable,
+            "floor_undecidable_reason": reason,
+            # Null in BOTH of the cases above, which is why neither is read
+            # off this column alone: `resolution_floor` null means the metric
+            # has no floor, `floor_decidable` false means it has one that no
+            # difference could clear.
             "below_resolution_floor": (
-                None if floor is None else bool(abs(mean) < floor)
+                None if floor is None or undecidable
+                else bool(abs(mean) < floor)
             ),
         })
         rows.append(row)
@@ -735,6 +847,14 @@ def compare(
         ),
         "primary_points": list(isolated.PRIMARY_POINTS),
         "floor_campaigns": FLOOR_CAMPAIGNS,
+        # Every count here names what it is out of. `below_floor` is over
+        # DECIDABLE rows only: an undecidable row carries no verdict, so
+        # including it would inflate "below the floor" with rows where that
+        # label is unfalsifiable. The per-row sign counts (`n_positive` /
+        # `n_zero` / `n_negative`) are a different denominator again - the
+        # institution-cells inside one group - and they include undecidable
+        # groups, because a direction is expressible where a size is not.
+        "floor_decision_counts": _floor_decision_counts(frame),
         # Measured off the rows just produced rather than restated from a
         # table, because the whole point of the 2026-11-30 correction is that
         # the floor is not one number. A min equal to a max means every row
@@ -757,6 +877,61 @@ def compare(
             for metric in METRICS
         },
     }
+
+
+def _floor_decision_counts(frame: pd.DataFrame) -> dict:
+    """Per metric: how many rows got each floor verdict, and out of what.
+
+    `undecidable` rows are excluded from `below_floor` and `at_or_above_floor`
+    both, so those two sum to `decidable` and not to `rows`. The slices that
+    came out undecidable are named, because that is a property of the slice
+    and not of any arm - it will be the same list in every later stage.
+    """
+    out = {}
+    for metric in METRICS:
+        if not len(frame) or "metric" not in frame.columns:
+            out[metric] = None
+            continue
+        chunk = frame[frame.metric == metric]
+        if not len(chunk):
+            out[metric] = None
+            continue
+        decidable = chunk.get("floor_decidable")
+        below = chunk.get("below_resolution_floor")
+        undecidable_rows = (
+            chunk[decidable.eq(False)] if decidable is not None
+            else chunk.iloc[:0]
+        )
+        slices = (
+            sorted({
+                f"{a}/{b}" for a, b in zip(
+                    undecidable_rows.get("eval_split", []),
+                    undecidable_rows.get("test_subset", []),
+                )
+            })
+            if len(undecidable_rows) else []
+        )
+        out[metric] = {
+            "rows": int(len(chunk)),
+            "with_floor": int(chunk.resolution_floor.notna().sum())
+            if "resolution_floor" in chunk.columns else 0,
+            "decidable": int(decidable.eq(True).sum())
+            if decidable is not None else 0,
+            "undecidable": int(len(undecidable_rows)),
+            "below_floor": int(below.eq(True).sum())
+            if below is not None else 0,
+            "at_or_above_floor": int(below.eq(False).sum())
+            if below is not None else 0,
+            "undecidable_slices": slices,
+            "denominator": (
+                "below_floor and at_or_above_floor are out of `decidable` and "
+                "sum to it; `undecidable` rows (floor >= the largest "
+                "difference the slice can express) carry no "
+                "below_resolution_floor verdict and are in neither; rows "
+                "without a floor at all are in `rows` only"
+            ),
+        }
+    return out
 
 
 def headline(rows, split: str = "test", subset: str = "all") -> pd.DataFrame:
@@ -791,6 +966,7 @@ __all__ = [
     "check_union_ceiling_matches_centralized",
     "compare",
     "headline",
+    "max_expressible_difference",
     "paired",
     "resolution_floor",
     "summarise_difference",

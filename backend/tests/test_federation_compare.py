@@ -14,7 +14,11 @@ are about the ways a difference could look fine and mean nothing:
 5. **a difference under two campaigns** - reported, but flagged, because one
    campaign is the smallest difference these metrics can express;
 6. **a floor that means a different number of campaigns in each slice** - the
-   2026-11-30 correction, and the one defect in this list that was shipped.
+   2026-11-30 correction, and the one defect in this list that was shipped;
+7. **a floor a slice could never clear** - then "below the floor" is true
+   whatever any arm does, so it is not a finding about an arm, and reading a
+   column of those flags as *no effect* is the mislabel the UNDECIDABLE mark
+   exists to prevent.
 """
 
 from __future__ import annotations
@@ -260,6 +264,137 @@ def test_the_floor_is_two_campaigns_of_this_rows_denominator_not_a_constant():
         oracle_recall=50 / 56) == pytest.approx(0.04)
 
 
+def test_a_floor_that_is_the_whole_slice_is_undecidable_not_below_it():
+    """`stress`/`fully_observed` holds two campaigns, so two campaigns is
+    everything it can express.
+
+    Every difference there is under the floor, and always will be - so
+    `below_resolution_floor` would be a label that no result could ever
+    contradict, and a column of them reads as *no effect* where the true
+    statement is *no effect of the required size is expressible here*. The
+    row carries no verdict instead.
+    """
+    baseline = frame("isolated", recall=0.0, n_campaigns=2,
+                     split="stress", subset="fully_observed")
+    treatment = frame("fedavg", recall=0.5, n_campaigns=2,
+                      split="stress", subset="fully_observed")
+    merged, _ = compare_mod.paired(
+        baseline, treatment, compare_mod.PER_INSTITUTION_KEYS,
+    )
+    out = compare_mod.summarise_difference(
+        merged, "campaign_recall", GROUP, "per_institution",
+    )[0]
+    # the boundary case, and deliberately undecidable: the floor EQUALS the
+    # range, so the only difference that could clear it is the maximum one.
+    assert out["resolution_floor"] == pytest.approx(1.0)
+    assert out["max_expressible_difference"] == pytest.approx(1.0)
+    assert out["floor_decidable"] is False
+    assert out["below_resolution_floor"] is None, (
+        "an undecidable row must carry NO verdict. False would read as "
+        "'cleared the floor' and True as 'no effect', and neither is a "
+        "statement this slice can support"
+    )
+    assert "UNDECIDABLE" in out["floor_undecidable_reason"]
+    assert "2 campaigns" in out["floor_undecidable_reason"]
+    # the mean difference is a real 0.5, half the slice, and still undecided
+    assert out["mean_difference"] == pytest.approx(0.5)
+
+    # the same difference on the headline slice is decided, both ways
+    decided = compare_mod.summarise_difference(
+        compare_mod.paired(
+            frame("isolated", recall=0.0), frame("fedavg", recall=0.5),
+            compare_mod.PER_INSTITUTION_KEYS,
+        )[0],
+        "campaign_recall", GROUP, "per_institution",
+    )[0]
+    assert decided["floor_decidable"] is True
+    assert decided["floor_undecidable_reason"] is None
+    assert decided["below_resolution_floor"] is False
+
+
+def test_the_relative_range_is_not_1_so_a_floor_above_1_can_still_be_cleared():
+    """The largest expressible difference is derived, not assumed to be 1.0.
+
+    `recall_relative_to_ceiling` is `k / c` for an oracle-reachable count `c`,
+    so its range is `n_campaigns / c` - above 1 wherever the oracle does not
+    reach everything, and it must be: the ratio is not bounded by 1 off the
+    `oracle_reachable` subset, because a model can detect a campaign the
+    oracle declines. Measured on 4.1's rows, 14 `val`/`fully_observed` groups
+    carry a relative floor above 1.0 while their slice can express up to
+    13.29, so a test of `floor >= 1.0` would call them undecidable when the
+    floor is 2 campaigns of the 22 they hold.
+    """
+    ceiling = 1.65 / 22          # the oracle reaches 1.65 of 22 campaigns
+    baseline = frame("isolated", relative=0.0, n_campaigns=22,
+                     ceiling=ceiling, split="val", subset="fully_observed")
+    treatment = frame("fedavg", relative=2.0, n_campaigns=22,
+                      ceiling=ceiling, split="val", subset="fully_observed")
+    merged, _ = compare_mod.paired(
+        baseline, treatment, compare_mod.PER_INSTITUTION_KEYS,
+    )
+    out = compare_mod.summarise_difference(
+        merged, "recall_relative_to_ceiling", GROUP, "per_institution",
+    )[0]
+    assert out["resolution_floor"] == pytest.approx(2 / 1.65)
+    assert out["resolution_floor"] > 1.0
+    assert out["max_expressible_difference"] == pytest.approx(22 / 1.65)
+    assert out["floor_decidable"] is True, (
+        "a floor above 1.0 is not unclearable: this metric's range is "
+        "1 / oracle_recall, not 1"
+    )
+    assert out["below_resolution_floor"] is False
+    # the ratio of the two is FLOOR_CAMPAIGNS / n_campaigns in every metric,
+    # which is why the row-level test reduces to a campaign count
+    assert out["resolution_floor"] / out["max_expressible_difference"] == (
+        pytest.approx(compare_mod.FLOOR_CAMPAIGNS / 22)
+    )
+
+
+def test_a_metric_not_measured_in_campaigns_refuses_to_state_a_range(monkeypatch):
+    """Assuming a range of 1.0 for a new metric would be a silent guess."""
+    monkeypatch.setitem(
+        compare_mod.FLOOR_DENOMINATOR, "some_future_rate", ("oracle_recall",),
+    )
+    with pytest.raises(compare_mod.NoResolution) as exc:
+        compare_mod.max_expressible_difference(
+            "some_future_rate", n_campaigns=56, oracle_recall=0.5,
+            where="a new metric",
+        )
+    assert "not formed from n_campaigns" in str(exc.value)
+    # the floor itself is still computable - it is the RANGE that is unknown
+    assert compare_mod.resolution_floor(
+        "some_future_rate", oracle_recall=0.5) == pytest.approx(4.0)
+
+
+def test_an_undecidable_row_is_counted_in_neither_direction():
+    """Every count names what it is out of, and undecidable rows are in
+    `rows` and `undecidable` only."""
+    rows = []
+    for subset, n_campaigns in (("all", 56), ("fully_observed", 2)):
+        merged, _ = compare_mod.paired(
+            frame("isolated", recall=0.0, n_campaigns=n_campaigns,
+                  split="stress", subset=subset),
+            frame("fedavg", recall=0.5, n_campaigns=n_campaigns,
+                  split="stress", subset=subset),
+            compare_mod.PER_INSTITUTION_KEYS,
+        )
+        rows += compare_mod.summarise_difference(
+            merged, "campaign_recall", GROUP, "per_institution",
+        )
+    counts = compare_mod._floor_decision_counts(pd.DataFrame(rows))
+    raw = counts["campaign_recall"]
+    assert raw["rows"] == 2
+    assert raw["decidable"] == 1
+    assert raw["undecidable"] == 1
+    assert raw["below_floor"] + raw["at_or_above_floor"] == raw["decidable"], (
+        "the two verdict counts must sum to the decidable rows, not to all "
+        "of them - otherwise an undecidable row lands in one of them"
+    )
+    assert raw["at_or_above_floor"] == 1 and raw["below_floor"] == 0
+    assert raw["undecidable_slices"] == ["stress/fully_observed"]
+    assert "undecidable" in raw["denominator"]
+
+
 def test_a_group_floor_is_the_mean_of_its_rows_floors():
     """Two campaigns PER INSTITUTION, which is what the mean is over.
 
@@ -397,7 +532,8 @@ def test_a_difference_carries_its_spread_and_sign_counts_not_a_standard_error():
         "median_difference", "min_difference", "max_difference",
         "n_positive", "n_zero", "n_negative", "baseline_mean",
         "treatment_mean", "floor_campaigns", "resolution_floor",
-        "below_resolution_floor",
+        "max_expressible_difference", "floor_decidable",
+        "floor_undecidable_reason", "below_resolution_floor",
         "n_f1_degenerate_baseline", "n_f1_degenerate_treatment",
     }, (
         "the per-institution summary gained or lost a field. The eight "

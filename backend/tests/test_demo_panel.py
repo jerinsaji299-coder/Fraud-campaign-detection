@@ -134,6 +134,33 @@ def test_the_aggregate_is_read_or_absent_never_invented(tmp_path):
     assert present["rows"][0]["below_resolution_floor"] in (True, "True", 1)
 
 
+def test_an_undecidable_row_reaches_the_panel_as_no_verdict(tmp_path):
+    """Null `below_resolution_floor` must survive as null.
+
+    A row whose floor is its slice's whole range carries no verdict, and the
+    panel renders that as *undecidable*. If `_json_safe` or the CSV round trip
+    turned the null into `False`, the panel would show a blank cell, which it
+    reads as "the difference cleared the floor" - the opposite claim.
+    """
+    import pandas as pd
+
+    path = tmp_path / "phase4_compare.csv"
+    pd.DataFrame([{
+        "contrast": "fedavg - isolated", "unit": "union",
+        "eval_split": "test", "test_subset": "all",
+        "metric": "recall_relative_to_ceiling", "mean_difference": 0.5,
+        "n_pairs": 1, "resolution_floor": 1.0,
+        "max_expressible_difference": 1.0, "floor_decidable": False,
+        "floor_undecidable_reason": "UNDECIDABLE: 2 campaigns is 1 here",
+        "below_resolution_floor": None,
+    }]).to_csv(path, index=False)
+
+    served = demo_service.aggregate_table(path)["rows"][0]
+    assert served["below_resolution_floor"] is None
+    assert served["floor_decidable"] in (False, "False", 0)
+    assert "UNDECIDABLE" in served["floor_undecidable_reason"]
+
+
 def test_a_development_comparison_is_refused_not_displayed(tmp_path):
     """A `*_dev` artifact is never served, however the server is wired up.
 
