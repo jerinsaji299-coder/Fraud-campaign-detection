@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 462 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 496 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -499,6 +499,40 @@ zero. 4.1's pooled file carries the same twelve rows, so the shortfall is
 inherited from the visibility assignment rather than introduced by score
 averaging — which is also why it cannot bias a 4.2 - 4.1 difference: the two
 arms' panel denominators agree row for row.
+
+## 5g. `centralized_proposal` — stage 4.4's run, before it is run (added 2026-12-01, 34 checks)
+
+Source: Phase 3's committed centralized record — `evaluate_baseline.csv`, its
+budget table and its validation tau curve — plus 4.1's committed union rows
+and the sample chain's timings. The comparator itself (0.696 / 0.780, the
+0.8928571 ceiling, the model-seed spread) is re-derived in **§1** and is not
+repeated; this section covers what the *proposal* adds.
+
+| Figure | Claimed | Source row |
+|---|---|---|
+| the centralized F1 point's tau, and its cost | **0.99** at **10.53** /day | `evaluate_baseline.csv`, L=48 s0 test `all` |
+| centralized at its own 10/day budget | **36 of 56**, 0.642857 raw, **0.72** of the ceiling, 7.58 /day | `evaluate_baseline_budgets.csv` |
+| budget rows in the Phase 3 record carrying a `test_subset` | **0** | the same file's columns — why the measurement is re-run, not cited |
+| the tau maximising validation F1, and that F1 | **0.99**, **0.5886** | `evaluate_baseline_tau_curve.csv` |
+| validation F1 at the top of Phase 3's grid | **0.0741** at 0.9999 | the same curve |
+| taus above the peak with higher validation F1 | **0** | the same curve — the wider grid cannot move the choice |
+| Phase 3's grid, Phase 4's extra points | **16**, and **6** above 0.9999 | the curve against `evaluation.MODEL_TAU_GRID` |
+| Phase 3 taus absent from Phase 4's grid | **0** — a superset | the same |
+| the isolated union at `total_10`, test `all` | **0.30-0.50** of the ceiling | `phase4_isolated_union.csv` |
+| the expected difference, and in floors | **+0.22 to +0.42**, **5.5-10.5x** | arithmetic on the two above |
+| what each side spends at `total_10` | union **1.68-4.00** /day against centralized's 7.58 | both files — why "fragmentation is free" is a declared outcome |
+| what the union's F1 point costs at target 1.0 | **1,321.47-2,119.16** /day against 10.53 | `phase4_isolated_union.csv` |
+| the sample's centralized evaluation, and its isolated cells | **24.3 s** against **112.7-173.6 s**, 0.14-0.22 of a cell | `phase4_chain_sample.json` — DEVELOPMENT ONLY, quoted as an indication |
+| rows the arm produces | **1,008** | the frozen grid |
+
+Five of the 34 are **prose** checks, because a pre-registration is a form of
+words before it is a number: that the booster is cited while the measurement
+is re-run, that the difference is taken from the **union** and never from the
+per-institution mean, that the centralized side carries **no variation**, that
+*"fragmentation is free"* is declared in advance rather than retrofitted, and
+that the benign explanation for a failed reproduction check is **pre-excluded**
+from a committed file. A check that can fail for an innocent reason is not a
+check, which is why the innocent reason is ruled out first.
 
 ## 6. Nothing is skipped — closed 2026-11-28
 

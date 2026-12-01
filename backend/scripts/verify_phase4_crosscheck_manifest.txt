@@ -477,6 +477,42 @@ D2's margin on the 12 h limit, lowest
 the fallback INDICATION, six cells at the sample's ~1.45x
 C3's own three cells, summed seconds
 
+## centralized_proposal
+the centralized F1 point's chosen tau
+what the centralized F1 point COSTS, per day
+centralized at its own 10/day budget, campaigns detected
+centralized at 10/day, raw recall
+centralized at 10/day, as a fraction of the ceiling
+what that budget point costs, per day
+budget points in the Phase 3 record that carry a test_subset
+the tau that maximises validation F1
+validation F1 at that tau
+validation F1 at the TOP of Phase 3's grid
+taus above the peak with higher validation F1
+Phase 3's grid, in points
+Phase 4's grid is a SUPERSET of Phase 3's
+the extra Phase 4 taus, all above Phase 3's top
+the isolated union at total_10, lowest of the twelve cells
+the isolated union at total_10, highest
+expected centralized - union(isolated), narrow end
+expected centralized - union(isolated), wide end
+that gap as a multiple of the two-campaign floor, narrow end
+the same, wide end
+what the union SPENDS at total_10, lowest
+what the union SPENDS at total_10, highest
+what the union's F1 point costs at target 1.0, lowest
+the same, highest
+the sample's centralized evaluation, in seconds
+the sample's cheapest isolated cell, for the ratio
+the sample's dearest isolated cell
+centralized as a fraction of an isolated cell, on the sample
+rows the centralized arm produces
+4.4's proposal says the measurement is re-run and the booster cited
+it says the difference is from the UNION, not the per-institution mean
+it says the centralized side carries no variation
+it declares 'fragmentation is free' as a possible outcome in advance
+it pre-excludes the benign explanation for a failed reproduction
+
 ## uncommitted_session_b
 union test oracle recall (session B)
 lone institution relative, seed 0

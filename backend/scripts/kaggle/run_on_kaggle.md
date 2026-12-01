@@ -3125,6 +3125,14 @@ all twelve would have to run again. C1d asserts `grid[0] == 0.05` and
 else — not B's, C1's, C2's or C3's cells. 4.2 evaluates its own six cells from
 scratch and must not see a staged 4.1 cell.
 
+**The two rows to tick, by the title they carry in the UI** - recorded
+2026-12-01, after the session ran:
+
+| Add Input row | What it is | What it must contain |
+|---|---|---|
+| `ealtman2019 IBM Transactions for Anti Money Laundering` | the dataset | `HI-Small_Trans.csv` and `HI-Small_Patterns.txt` under the path `configs/kaggle.yaml` names |
+| **`4-1-a-train-isolated`** | session A's output | `models/isolated/` with **96** cell directories, each holding `xgb_model.json`, `feature_spec.json`, `model_meta.json` |
+
 | Setting | Value |
 |---|---|
 | Notebook title | **`4-2-d1-fedavg-t100-t075`** (recorded 2026-12-01, after it ran) |
@@ -3134,7 +3142,7 @@ scratch and must not see a staged 4.1 cell.
 | Inputs | `ealtman2019 IBM Transactions for Anti Money Laundering`; **`4-1-a-train-isolated`** (session A's output: `models/isolated`, 96 cells) |
 | Cells evaluated | `t100_s0`, `t100_s1`, `t100_s2`, `t075_s0`, `t075_s1`, `t075_s2` |
 | Runtime, MEASURED | **6.39 h** of cells - 3,777.5 to 3,884.7 s each, 63.0-64.7 min - plus the pre-flight. The planned 4.2-5.1 h came from the 1% sample's `fedavg / isolated` ratio of 1.03-1.12; the full-data ratio is **1.302-1.528**, so the fast path cost what the FALLBACK column had been budgeted for |
-| Expected exit code | **3**, and the reason is pre-registered below |
+| Expected exit code | `evaluate-fedavg` **3**, and the reason is pre-registered below |
 | Writes | `evaluate_fedavg.{md,json}` and `phase4_fedavg_{institutions,ceilings,taus,summary,pooled,union,outcomes}.csv`, with per-cell CSVs staged under `evaluate_fedavg_cells/` |
 | Training | **none**. `evaluate-fedavg` never trains; it loads A's boosters |
 

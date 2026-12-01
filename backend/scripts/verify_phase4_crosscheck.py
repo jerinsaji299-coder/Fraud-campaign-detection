@@ -34,6 +34,8 @@ for path in (BACKEND / "src", BACKEND):
 
 import pandas as pd  # noqa: E402
 
+from fraudcamp import evaluation  # noqa: E402
+
 README = ROOT / "README.md"
 REFERENCE = ROOT / "docs" / "reference"
 
@@ -1412,6 +1414,238 @@ def session_d1(checker: Checker) -> None:
 
 
 
+def centralized_proposal(checker: Checker) -> None:
+    """Stage 4.4's proposal, 2026-12-01: every figure it quotes.
+
+    The comparator itself - 0.696 / 0.780 at model seed 0, the 0.8928571
+    ceiling, the model-seed spread - is already re-derived in
+    `phase3_centralized` and is not repeated here. What this section covers is
+    what the PROPOSAL adds: the cost of the centralized F1 point, its own
+    budget point at 10 a day, the validation curve that makes the wider Phase
+    4 grid irrelevant to the chosen tau, the union's level the difference is
+    taken from, and the runtime bracket.
+    """
+    baseline = REFERENCE / "evaluate_baseline.csv"
+    if not baseline.exists():
+        checker.skip("4.4 proposal", "all", "docs/reference/evaluate_baseline.csv",
+                     "file missing")
+        return
+
+    base = pd.read_csv(baseline)
+    src = "docs/reference/evaluate_baseline.csv"
+    f1 = base[(base.variant == "xgboost_centralized")
+              & (base.lookback_h == 48) & (base.split == "test")
+              & (base.test_subset == "all") & (base.seed == 0)]
+    how = "Phase 3's centralized L=48 seed 0, test, subset all"
+
+    checker.check(
+        "the centralized F1 point's chosen tau", 0.99,
+        float(f1.tau.iloc[0]), src,
+        how + "; interior to BOTH grids, which is why a wider search cannot "
+        "move it")
+    checker.check(
+        "what the centralized F1 point COSTS, per day", 10.53,
+        float(f1.false_alarms_per_day.iloc[0]), src,
+        how + "; the cost asymmetry at `f1` is the UNION's, not this arm's",
+        tol=5e-3)
+
+    budgets = REFERENCE / "evaluate_baseline_budgets.csv"
+    if budgets.exists():
+        b = pd.read_csv(budgets)
+        b = b[(b.variant == "xgboost_centralized") & (b.lookback_h == 48)
+              & (b.seed == 0) & (b.split == "test") & (b.budget_per_day == 10)]
+        bsrc = "docs/reference/evaluate_baseline_budgets.csv"
+        checker.check(
+            "centralized at its own 10/day budget, campaigns detected", 36,
+            int(b.n_detected.iloc[0]), bsrc,
+            "of 56; the point the primary comparison is against")
+        checker.check(
+            "centralized at 10/day, raw recall", 0.642857,
+            float(b.campaign_recall.iloc[0]), bsrc, "36 of 56")
+        checker.check(
+            "centralized at 10/day, as a fraction of the ceiling", 0.72,
+            float(b.campaign_recall.iloc[0]) / 0.8928571428571429, bsrc,
+            "against the 0.8928571 ceiling - the expected level of the arm "
+            "the union is differenced from at total_10", tol=5e-3)
+        checker.check(
+            "what that budget point costs, per day", 7.58,
+            float(b.false_alarms_per_day.iloc[0]), bsrc,
+            "UNDER its own 10-a-day budget, which is why 'fragmentation is "
+            "free' is a declared possible outcome rather than an absurd one",
+            tol=5e-3)
+        checker.check(
+            "budget points in the Phase 3 record that carry a test_subset", 0,
+            int("test_subset" in pd.read_csv(budgets).columns), bsrc,
+            "the reason the measurement is re-run rather than cited: "
+            "total_10 on subset `all` is in the record and total_10 on "
+            "`oracle_reachable` is nowhere")
+
+    # the validation curve, which pre-excludes the benign explanation
+    curve = REFERENCE / "evaluate_baseline_tau_curve.csv"
+    if curve.exists():
+        c = pd.read_csv(curve)
+        c = c[(c.variant == "xgboost_centralized") & (c.lookback_h == 48)
+              & (c.seed == 0)].sort_values("tau")
+        csrc = "docs/reference/evaluate_baseline_tau_curve.csv"
+        peak = c.loc[c.campaign_f1.idxmax()]
+        checker.check(
+            "the tau that maximises validation F1", 0.99, float(peak.tau),
+            csrc, "the selection rule is campaign F1 on validation, so this "
+            "is what the run should choose")
+        checker.check(
+            "validation F1 at that tau", 0.5886, float(peak.campaign_f1),
+            csrc, "the bar anything above 0.9999 would have to beat",
+            tol=5e-3)
+        top = c[c.tau == 0.9999]
+        checker.check(
+            "validation F1 at the TOP of Phase 3's grid", 0.0741,
+            float(top.campaign_f1.iloc[0]), csrc,
+            "8x below the peak, with recall 0.0385 and no alerts at all - so "
+            "the six Phase 4 taus ABOVE this cannot win", tol=5e-3)
+        checker.check(
+            "taus above the peak with higher validation F1", 0,
+            int((c[c.tau > 0.99].campaign_f1 > float(peak.campaign_f1)).sum()),
+            csrc,
+            "the curve falls monotonically from 0.99, which is what removes "
+            "the one benign explanation a failed reproduction check could "
+            "have")
+        checker.check(
+            "Phase 3's grid, in points", 16, int(c.tau.nunique()), csrc,
+            "against Phase 4's 22")
+        grid = list(evaluation.MODEL_TAU_GRID)
+        checker.check(
+            "Phase 4's grid is a SUPERSET of Phase 3's", 0,
+            len([t for t in c.tau.unique() if t not in grid]),
+            "evaluation.MODEL_TAU_GRID",
+            "Phase 3 taus missing from Phase 4's grid; a tau that could not "
+            "be chosen again would make the arms incomparable")
+        checker.check(
+            "the extra Phase 4 taus, all above Phase 3's top", 6,
+            len([t for t in grid if t > 0.9999]),
+            "evaluation.MODEL_TAU_GRID",
+            "0.99995 to 0.9999999, every one in the region where this "
+            "booster raises no alerts")
+
+    # the union's level, which is the other side of the difference
+    union_path = REFERENCE / "phase4_isolated_union.csv"
+    if union_path.exists():
+        u = pd.read_csv(union_path)
+        usrc = "docs/reference/phase4_isolated_union.csv"
+        total10 = u[(u.eval_split == "test") & (u.test_subset == "all")
+                    & (u.operating_point == "total_10")]
+        f1u = u[(u.eval_split == "test") & (u.test_subset == "all")
+                & (u.operating_point == "f1") & (u.visibility_target == 1.0)]
+        checker.check(
+            "the isolated union at total_10, lowest of the twelve cells", 0.30,
+            float(total10.recall_relative_to_ceiling.min()), usrc,
+            "relative recall; the level the centralized arm is differenced "
+            "FROM, never the per-institution mean")
+        checker.check(
+            "the isolated union at total_10, highest", 0.50,
+            float(total10.recall_relative_to_ceiling.max()), usrc,
+            "so the expected gap is 0.72 - (0.30 to 0.50)")
+        gap_low = 0.72 - float(total10.recall_relative_to_ceiling.max())
+        gap_high = 0.72 - float(total10.recall_relative_to_ceiling.min())
+        checker.check(
+            "expected centralized - union(isolated), narrow end", 0.22,
+            gap_low, usrc, "relative recall at the primary point", tol=5e-3)
+        checker.check(
+            "expected centralized - union(isolated), wide end", 0.42,
+            gap_high, usrc, "relative recall at the primary point", tol=5e-3)
+        checker.check(
+            "that gap as a multiple of the two-campaign floor, narrow end",
+            5.5, gap_low / 0.04, usrc,
+            "the floor on test / subset all is 0.04 relative", tol=5e-3)
+        checker.check(
+            "the same, wide end", 10.5, gap_high / 0.04, usrc,
+            "an effect this far above the floor is what makes the primary "
+            "outcome the one the committed numbers predict", tol=5e-3)
+        checker.check(
+            "what the union SPENDS at total_10, lowest", 1.68,
+            float(total10.false_alarms_per_day.min()), usrc,
+            "of a 10-a-day budget - under-spent, against centralized's 7.58",
+            tol=5e-3)
+        checker.check(
+            "what the union SPENDS at total_10, highest", 4.00,
+            float(total10.false_alarms_per_day.max()), usrc,
+            "still under budget in every cell")
+        checker.check(
+            "what the union's F1 point costs at target 1.0, lowest", 1321.47,
+            float(f1u.false_alarms_per_day.min()), usrc,
+            "against centralized's 10.53, which is why `f1` is read within a "
+            "target only and total_10 stays primary", tol=5e-3)
+        checker.check(
+            "the same, highest", 2119.16,
+            float(f1u.false_alarms_per_day.max()), usrc, "the same point",
+            tol=5e-3)
+
+    # the runtime bracket, and the sample figure that is only an indication
+    chain = REFERENCE / "phase4_chain_sample.json"
+    if chain.exists():
+        timings = json.loads(chain.read_text(encoding="utf-8"))["timings"]
+        step = {t["step"]: float(t["seconds"]) for t in timings}
+        iso = [v for k, v in step.items()
+               if k.endswith(" isolated") and not k.endswith("train isolated")]
+        csrc = "docs/reference/phase4_chain_sample.json"
+        checker.check(
+            "the sample's centralized evaluation, in seconds", 24.3,
+            step.get("evaluate centralized"), csrc,
+            "DEVELOPMENT ONLY. One detection run, replicated - the figure "
+            "the proposal quotes as an indication and not as a budget")
+        checker.check(
+            "the sample's cheapest isolated cell, for the ratio", 112.7,
+            min(iso) if iso else None, csrc, "eight institutions")
+        checker.check(
+            "the sample's dearest isolated cell", 173.6,
+            max(iso) if iso else None, csrc, "eight institutions")
+        checker.check(
+            "centralized as a fraction of an isolated cell, on the sample",
+            0.14, step.get("evaluate centralized") / max(iso) if iso else None,
+            csrc,
+            "0.14-0.22 of a cell. Applied to the full data this is 6-10 min, "
+            "which the proposal states as an indication because this is the "
+            "same cross-scale borrow that failed by 1.32x on 2026-11-30",
+            tol=5e-3)
+
+    checker.check(
+        "rows the centralized arm produces", 1008, 4 * 3 * 7 * 3 * 4,
+        "the frozen grid",
+        "4 targets x 3 seeds x 7 points x 3 splits x 4 subsets, paired "
+        "against each arm's 1,008 union rows one-to-one")
+
+    # --- and the words, since this is a pre-registration ----------------
+    checker.text(
+        "4.4's proposal says the measurement is re-run and the booster cited",
+        "**The booster is cited; the measurement is re-run.**",
+        "README stage 4.4",
+        "the question is whether the same computation is being repeated, and "
+        "the answer is that only its shape changes")
+    checker.text(
+        "it says the difference is from the UNION, not the per-institution mean",
+        "**It is differenced from the union, never from the per-institution "
+        "mean.**", "README stage 4.4",
+        "a mean over eight fragmented institutions is the average of a part, "
+        "so a centralized model differenced from it compares a whole against "
+        "a part")
+    checker.text(
+        "it says the centralized side carries no variation",
+        "**And the centralized side carries no variation.**",
+        "README stage 4.4",
+        "twelve cells are twelve readings of one measurement, and a reader "
+        "must not count them as twelve")
+    checker.text(
+        "it declares 'fragmentation is free' as a possible outcome in advance",
+        "**Declared now as a real possibility, not retrofitted later**",
+        "README stage 4.4",
+        "the same discipline 4.2's null outcome was declared under")
+    checker.text(
+        "it pre-excludes the benign explanation for a failed reproduction",
+        "The benign explanation is **pre-excluded by §2**",
+        "README stage 4.4",
+        "a check that can fail for an innocent reason is not a check, so the "
+        "innocent reason is ruled out from a committed file first")
+
+
 def uncommitted_session_b(checker: Checker) -> None:
     """Session B's figures, now re-derivable from the twelve-cell report.
 
@@ -2761,7 +2995,7 @@ SECTIONS = (
     "phase3_centralized", "session_a", "float32_grid", "sample_runs",
     "dry_run", "session_c1", "session_c2", "assembly_path",
     "twelve_cell_report", "relative_floor_and_weighting", "session_d1",
-    "uncommitted_session_b",
+    "centralized_proposal", "uncommitted_session_b",
 )
 
 MANIFEST = BACKEND / "scripts" / "verify_phase4_crosscheck_manifest.txt"

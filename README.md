@@ -2694,11 +2694,12 @@ one in either observed case — which is why the reason is
 | `federation/isolated.py` | the condition: the masking scorer, per-institution training, the per-institution oracle ceiling, the union (outcomes, and the deduplicating cluster pass), the two pooled means, the seven operating points, and `run_cell`, which both runners call so the local and Kaggle reports come from one code path |
 | `constants.PHASE4_SEEDS`, `constants.PHASE4_LOOKBACK_H` | the frozen scope **in code** — `[0, 1, 2]` and `48` — so a runner cannot drift from this README. `evaluate-isolated` refuses more than one lookback outright |
 | `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **471 passed, 25 skipped** |
+| `tests/test_session_facts.py` | **11 tests** that pin a session's FACTS across the two documents that state them, rather than a list of strings: for every run-sheet section with a settings table, the notebook title, the Add Input rows, the cell order and the pre-registered exit codes are **parsed out of the sheet** and the README is required to carry them. Two checks are internal to the sheet and need no second document - the order line against the cells actually present, which is what the 2026-11-30 slip would have failed, and the settings table against the rows-to-tick table. Adding a session extends the suite with no edit |
 | `tests/test_d2_cells.py` | **14 tests** over the eight D2 cells that became files on 2026-11-30: each notebook cell is **one** `subprocess.run([...], check=True)` of one committed file and nothing more, no D2 cell uses IPython's `!python` (which does not raise on a nonzero exit), the files and the cells agree one-to-one, every file opens with the cell id it came from, `a` / `b` / `b2` / `j` are still pasted on purpose — and `d2d_preflight.py` and `d2e_signals.py` are **executed against this checkout's committed artifacts**, which is the thing a pasted cell could never offer |
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **462 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **496 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4221,6 +4222,8 @@ rather than the run.
 | 2026-11-30 | **THE 1% SAMPLE'S `fedavg / isolated` RATIO DID NOT HOLD AT FULL SCALE, and D1 is what measured it: 1.03-1.12 predicted, **1.302-1.528** measured, the aggregate understated **1.32x**.** D1's six cells took **21,639.6 s of evaluation and 6.39 h of wall clock**, against a plan of 4.2-5.1 h - which is the *fallback* column's range, not the fast one. **D2 is re-derived from D1's own full-data numbers**: 4.1's eval sums for the remaining six cells (14,448.6 s, 4.3% cheaper than the six D1 ran) x the measured ratio x the measured wall/eval = **5.56-6.52 h**, cross-checked by D1's own per-cell wall x6 at **6.30-6.47 h**, so **6.1-7.0 h with 5.0-6.4 h of margin** once pre-flight, the twelve-cell assembly and `compare-conditions` are added. The margin is **thinner than the fast plan assumed** - 5.0-6.4 h against ~6.5-7.5 h - and nowhere near binding, so the six-cells-a-session split holds | The caveat was already written and was the right caveat: a ratio measured on 20k rows applied to 2M, with nothing in the repository able to quantify it. What is new is the quantity. This is **the second runtime figure from the 2026-11-16 dry run to be corrected after the fact**, after the 2026-11-28 `eval_seconds` labelling correction - and the first to be wrong rather than mislabelled. The estimate's *conclusion* survives, as B's did: 12 h was never at risk | §[6](#6-scope-runtime-and-where-the-sessions-cut); `verify_phase4_crosscheck.py` section `session_d1` |
 | 2026-11-30 | **The OTHER cross-scale borrow from the same dry run HELD, and the 1.08-factor section's “nothing in the repository can quantify it” is retired.** D1 is the first session to record full-data per-cell **wall clocks** beside its own `eval_seconds`, so wall / eval is now measured at full scale: **1.0626-1.0651, aggregate 1.0636**, inside the **1.058-1.074** the sample's four committed pairs give | The two borrows differ in kind, and that is the lesson to carry: a ratio between **two clocks on the same code path** scaled, while a ratio between **two different amounts of work** did not. Every per-cell wall figure derived from `eval_seconds` rests on the one that held | [the 1.08 factor's section](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `docs/reference/phase4_chain_sample_wall_calibration.csv` |
 | 2026-11-30 | **The fallback's full-data cost is UNQUANTIFIED, the hours derived from it are retired, and the stop is KEPT.** The sample measured the fallback at 1.49-1.64x a cell; D1 then measured the **fast path** on full data at 1.302-1.528x - *inside that range* - so neither the sample's ratios nor the gap between its two paths transfers, and `D1d2` / `D2d2` no longer quote 1.49-1.64x as a full-data cost | **Ground two is untouched**: a firing is a finding about fragmentation, not a scheduling event, which is the reason the stop exists. What the 2026-11-29 measurement still establishes is what it was taken for - the fallback is **not ~8x**, so the contingency is not three cells a session. The only indication left is the sample's own fast -> fallback multiplier, ~1.45x, which on D1's measured 6.39 h puts six fallback cells near **9.3 h** and leaves **~2.2 h** inside the limit rather than the ~4.5 h recorded on 2026-11-29 - an indication, not a budget, since it is the same kind of borrow that has just failed | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `run_on_kaggle.md` D1d2 / D2d2 |
+| 2026-12-01 | **PROPOSED, NOT RUN: stage 4.4's full-data run, with its outcomes pre-registered.** One detection run at model seed 0 replicated over the twelve cells, **1,008 rows**, **no training** if Phase 3's booster is attached, **~1 h** in one session `4-4-f-centralized`. The booster is **cited**; only the measurement is re-run, for four reasons that are all about shape rather than about the model - Phase 3's rows are keyed by model seed so `paired` has nothing to join on, the primary point `total_10` exists per subset **nowhere** in the Phase 3 record (its budget table has no `test_subset` column), the columns the floor and the pairing need are absent, and citing the number would make the reproduction check compare the record with itself | The difference is taken from each arm's **union** and never from the per-institution mean, which is the average of a part; it is paired per cell with **n_pairs = 1**, and the centralized side carries **no variation** (`n_independent_runs` 1), so all the spread is the union's. Expected **+0.22 to +0.42** relative recall at `total_10` - 5.5-10.5x the two-campaign floor - from 0.72 against the union's measured 0.30-0.50. **'Fragmentation is free' is declared in advance** as a real outcome, because the union under-spends its 10-a-day budget at 1.7-4.0 where centralized spends 7.58. The reproduction check's benign explanation is **pre-excluded**: Phase 4's grid is a superset of Phase 3's and the validation curve falls from its 0.99 peak, so a wider search cannot move the tau | §[4.4](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15); `verify_phase4_crosscheck.py` section `centralized_proposal` |
+| 2026-12-01 | **A session's FACTS are pinned across the two documents that state them, not the four strings whose drift was noticed.** The 2026-11-30 slip was a cell list enumerated in the run sheet and in this README with nothing comparing them; a test for the Kaggle notebook titles would not have caught it. `tests/test_session_facts.py` now **parses every fact out of the run sheet** - notebook title, Add Input rows, cell order, pre-registered exit codes - for every section with a settings table, and requires this README to carry them. The sheet is the single source: nothing is listed twice, and a new session extends the suite with no edit | **One source beats two agreeing sources**, and two of the five checks need no second document at all: the order line against the cells actually present (which the 2026-11-30 slip fails on its own) and the settings table against the rows-to-tick table. Two weaknesses were measured while building it, both fixed and both recorded in the file: (1) reinstating the slip left the cross-document check **green**, because the changelog entry *describing* the slip contains the slip's own text - a check on what is true now must not be satisfiable by a record of what used to be, so the dated log rows and the Changelog are cut from the haystack; (2) a presence check cannot see a **contradiction** - replacing the session table's title with a wrong one stayed green because the right one appears in prose above - so the title and the exits are compared **cell by cell** against that table instead | `tests/test_session_facts.py`; `run_on_kaggle.md` §5o / §5p; §[6](#6-scope-runtime-and-where-the-sessions-cut)'s session table |
 | 2026-11-30 | **D1's nine artifacts are filed session-scoped as `phase4_fedavg_d1.*`**, the report and seven CSVs with the outcome rows among them; `phase4_fedavg_d1.tar.gz` is gitignored. **D1's six cells are session evidence and are superseded once D2 assembles the twelve-cell report** | Exactly C1's and C2's convention: the plain `phase4_fedavg.*` names are reserved for the authoritative twelve-cell report, and the bundle is excluded on the one ground 4.1 used - it stores files that are already tracked individually a second time. The outcome rows are committed because 4.1 tracks C1's, C2's and the twelve-cell one, so leaving D1's out would be the divergence | `docs/reference/phase4_fedavg_d1.*`; `.gitignore`; the repository inventory above |
 | 2026-11-30 | **A NAMED PATTERN, on the user's instruction, now that it has happened three times: an INTENTION WRITTEN AS A FACT.** A README sentence saying *what the code now does* is written in the same commit as the change meant to make it true, and nothing checks the second half. (1) `degenerate_summary` 2026-11-18: the figure's fix landed in the function and not in the assembly path, while the prose described the figure as correct. (2) `backfill-f1-value` 2026-11-18: documented as filling the gap the zero-ceiling derivation was written for, while its per-cell gate skipped exactly that cell. (3) §4b 2026-11-30: *"where the floor cannot be cleared, it now says so"* - it did not; such a row carried `below_resolution_floor` true like any other small difference | **A `checker.text` check is not a behaviour check.** It pins that the sentence exists, which is why all three sentences were green in the cross-check while two of them were false. The mitigation is specific: a claim of the form *"the code now does X"* needs a **value check or a test for X**, not only a prose check for the sentence - which is how (3) was fixed (84 / 924 / 13.29 as `checker.check` figures and five tests, with the prose checks kept beside them). Distinct from the assembly pattern under *“The class of defect this was, because it will recur”*, which is about **where** a fix lands; this one is about a **claim outrunning the code** | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); [the four-step shape](#the-class-of-defect-this-was-because-it-will-recur); `verify_phase4_crosscheck.py` |
 | 2026-11-30 | **A floor that is a slice's whole range is marked UNDECIDABLE, not below the floor.** `stress`/`fully_observed` holds two campaigns, so two campaigns is the largest difference it can express: every difference there would be flagged whatever any arm did, and a column of those flags reads as *no effect*. Such rows now carry `floor_decidable` false, a `floor_undecidable_reason`, and `below_resolution_floor` **null**, and are excluded from every below-floor count — **84 of the 1,008** per-institution groups, plus 84 union rows, so **168** in D2's report, all `campaign_recall`, all on that one slice; **0 of 924** for the relative metric. This also **retracts a paragraph written earlier the same day** which said the flag already reported an unclearable floor: it did not | *"No effect of the required size is expressible here"* and *"no effect"* are different claims, and the project separates them elsewhere — an unreachable campaign is not a missed one, and a degenerate `f1` cell is undefined rather than zero. The test is the floor against the slice's **own range**, not against 1.0: `max_expressible_difference` is 1.0 for raw recall but `1 / oracle_recall` (to **13.29**) for relative, which is why a flat 1.0 would have wrongly marked **14** `val`/`fully_observed` groups whose floor is 9.1% of their range. Per row it reduces to `n_campaigns <= 2` in both metrics | §[4b](#4b-compare-conditions-fixed-in-writing-before-any-number-exists); `compare.max_expressible_difference`, `compare._floor_decision_counts`; `verify_phase4_crosscheck.py` section `relative_floor_and_weighting` |
@@ -5255,10 +5258,10 @@ part that changed materially: the fallback column below is **retired**, not
 adjusted, because it was derived by applying the sample's fallback ratio to
 full-data cells and the sample's ratios are exactly what just failed.
 
-| Session | Cells | Fast path | Fallback path (§1a) |
-|---|---|---:|---:|
-| **D1** | targets 1.0 and 0.75, all three seeds | **6.39 h, measured** (planned 4.2-5.1) | **unquantified** (planned 6.1-7.5) |
-| **D2** | targets 0.50 and 0.25, all three seeds, **the report over all twelve, and `compare-conditions`** | **6.1-7.0 h, re-derived** (planned 4.5-5.5) | **unquantified** (planned 6.4-7.9) |
+| Session | Notebook, and the exits it pre-registers | Cells | Fast path | Fallback path (§1a) |
+|---|---|---|---:|---:|
+| **D1** | `4-2-d1-fedavg-t100-t075` — `evaluate-fedavg 3` | targets 1.0 and 0.75, all three seeds | **6.39 h, measured** (planned 4.2-5.1) | **unquantified** (planned 6.1-7.5) |
+| **D2** | `4-2-d2-fedavg-t050-t025` — `evaluate-fedavg 3, compare-conditions 0` | targets 0.50 and 0.25, all three seeds, **the report over all twelve, and `compare-conditions`** | **6.1-7.0 h, re-derived** (planned 4.5-5.5) | **unquantified** (planned 6.4-7.9) |
 
 **What is left of the contingency, stated as an indication and not a
 budget:** the sample's own fast → fallback multiplier is **~1.45x**, and
@@ -5652,6 +5655,285 @@ choice could not be made silently; `model_seed_policy()` raises until one is
 named. **`matched_seed0` was chosen.** 0.679 / 0.760 stays what it already is
 — the Phase 3 headline and the reproduction reference — and is never the
 comparator.
+
+#### Stage 4.4's full-data run — PROPOSED 2026-12-01, not run
+
+Nothing here is implemented or started: the code has existed since
+2026-11-15 and `federation/centralized.py` is untouched by this proposal.
+What was missing is a written answer to six questions about what the run
+measures. **Nothing in this specification depends on what D2 produces** — a
+centralized model cannot depend on a visibility assignment — which is why it
+is settled now rather than after. O1 is **not reopened**: the comparator is
+`matched_seed0`, decided 2026-11-15.
+
+##### 1. What "centralized" means here, and why the measurement is re-run rather than cited
+
+**It is the `K = 1` case of a per-institution condition.** One booster trained
+on every transaction, scoring every transaction, clustering over the whole
+graph, through a degenerate assignment in which every account belongs to
+institution 0 — so `visible_mask` is all-true and `oracle_view_scorer` is the
+unmasked oracle. No code path is specific to it.
+
+**The computation is the same as Phase 3's `xgboost_centralized` at L = 48,
+model seed 0**, and the booster is the *same object*: `evaluate-centralized`
+**loads** `models/xgboost_centralized_L48_s0` and **refuses to train** unless
+given `--retrain`, so a lost model cannot silently swap the booster the report
+is about. Phase 4's tau grid is Phase 3's 16 points **plus six above 0.9999**
+(0.99995 … 0.9999999), so the selection searches a superset of what Phase 3
+searched, and the ceiling, the clustering and the summariser are the same.
+
+**So why re-run it at all, when `docs/reference/evaluate_baseline.csv` already
+records 0.696 / 0.78?** Four reasons, none of them about the model:
+
+1. **Shape.** Rule 1 pairs over *identical cells*. Phase 3's rows are keyed by
+   **model seed**; Phase 4's by `(visibility_target, seed, operating_point,
+   eval_split, test_subset)`. `compare.paired` has nothing to join on, and a
+   number pasted into a comparison table without a key is not a paired
+   difference.
+2. **The primary point does not exist in the Phase 3 record.** Phase 3's
+   `evaluate_baseline.csv` carries one tau per row — the F1 point — across the
+   four subsets. Its budget points live in a *different* file,
+   `evaluate_baseline_budgets.csv`, which has **no `test_subset` column at
+   all**. So `total_10` on subset `all` is in the record, and `total_10` on
+   `oracle_reachable` is nowhere.
+3. **The columns the comparison needs are not there.** `defined`,
+   `n_campaigns`, per-subset `oracle_recall`, the degeneracy flags, and the
+   per-campaign outcome rows. The resolution floor is **computed from
+   `n_campaigns`**, so a cited row cannot be floored at all — it would be the
+   one arm in the report with no floor.
+4. **Citing it would make the reproduction check circular.** The check is
+   evidence precisely because the number is recomputed and then compared with
+   the record. Compare the record with itself and it proves nothing.
+
+**The booster is cited; the measurement is re-run.** That is the whole of the
+difference, and it is the honest shape: `as_model` writes
+`{"source": "phase 3 centralized booster, not retrained"}` into every row.
+
+##### 2. What is frozen before the first fit, and what is selected
+
+**Frozen** — all of it already in code, none of it decided at run time:
+
+| Frozen | Value | Where |
+|---|---|---|
+| the condition | `K = 1`, every account in institution 0 | `centralized.single_institution_assignment` |
+| the booster | Phase 3's, **model seed 0** (O1) | `centralized.PHASE4_POLICY = "matched_seed0"` |
+| lookback | **48 h** | `constants.PHASE4_LOOKBACK_H` |
+| the tau grid | the frozen **22 points**, 0.05 … 0.9999999 | `evaluation.MODEL_TAU_GRID` |
+| operating points | the same **seven**, at `k = 1` | `isolated.operating_points(1)` |
+| subsets, splits | `all` / `fully_observed` / `no_shared_accounts` / `oracle_reachable`; val / test / stress | `isolated.evaluate_institution` |
+| the ceiling | the **unmasked** oracle | `oracle_view_scorer` under an all-true mask |
+| the floor | **two campaigns**, per row | `compare.resolution_floor` |
+| the bootstrap seed | the cell's own seed | `centralized.run` |
+| replication | one run per model seed, replicated over cells, with `replicated_from_model_seed` and `n_independent_runs` on every row | `centralized.run` |
+
+**`total_B = per_inst_B = B` is not a special case.** At `k = 1` the budget
+`B / k` is `B`, so D4's requirement falls out of `operating_points` rather
+than being written for this stage.
+
+**Selected: tau, and nothing else.** Per operating point, on **validation
+only** — by campaign-level F1 for `f1`, by the budget for the six budget
+points — which is the identical rule every other arm uses. No model-seed
+choice is made at run time: `model_seed_policy()` raises without an explicit
+name.
+
+**A prediction about the selection, stated before the run.** The six extra
+Phase 4 taus are all above 0.9999, and Phase 3's committed validation curve
+for this exact booster peaks at **F1 0.5886 at tau 0.99** and falls
+monotonically from there — **0.4921** at 0.995, 0.3445 at 0.999, 0.2558 at
+0.9995 and **0.0741 at 0.9999**, where recall is 0.0385 and the model raises
+**no alerts at all**. Nothing above 0.9999 can beat 0.5886, so **the wider
+grid cannot move the chosen tau**: it should be **0.99**, Phase 3's. This
+matters for §6 — it removes the one benign explanation a failed reproduction
+check could otherwise have.
+
+##### 3. The ceiling it is measured against, and why it is both ceilings at once
+
+**The centralized arm is measured against the centralized ceiling**, which is
+the unmasked oracle: **0.8928571 — 50 of 56 campaigns — at L = 48 on test,
+subset `all`, identical at all five model seeds** in
+[`evaluate_baseline.csv`](docs/reference/evaluate_baseline.csv).
+
+**That number is also the union ceiling, and the equality is the point.** The
+oracle's reach is a property of *which accounts exist*, not of who holds them;
+the union is the same accounts under a partition. So the union of eight
+institutions' ceilings equals the centralized ceiling **exactly** — stage
+4.1's own prediction, measured at difference **0.0** on the full data and
+**0.0 over 32 comparisons** on the sample. Both readings of the question are
+therefore the same reading: the denominator is the centralized ceiling, and
+because it equals the union's, `centralized − union` divides both sides by the
+same number and is a **pure detection difference**, not a visibility one.
+There is no structural headroom in the comparison — only scoring headroom.
+
+`compare.check_union_ceiling_matches_centralized` **reports** this rather than
+raising, unlike the per-institution ceiling check. §6 pre-registers a non-zero
+difference as a mis-specification stop; the reason it reports is that the
+4.4 path has never run at full scale, and a hard stop on an unverified path
+would be a guess about which side is wrong.
+
+##### 4. The comparison it enters, and whether it is paired
+
+**One family of contrasts, and the baseline is each arm's UNION.**
+`centralized − <condition>` for every per-institution condition present, at
+unit **`union_vs_centralized`**, paired on `(visibility_target, seed,
+operating_point, eval_split, test_subset)`. The question each row answers is
+*"how much of the centralized result is still out of reach for this
+condition"*.
+
+**It is differenced from the union, never from the per-institution mean.** A
+mean over eight fragmented institutions is not a system-level number — it is
+the average performance of a part — so a centralized model differenced from
+it would compare a whole against a part. The union *is* the panel acting
+together: one deduplicated set of alerts over the same accounts the
+centralized model sees.
+
+**Paired, but each row is one cell.** The summary group equals the pairing
+keys, so every reported row has **`n_pairs = 1`**: median equals mean, min
+equals max, the sign counts are 1/0/0, and the resolution floor is two
+campaigns of *that cell's* `n_campaigns` rather than a mean of eight rows'
+floors. Twelve cells give twelve such rows per point, split and subset —
+**1,008** per metric per condition.
+
+**And the centralized side carries no variation.** `n_independent_runs = 1`:
+the detection run happens once and is replicated, so the spread across the
+twelve cells on that side is **zero by construction** and every bit of
+variation in the difference is the union side's. Twelve cells are twelve
+readings of **one** centralized measurement against twelve different
+fragmentations — which is the correct design, since the centralized arm has no
+visibility to vary, but it must not be read as twelve centralized
+measurements.
+
+**Expected magnitude, from committed files rather than from expectation.** The
+isolated union at `total_10`, test, subset `all` reaches **0.30–0.50 of the
+ceiling** across the twelve cells. Phase 3's centralized at its own 10/day
+budget reaches **36 of 56 = 0.642857 raw, 0.72 of the ceiling**, at 7.58 false
+alarms a day. So `centralized − union(isolated)` at the primary point is
+expected at **+0.22 to +0.42** relative recall: **11 to 21 campaigns** of the
+50 reachable, which is **5.5 to 10.5×** the two-campaign floor of 0.04 on that
+slice.
+
+**That 0.72 is an expectation, not the comparator.** It is Phase 3's own
+budget point, selected by Phase 3's rule on Phase 3's 16-point grid; 4.4
+recomputes `total_10` under the Phase 4 selection rule over 22 points and
+four subsets, and the recomputed value is what enters the difference. The
+expectation is stated so that a result far from it is a flag rather than a
+surprise — and §6 is written against the **floor**, not against 0.72.
+
+**The `f1` point is reported and read within a target only, and here the cost
+asymmetry is the union's.** Centralized's F1 point costs **10.53 false alarms
+a day**; the isolated union's F1 point at target 1.0 costs **1,321–2,119 a
+day**. A difference between those two is not a like-for-like comparison, and
+no amount of care in the arithmetic makes it one. `total_10` is **budget
+matched on both sides** — 10 a day for the panel, 10 a day for the
+centralized model — and stays primary, exactly as §5 of 4.2's proposal
+fixed it.
+
+##### 5. Scope, runtime, and the session
+
+**Scope.** One detection run at model seed 0, replicated across the frozen
+grid: 4 targets × 3 seeds × 7 points × 3 splits × 4 subsets = **1,008 rows**,
+paired against each arm's 1,008 union rows. **No training** if Phase 3's
+booster is attached.
+
+**Runtime, bracketed structurally rather than borrowed.** The centralized pass
+scores every row once with one booster, where an isolated cell makes eight
+passes over eight views. So it is **at most one isolated cell** — 4.1 measured
+those at 2,385–2,728 s, i.e. **40–46 min** — and **at least about an eighth**
+of one, ~5–6 min. The sample's own measurement is 24.3 s of centralized
+evaluation against 112.7–173.6 s for its isolated cells, 0.14–0.22 of a cell,
+which lands near the bottom of that bracket — **an indication, not a budget**,
+because applying a sample ratio to full-data cells is exactly what failed on
+2026-11-30 by a factor of 1.32. Add the pipeline build (~30 s–2 min),
+`compare-conditions` (pandas over ~9,000 rows), and the archive: **~1 h, well
+inside the ~2 h §5m allowed.** The `--retrain` branch adds one booster over
+**9.1M rows** — session A trained 96 view-sized boosters in 2.25 h, ~84 s
+each, so minutes rather than hours, but nothing has measured a full-data
+centralized fit.
+
+**One session, `4-4-f-centralized`**, keeping §5m's letter **F** so its
+cross-references hold; §5m's D and E are superseded by D1 and D2, F is not.
+Three input rows:
+
+| Add Input row | Why | What it must contain |
+|---|---|---|
+| `ealtman2019 IBM Transactions for Anti Money Laundering` | the run builds the pipeline | `HI-Small_Trans.csv`, `HI-Small_Patterns.txt` |
+| **Phase 3's model output** — *title to be recorded when F is written* | the booster, loaded not fitted | `models/xgboost_centralized_L48_s0` with `xgb_model.json`, `feature_spec.json`, `model_meta.json` |
+| **`4-2-d2-fedavg-t050-t025`** | `compare-conditions` reads 4.2's twelve-cell report | `phase4_fedavg_summary.csv` and `phase4_fedavg_union.csv` over all twelve cells |
+
+**`4-1-a-train-isolated` is NOT needed**: the centralized arm uses none of the
+96 boosters, and `compare-conditions` reads CSVs. The 4.1 arm is copied from
+the **clone's** `docs/reference/`, as D2 does. If Phase 3's model output is
+genuinely gone, `--retrain` is the fallback and the report records it; the
+reproduction check is printed either way.
+
+**Twelve cells in D2's shape**, with the eight assertion cells as committed
+files rather than pasted text. `b2` matters here as much as in D2: the
+centralized arm is scored by the same **17 compute-path files**, so a clone
+that differs from D1's would make the arm being subtracted come from different
+code than the arms it is subtracted from.
+
+##### 6. Pre-registered outcomes
+
+All at `total_10`, test, subset `all`, per target, against the floor of **two
+campaigns** — 0.04 relative on that slice.
+
+**FRAGMENTATION COSTS RECALL** if `centralized − union(isolated)` is above
+**+0.04** in a majority of the twelve cells with a consistent sign. Expected
+**+0.22 to +0.42**, so this outcome is 5.5–10.5× the floor and the one the
+committed numbers predict.
+
+**FEDERATION CLOSES THE GAP** if `centralized − union(fedavg)` is at or below
+the floor while `centralized − union(isolated)` is above it. That would be a
+strong 4.2 result read off 4.4's arm, and it is the reason 4.4 is not
+optional.
+
+**FRAGMENTATION IS FREE** if `centralized − union(isolated)` is at or below
+the floor. **Declared now as a real possibility, not retrofitted later**: the
+union pools eight detectors' alerts over the same accounts against the same
+ceiling, and at `total_10` it spends only **1.7–4.0** alarms a day of its
+10-a-day budget where centralized spends 7.58 — so an under-spending pooled
+panel matching one model is not absurd. If it holds, 4.2's and 4.3's contrasts
+lose their reference level and the phase's claim narrows to per-institution
+performance.
+
+**CENTRALIZED IS WORSE THAN THE UNION** if the difference is below **−0.04**.
+Reportable as a result, by the same mechanism: the union takes a deduplicated
+OR over eight detectors, each thresholded on its own validation curve, and an
+OR of eight under-spent budgets can beat one.
+
+**THE CONDITION IS MIS-SPECIFIED rather than informative** if any of these
+holds, and then no difference of any sign is reported until it is resolved:
+
+* **the union ceiling differs from the centralized ceiling anywhere.** Then
+  the two arms are not over the same accounts and the denominators are not the
+  same number — `check_union_ceiling_matches_centralized` reports it;
+* **the twelve centralized cells are not identical** at the same point, split
+  and subset. A centralized model cannot depend on a visibility assignment, so
+  a difference means an assignment has leaked into an arm that must be
+  invariant to it;
+* **`total_B ≠ per_inst_B`** for any budget at `k = 1`. Then
+  `operating_points(1)` is not the `K = 1` case and D4's requirement is not
+  met by construction after all;
+* **the reproduction check fails** — measured `f1` / test / `all` recall more
+  than 5e-3 from **0.6964285714**, or the ceiling more than 5e-4 from
+  **0.8928571**. The benign explanation is **pre-excluded by §2**: the grid is
+  a superset of Phase 3's and the validation curve falls above 0.99, so a
+  wider search cannot move the tau. A mismatch therefore means a different
+  booster or a drifted evaluation path. The check **has already failed once**,
+  on the 1% sample — 0.8036 at tau 0.8 against 0.6964 — for the two reasons
+  that make the sample not the full data, a 3.3% positive rate and a
+  retrained booster. Neither excuse is available on the full data unless
+  `--retrain` was used, in which case the report says so and the number is a
+  retrain's number, not Phase 3's;
+* **the selected `f1` tau lands at a grid edge**, 0.05 or 0.9999999. Then the
+  comparator is itself an edge artifact and the 2026-11-16 policy applies to
+  it before it is differenced from anything;
+* **the 17 compute-path hashes differ from D1's.**
+
+**And one thing that is NOT a defect**: `recall_relative_to_ceiling` above
+**1.0** on `all`, `fully_observed` or `no_shared_accounts`. The oracle keeps
+exactly the laundering edges and a model keeps whatever scores above tau, so a
+model can detect a campaign the oracle declines — measured in Phase 3 at
+L = 48 on stress. The ratio is bounded by 1 only on `oracle_reachable`.
 
 ### The Phase 4 dry run on the 1% sample — done 2026-11-15
 
@@ -8039,6 +8321,85 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-01 (stage 4.4's full-data run, proposed)** — no code, no session,
+  and nothing touching the compute path while D2 is in flight. 4.3 is
+  deliberately **not** designed: it is sequenced last and droppable, and it
+  stays undesigned until 4.2 and 4.4 are both in.
+
+  **The measurement is re-run; the booster is cited.** `evaluate-centralized`
+  loads `models/xgboost_centralized_L48_s0` and refuses to train without
+  `--retrain`, so 4.4 repeats Phase 3's computation in Phase 4's **shape**,
+  not its model. Four reasons it cannot simply be cited, all about shape:
+  Phase 3's rows are keyed by model seed, so `compare.paired` has nothing to
+  join on; the primary point `total_10` exists **per subset nowhere** in the
+  Phase 3 record, because its budget table has no `test_subset` column at
+  all; `defined`, `n_campaigns`, the per-subset ceilings and the degeneracy
+  flags are absent, and the resolution floor is computed from `n_campaigns`,
+  so a cited row could not be floored; and citing the number would make the
+  reproduction check compare the record with itself.
+
+  **What it is differenced from, and how.** One family of contrasts,
+  `centralized − <condition>` at unit `union_vs_centralized`, paired per
+  `(target, seed, point, split, subset)` against each arm's **union** — never
+  the per-institution mean, which is the average of a part. Each row is one
+  cell, `n_pairs = 1`, and the centralized side has `n_independent_runs = 1`,
+  so its spread across the twelve cells is zero by construction and every bit
+  of variation is the union's.
+
+  **The ceiling is the centralized one, and that is also the union's.** The
+  oracle's reach is a property of which accounts exist, not of who holds them,
+  so the union ceiling equals it exactly — 4.1 measured difference 0.0 — which
+  is what makes the contrast a pure *detection* difference. **0.8928571, 50 of
+  56.**
+
+  **Pre-registered**: +0.22 to +0.42 relative recall at `total_10`, 5.5–10.5×
+  the two-campaign floor, from centralized's 0.72 against the union's measured
+  0.30–0.50. *"Fragmentation is free"* is declared in advance as a real
+  outcome, since the union spends 1.7–4.0 alarms a day of its 10-a-day budget
+  where centralized spends 7.58. Six mis-specification stops, and one thing
+  named as **not** a defect: relative recall above 1.0 off the
+  `oracle_reachable` subset.
+
+  **The reproduction check's benign explanation is pre-excluded**, which is
+  what makes it a check: Phase 4's 22-point grid is a **superset** of Phase
+  3's 16, and this booster's validation F1 peaks at **0.5886 at tau 0.99** and
+  falls to **0.0741 at 0.9999**, where it raises no alerts — so the six extra
+  taus cannot move the choice. A mismatch therefore means a different booster
+  or a drifted path. It has already failed once, on the 1% sample, for the two
+  reasons that make the sample not the full data.
+
+  **34 new cross-checks** re-derive every figure the proposal quotes, five of
+  them prose. Cross-check **496 passed, 0 failed, 0 skipped**.
+
+- **2026-12-01 (session facts are pinned across both documents, with the run
+  sheet as the single source)** — the narrow fix would have been a test for
+  the four Kaggle notebook titles. It would not have caught what actually
+  drifted: a **cell list** enumerated in the run sheet and in this README
+  with nothing comparing them. `tests/test_session_facts.py` pins the facts
+  instead, for **every** run-sheet section with a settings table, by parsing
+  them out of the sheet and requiring this README to carry them — the
+  notebook title, the Add Input rows, the cell order, and the exit codes the
+  session pre-registers. A new session extends the suite with no edit to it.
+
+  **Two of the five checks need no second document.** The order line is
+  compared against the cells the section actually contains — which is what
+  the 2026-11-30 slip fails on, inside one file — and the settings table's
+  `Inputs` row against the same section's rows-to-tick table. §5o gained
+  that table and a command name on its exit row so both sessions state the
+  facts in one parseable place.
+
+  **Both weaknesses found while building it are measured and recorded.**
+  Reinstating the slip left the cross-document check **green**, because the
+  changelog entry describing the slip contains the slip's own text — so the
+  dated decision-log rows and everything from the Changelog on are cut from
+  what is searched: a check on what is true now must not be satisfiable by a
+  record of what used to be. And a presence check cannot see a
+  *contradiction* — replacing the session table's notebook title with a wrong
+  one stayed green, since the right title appears in prose two paragraphs
+  above — so the title and the exits are compared **cell by cell** against
+  §6's session table, which gained a column for them. Backend **506 passed,
+  25 skipped**.
 
 - **2026-12-01 (the Kaggle input rows get their titles, and `5p`'s order line
   gets its twelfth cell)** — the run sheet described what each attachable
