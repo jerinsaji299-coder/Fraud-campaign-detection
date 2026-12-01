@@ -1607,6 +1607,92 @@ def centralized_proposal(checker: Checker) -> None:
             "same cross-scale borrow that failed by 1.32x on 2026-11-30",
             tol=5e-3)
 
+
+    # --- the train leg, and why 4.4 needs one at all --------------------
+    # Established 2026-12-01: Phase 3's centralized booster was written
+    # inside the stage 3.3 session and never kept, so 4.4 refits it. These
+    # pin both halves - that it was written, and that nothing asked for it
+    # to be saved - because the second is what makes the first irrelevant.
+    train_csv = REFERENCE / "train_baseline.csv"
+    if train_csv.exists():
+        t = pd.read_csv(train_csv)
+        row = t[(t.variant == "xgboost_centralized") & (t.lookback_h == 48)
+                & (t.seed == 0)]
+        tsrc = "docs/reference/train_baseline.csv"
+        checker.check(
+            "where Phase 3 WROTE the centralized booster",
+            "/kaggle/working/models/xgboost_centralized_L48_s0",
+            str(row.model_dir.iloc[0]), tsrc,
+            "it was written - inside the session, to the session's own "
+            "working directory, which is not the same as being kept")
+        checker.check(
+            "rows the full training matrix produced, L=48", 9111385,
+            int(row.n_rows.iloc[0]), tsrc,
+            "what the refit has to featurise again; the memory peak below "
+            "is this matrix")
+
+    report = REFERENCE / "train_baseline.md"
+    if report.exists():
+        text = report.read_text(encoding="utf-8")
+        steps = dict(re.findall(r"^\| ([^|]+?) \| ([\d.]+) \|", text, re.M))
+        msrc = "docs/reference/train_baseline.md"
+        legs = {
+            "build pipeline": 35.7,
+            "build training matrix, L=48h": 114.0,
+            "train xgboost_centralized, L=48h, seed=0": 234.5,
+        }
+        for step, claimed in legs.items():
+            checker.check(
+                f"MEASURED on the full data: {step}", claimed,
+                float(steps[step]) if step in steps else None, msrc,
+                "from the stage 3.3 timing table; the three steps 4.4's "
+                "retrain repeats")
+        checker.check(
+            "the whole train leg, in minutes", 6.4,
+            sum(float(steps[k]) for k in legs if k in steps) / 60, msrc,
+            "so the scope grew by a booster and the runtime by six minutes",
+            tol=5e-3)
+        peaks = [int(m.replace(",", "")) for m in
+                 re.findall(r"\| ([\d,]+) MB \|", text)]
+        checker.check(
+            "the training matrix's true peak memory, MB", 15907,
+            max(peaks) if peaks else None, msrc,
+            "against a Kaggle CPU session's 30 GB - the largest single step "
+            "in F, and larger than anything 4.1 or 4.2 ran, because those "
+            "build per-institution views rather than the pooled matrix")
+
+    checker.check(
+        "boosters committed to this repository", 0,
+        len(list(REFERENCE.rglob("xgb_model.json"))), "docs/reference/",
+        "nothing downstream consumed the centralized booster, so nothing "
+        "kept it: compare-models reads two outcomes CSVs and no model, and "
+        "Phase 4's session A trains its own 96 ISOLATED boosters")
+
+    sheet = BACKEND / "scripts" / "kaggle" / "run_on_kaggle.md"
+    if sheet.exists():
+        sheet_text = sheet.read_text(encoding="utf-8")
+        checker.text(
+            "5g runs train and evaluate in ONE session",
+            "Run both cells in **one session**, in this order. `train` writes "
+            "the models", "run_on_kaggle.md 5g",
+            "the booster's whole purpose was served inside that session, "
+            "which is why keeping it was never asked for",
+            haystack=sheet_text)
+        checker.text(
+            "5g's what-to-send-back list, which does NOT include the models",
+            "`train_baseline.md` and `evaluate_baseline.md`, plus the CSVs",
+            "run_on_kaggle.md 5g",
+            "pinned as a form of words so that adding the models to the "
+            "list later cannot happen silently - the ABSENCE is the evidence "
+            "that 4.4 must refit",
+            haystack=sheet_text)
+        checker.text(
+            "the GNN sections DO ask for their output to be saved",
+            "**Save the notebook output** so session B can read the models",
+            "run_on_kaggle.md 5i", "the contrast that makes 5g's silence "
+            "meaningful rather than an omission",
+            haystack=sheet_text)
+
     checker.check(
         "rows the centralized arm produces", 1008, 4 * 3 * 7 * 3 * 4,
         "the frozen grid",
@@ -1615,11 +1701,12 @@ def centralized_proposal(checker: Checker) -> None:
 
     # --- and the words, since this is a pre-registration ----------------
     checker.text(
-        "4.4's proposal says the measurement is re-run and the booster cited",
-        "**The booster is cited; the measurement is re-run.**",
-        "README stage 4.4",
-        "the question is whether the same computation is being repeated, and "
-        "the answer is that only its shape changes")
+        "4.4's proposal says WHAT is cited and what is refit",
+        "**So the honest shape is: the CONFIGURATION is cited, the booster "
+        "is refit,", "README stage 4.4",
+        "the question is whether the same computation is being repeated; "
+        "since 2026-12-01 the answer is that its configuration is, its "
+        "booster is not, and its shape changes too")
     checker.text(
         "it says the difference is from the UNION, not the per-institution mean",
         "**It is differenced from the union, never from the per-institution "
@@ -1639,11 +1726,29 @@ def centralized_proposal(checker: Checker) -> None:
         "README stage 4.4",
         "the same discipline 4.2's null outcome was declared under")
     checker.text(
+        "4.4's proposal is revised to a TRAIN plus an evaluate",
+        "**REVISED 2026-12-01, before approval: 4.4 is a TRAIN plus an "
+        "evaluate.**", "README stage 4.4",
+        "the first version assumed an attachable booster; the repository "
+        "says it was written inside the stage 3.3 session and never kept")
+    checker.text(
+        "it names the retrain-provenance defect it found",
+        "**the report does not say so**", "README stage 4.4",
+        "the runner prints that the report records a retrain and nothing "
+        "makes it true - the third instance of the 2026-11-30 pattern")
+    checker.text(
+        "it promotes the reproduction check to a gate",
+        "and since 2026-12-01 this is a GATE", "README stage 4.4",
+        "a refit comparator is only Phase 3's comparator if something "
+        "checks that it is")
+    checker.text(
         "it pre-excludes the benign explanation for a failed reproduction",
-        "The benign explanation is **pre-excluded by §2**",
+        "explanations for a mismatch are\n  **pre-excluded**",
         "README stage 4.4",
-        "a check that can fail for an innocent reason is not a check, so the "
-        "innocent reason is ruled out from a committed file first")
+        "a check that can fail for an innocent reason is not a check, so "
+        "both innocent reasons are ruled out from committed files first - "
+        "the tau from Phase 3's own validation curve, the code from D1's "
+        "hash pin - leaving only non-determinism in the refit")
 
 
 def uncommitted_session_b(checker: Checker) -> None:

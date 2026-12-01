@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 496 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 510 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -500,7 +500,7 @@ inherited from the visibility assignment rather than introduced by score
 averaging — which is also why it cannot bias a 4.2 - 4.1 difference: the two
 arms' panel denominators agree row for row.
 
-## 5g. `centralized_proposal` — stage 4.4's run, before it is run (added 2026-12-01, 34 checks)
+## 5g. `centralized_proposal` — stage 4.4's run, before it is run (added 2026-12-01, 48 checks)
 
 Source: Phase 3's committed centralized record — `evaluate_baseline.csv`, its
 budget table and its validation tau curve — plus 4.1's committed union rows
@@ -525,7 +525,30 @@ repeated; this section covers what the *proposal* adds.
 | the sample's centralized evaluation, and its isolated cells | **24.3 s** against **112.7-173.6 s**, 0.14-0.22 of a cell | `phase4_chain_sample.json` — DEVELOPMENT ONLY, quoted as an indication |
 | rows the arm produces | **1,008** | the frozen grid |
 
-Five of the 34 are **prose** checks, because a pre-registration is a form of
+**The train leg, added the same day the proposal was revised.** 4.4 turned
+out to need a `train`: Phase 3's centralized booster was written inside the
+stage 3.3 session and never kept, so the comparator is a **refit**. Both
+halves of that are pinned, because the second is what makes the first
+irrelevant.
+
+| Figure | Claimed | Source row |
+|---|---|---|
+| where Phase 3 **wrote** the booster | `/kaggle/working/models/xgboost_centralized_L48_s0` | `train_baseline.csv`, L=48 s0 — written, not kept |
+| rows in the L=48 training matrix | **9,111,385** | the same row — what the refit featurises again |
+| build pipeline / build matrix / fit, **measured on full data** | **35.7 s** / **114.0 s** / **234.5 s** | `train_baseline.md`'s timing table |
+| the whole train leg | **6.4 min** | the three above — the scope grew by a booster, the runtime by six minutes |
+| the matrix's true peak memory | **15,907 MB** of a 30 GB session | the same table — the largest single step in F |
+| boosters committed to this repository | **0** | `docs/reference/` — nothing consumed it, so nothing kept it |
+| §5g runs `train` and `evaluate` in **one session** | the sentence, verbatim | `run_on_kaggle.md` — pinned as words |
+| §5g's what-to-send-back list | the sentence, verbatim | the same — the **absence** of the models from it is the evidence |
+| the GNN sections **do** ask for their output to be saved | the sentence, verbatim | the same — the contrast that makes §5g's silence meaningful |
+
+The last three are prose checks on the **run sheet** rather than the README,
+and the middle one is pinned for an unusual reason: what matters is what the
+list does *not* contain, so the check holds the list's wording still, and
+adding the models to it later cannot happen silently.
+
+Eight of the 48 are **prose** checks, because a pre-registration is a form of
 words before it is a number: that the booster is cited while the measurement
 is re-run, that the difference is taken from the **union** and never from the
 per-institution mean, that the centralized side carries **no variation**, that

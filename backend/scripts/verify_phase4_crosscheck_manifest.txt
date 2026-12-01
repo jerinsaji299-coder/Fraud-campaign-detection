@@ -506,11 +506,25 @@ the sample's centralized evaluation, in seconds
 the sample's cheapest isolated cell, for the ratio
 the sample's dearest isolated cell
 centralized as a fraction of an isolated cell, on the sample
+where Phase 3 WROTE the centralized booster
+rows the full training matrix produced, L=48
+MEASURED on the full data: build pipeline
+MEASURED on the full data: build training matrix, L=48h
+MEASURED on the full data: train xgboost_centralized, L=48h, seed=0
+the whole train leg, in minutes
+the training matrix's true peak memory, MB
+boosters committed to this repository
+5g runs train and evaluate in ONE session
+5g's what-to-send-back list, which does NOT include the models
+the GNN sections DO ask for their output to be saved
 rows the centralized arm produces
-4.4's proposal says the measurement is re-run and the booster cited
+4.4's proposal says WHAT is cited and what is refit
 it says the difference is from the UNION, not the per-institution mean
 it says the centralized side carries no variation
 it declares 'fragmentation is free' as a possible outcome in advance
+4.4's proposal is revised to a TRAIN plus an evaluate
+it names the retrain-provenance defect it found
+it promotes the reproduction check to a gate
 it pre-excludes the benign explanation for a failed reproduction
 
 ## uncommitted_session_b

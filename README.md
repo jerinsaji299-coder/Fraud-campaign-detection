@@ -2699,7 +2699,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **496 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **510 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4222,6 +4222,8 @@ rather than the run.
 | 2026-11-30 | **THE 1% SAMPLE'S `fedavg / isolated` RATIO DID NOT HOLD AT FULL SCALE, and D1 is what measured it: 1.03-1.12 predicted, **1.302-1.528** measured, the aggregate understated **1.32x**.** D1's six cells took **21,639.6 s of evaluation and 6.39 h of wall clock**, against a plan of 4.2-5.1 h - which is the *fallback* column's range, not the fast one. **D2 is re-derived from D1's own full-data numbers**: 4.1's eval sums for the remaining six cells (14,448.6 s, 4.3% cheaper than the six D1 ran) x the measured ratio x the measured wall/eval = **5.56-6.52 h**, cross-checked by D1's own per-cell wall x6 at **6.30-6.47 h**, so **6.1-7.0 h with 5.0-6.4 h of margin** once pre-flight, the twelve-cell assembly and `compare-conditions` are added. The margin is **thinner than the fast plan assumed** - 5.0-6.4 h against ~6.5-7.5 h - and nowhere near binding, so the six-cells-a-session split holds | The caveat was already written and was the right caveat: a ratio measured on 20k rows applied to 2M, with nothing in the repository able to quantify it. What is new is the quantity. This is **the second runtime figure from the 2026-11-16 dry run to be corrected after the fact**, after the 2026-11-28 `eval_seconds` labelling correction - and the first to be wrong rather than mislabelled. The estimate's *conclusion* survives, as B's did: 12 h was never at risk | §[6](#6-scope-runtime-and-where-the-sessions-cut); `verify_phase4_crosscheck.py` section `session_d1` |
 | 2026-11-30 | **The OTHER cross-scale borrow from the same dry run HELD, and the 1.08-factor section's “nothing in the repository can quantify it” is retired.** D1 is the first session to record full-data per-cell **wall clocks** beside its own `eval_seconds`, so wall / eval is now measured at full scale: **1.0626-1.0651, aggregate 1.0636**, inside the **1.058-1.074** the sample's four committed pairs give | The two borrows differ in kind, and that is the lesson to carry: a ratio between **two clocks on the same code path** scaled, while a ratio between **two different amounts of work** did not. Every per-cell wall figure derived from `eval_seconds` rests on the one that held | [the 1.08 factor's section](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `docs/reference/phase4_chain_sample_wall_calibration.csv` |
 | 2026-11-30 | **The fallback's full-data cost is UNQUANTIFIED, the hours derived from it are retired, and the stop is KEPT.** The sample measured the fallback at 1.49-1.64x a cell; D1 then measured the **fast path** on full data at 1.302-1.528x - *inside that range* - so neither the sample's ratios nor the gap between its two paths transfers, and `D1d2` / `D2d2` no longer quote 1.49-1.64x as a full-data cost | **Ground two is untouched**: a firing is a finding about fragmentation, not a scheduling event, which is the reason the stop exists. What the 2026-11-29 measurement still establishes is what it was taken for - the fallback is **not ~8x**, so the contingency is not three cells a session. The only indication left is the sample's own fast -> fallback multiplier, ~1.45x, which on D1's measured 6.39 h puts six fallback cells near **9.3 h** and leaves **~2.2 h** inside the limit rather than the ~4.5 h recorded on 2026-11-29 - an indication, not a budget, since it is the same kind of borrow that has just failed | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `run_on_kaggle.md` D1d2 / D2d2 |
+| 2026-12-01 | **ESTABLISHED, and it revises 4.4 before approval: Phase 3's centralized booster was NEVER SAVED, so stage 4.4 is a train plus an evaluate.** `train_baseline.csv` records it written to `/kaggle/working/models/xgboost_centralized_L48_s0`, but §5g runs `train` and `evaluate` in **one session** and its what-to-send-back list asks for the reports and CSVs and **not the models**; the GNN sections ask for their output to be saved and §5g never does; nothing downstream consumed it (`compare-models` reads two outcomes CSVs and no model, session A trains its own 96 *isolated* boosters); no booster is committed; and the dev chain retrains it. So it only ever existed inside a run, and §5m's *"attach the Phase 3 training output"* assumed an output nothing asked anyone to create | **The runtime barely moves and the standing of the comparator does.** The train leg is **measured** at 35.7 + 114.0 + 234.5 s = **6.4 min** on the full data, so F is ~15 min to ~1 h against the ~2 h allowed; the new constraint is **15,907 MB** of peak memory in the matrix build, the largest single step in the session. But the comparator is now a **refit**, not Phase 3's object, so the reproduction check becomes a **gate**: it is the only evidence that 0.696 / 0.780 is this run's number too. Two of the three explanations for a mismatch are pre-excluded - the tau cannot move (superset grid, falling validation curve) and the code cannot have drifted (`xgb_baseline.py`, `windows.py` and `features.py` are hashed) - leaving non-determinism in the refit, which is a finding and not a thing to tune | §[4.4](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15); `train_baseline.md`'s timing table; `verify_phase4_crosscheck.py` section `centralized_proposal` |
+| 2026-12-01 | **A DEFECT in the retrain path, found while establishing the above and NOT fixed in the same step: the runner prints that the report records a retrain, and the report does not.** `centralized.run()` returns no retrain flag, `phase4_centralized.{json,md}` carry none, and `centralized.as_model` hardcodes `training={"source": "phase 3 centralized booster, not retrained"}` - false in every row on the path 4.4 now has to take. `run_phase4_chain.py`'s `centralized_retrained_here: True` is a hardcoded literal in a different script, not a report of the fact | **The third instance of the 2026-11-30 pattern**, *an intention written as a fact*: the print claims what nothing made true. Left unfixed deliberately - 4.4 was asked for as a proposal, and this is a code change - but it is a **prerequisite for F**, not a tidy-up: a run whose rows read *"not retrained"* reports a comparator it did not use. Safe to make when approved: `federation/centralized.py` is not among `D2b2`'s 17 hashed files and D2 never calls it | `federation/centralized.py:174`; `kaggle_runner.py` `command_evaluate_centralized`; §[4.4](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15) |
 | 2026-12-01 | **PROPOSED, NOT RUN: stage 4.4's full-data run, with its outcomes pre-registered.** One detection run at model seed 0 replicated over the twelve cells, **1,008 rows**, **no training** if Phase 3's booster is attached, **~1 h** in one session `4-4-f-centralized`. The booster is **cited**; only the measurement is re-run, for four reasons that are all about shape rather than about the model - Phase 3's rows are keyed by model seed so `paired` has nothing to join on, the primary point `total_10` exists per subset **nowhere** in the Phase 3 record (its budget table has no `test_subset` column), the columns the floor and the pairing need are absent, and citing the number would make the reproduction check compare the record with itself | The difference is taken from each arm's **union** and never from the per-institution mean, which is the average of a part; it is paired per cell with **n_pairs = 1**, and the centralized side carries **no variation** (`n_independent_runs` 1), so all the spread is the union's. Expected **+0.22 to +0.42** relative recall at `total_10` - 5.5-10.5x the two-campaign floor - from 0.72 against the union's measured 0.30-0.50. **'Fragmentation is free' is declared in advance** as a real outcome, because the union under-spends its 10-a-day budget at 1.7-4.0 where centralized spends 7.58. The reproduction check's benign explanation is **pre-excluded**: Phase 4's grid is a superset of Phase 3's and the validation curve falls from its 0.99 peak, so a wider search cannot move the tau | §[4.4](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15); `verify_phase4_crosscheck.py` section `centralized_proposal` |
 | 2026-12-01 | **A session's FACTS are pinned across the two documents that state them, not the four strings whose drift was noticed.** The 2026-11-30 slip was a cell list enumerated in the run sheet and in this README with nothing comparing them; a test for the Kaggle notebook titles would not have caught it. `tests/test_session_facts.py` now **parses every fact out of the run sheet** - notebook title, Add Input rows, cell order, pre-registered exit codes - for every section with a settings table, and requires this README to carry them. The sheet is the single source: nothing is listed twice, and a new session extends the suite with no edit | **One source beats two agreeing sources**, and two of the five checks need no second document at all: the order line against the cells actually present (which the 2026-11-30 slip fails on its own) and the settings table against the rows-to-tick table. Two weaknesses were measured while building it, both fixed and both recorded in the file: (1) reinstating the slip left the cross-document check **green**, because the changelog entry *describing* the slip contains the slip's own text - a check on what is true now must not be satisfiable by a record of what used to be, so the dated log rows and the Changelog are cut from the haystack; (2) a presence check cannot see a **contradiction** - replacing the session table's title with a wrong one stayed green because the right one appears in prose above - so the title and the exits are compared **cell by cell** against that table instead | `tests/test_session_facts.py`; `run_on_kaggle.md` §5o / §5p; §[6](#6-scope-runtime-and-where-the-sessions-cut)'s session table |
 | 2026-11-30 | **D1's nine artifacts are filed session-scoped as `phase4_fedavg_d1.*`**, the report and seven CSVs with the outcome rows among them; `phase4_fedavg_d1.tar.gz` is gitignored. **D1's six cells are session evidence and are superseded once D2 assembles the twelve-cell report** | Exactly C1's and C2's convention: the plain `phase4_fedavg.*` names are reserved for the authoritative twelve-cell report, and the bundle is excluded on the one ground 4.1 used - it stores files that are already tracked individually a second time. The outcome rows are committed because 4.1 tracks C1's, C2's and the twelve-cell one, so leaving D1's out would be the divergence | `docs/reference/phase4_fedavg_d1.*`; `.gitignore`; the repository inventory above |
@@ -5666,6 +5668,19 @@ centralized model cannot depend on a visibility assignment — which is why it
 is settled now rather than after. O1 is **not reopened**: the comparator is
 `matched_seed0`, decided 2026-11-15.
 
+> **REVISED 2026-12-01, before approval: 4.4 is a TRAIN plus an evaluate.**
+> The first version of this proposal assumed Phase 3's centralized booster
+> could be attached. It cannot: the repository establishes that
+> `models/xgboost_centralized_L48_s0` was **written inside the stage 3.3
+> session and never kept**, and the user's own notebook list contains no
+> XGBoost training notebook. The evidence, and what it costs, is
+> [§5](#5-scope-runtime-and-the-session); the train leg is **6.4 measured
+> minutes**, so the runtime barely moves. What moves is the **standing of
+> the comparator** — it is now a refit rather than Phase 3's object, which
+> makes the reproduction check a **gate** rather than a report
+> ([§6](#6-pre-registered-outcomes)) — and it exposes one defect that must
+> be fixed before F runs.
+
 ##### 1. What "centralized" means here, and why the measurement is re-run rather than cited
 
 **It is the `K = 1` case of a per-institution condition.** One booster trained
@@ -5675,12 +5690,26 @@ institution 0 — so `visible_mask` is all-true and `oracle_view_scorer` is the
 unmasked oracle. No code path is specific to it.
 
 **The computation is the same as Phase 3's `xgboost_centralized` at L = 48,
-model seed 0**, and the booster is the *same object*: `evaluate-centralized`
-**loads** `models/xgboost_centralized_L48_s0` and **refuses to train** unless
-given `--retrain`, so a lost model cannot silently swap the booster the report
-is about. Phase 4's tau grid is Phase 3's 16 points **plus six above 0.9999**
-(0.99995 … 0.9999999), so the selection searches a superset of what Phase 3
-searched, and the ceiling, the clustering and the summariser are the same.
+model seed 0 — but the booster will be a REFIT, not the same object.**
+`evaluate-centralized` **loads** `models/xgboost_centralized_L48_s0` and
+**refuses to train** unless given `--retrain`, which is the right default: a
+lost model must not be silently replaced. Here it is genuinely lost, so F runs
+with `--retrain` and the refit is part of the stage rather than a fallback.
+Same configuration, same frozen hyperparameters, same model seed 0, same
+training windows, same code — `models/xgb_baseline.py` is one of the 17 hashed
+compute-path files, so it is byte-identical to what Phase 3 ran. Phase 4's tau
+grid is Phase 3's 16 points **plus six above 0.9999** (0.99995 … 0.9999999),
+so the selection searches a superset, and the ceiling, the clustering and the
+summariser are the same.
+
+**A refit should be bit-identical and that is not the same as being
+identical.** XGBoost at a fixed seed over identical rows with identical
+parameters is deterministic in principle; its multi-threaded histogram build
+is not guaranteed to sum in the same order on a different thread count, and
+nothing in this repository has measured that. So the claim "this is Phase 3's
+comparator" is no longer free — it is exactly what the reproduction check
+tests, which is why [§6](#6-pre-registered-outcomes) promotes that check from
+a report to a gate.
 
 **So why re-run it at all, when `docs/reference/evaluate_baseline.csv` already
 records 0.696 / 0.78?** Four reasons, none of them about the model:
@@ -5705,9 +5734,27 @@ records 0.696 / 0.78?** Four reasons, none of them about the model:
    evidence precisely because the number is recomputed and then compared with
    the record. Compare the record with itself and it proves nothing.
 
-**The booster is cited; the measurement is re-run.** That is the whole of the
-difference, and it is the honest shape: `as_model` writes
-`{"source": "phase 3 centralized booster, not retrained"}` into every row.
+**So the honest shape is: the CONFIGURATION is cited, the booster is refit,
+and the measurement is re-run.** The first version of this section said "the
+booster is cited; the measurement is re-run", which was true only of the path
+where Phase 3's output exists.
+
+> **A DEFECT that must be fixed before F runs, found 2026-12-01 while
+> establishing the above.** On the `--retrain` path the runner prints *"This
+> is a retrain and the report says so"* — and **the report does not say so**.
+> `centralized.run()` returns no retrain flag; `phase4_centralized.json` and
+> `.md` carry none; and `centralized.as_model` hardcodes
+> `training={"source": "phase 3 centralized booster, not retrained"}`, which
+> on this path is **false in every row**. The dev chain's
+> `centralized_retrained_here: True` is a hardcoded literal in
+> `run_phase4_chain.py`, not a report of what happened. This is the **third
+> instance** of the pattern logged on 2026-11-30 — *an intention written as a
+> fact* — and it is in the one path 4.4 now has to take. The fix is small:
+> thread the provenance through `as_model` / `evaluate_once` / `run` and put
+> a `retrained` field in the report. It is safe to make now:
+> `federation/centralized.py` is **not** among `D2b2`'s 17 hashed files, and
+> D2 does not call it — `compare-conditions` imports it only for the
+> condition's name.
 
 ##### 2. What is frozen before the first fit, and what is selected
 
@@ -5716,7 +5763,8 @@ difference, and it is the honest shape: `as_model` writes
 | Frozen | Value | Where |
 |---|---|---|
 | the condition | `K = 1`, every account in institution 0 | `centralized.single_institution_assignment` |
-| the booster | Phase 3's, **model seed 0** (O1) | `centralized.PHASE4_POLICY = "matched_seed0"` |
+| the booster's configuration and seed | Phase 3's frozen hyperparameters at **model seed 0** (O1); the booster itself is **refit in session**, since Phase 3's was never saved | `centralized.PHASE4_POLICY = "matched_seed0"`; `models/xgb_baseline.py`, a hashed compute-path file |
+| the training windows | every rule-3-valid training detection time, **9 windows at L = 48**, pooled into one matrix | `windows.py`, also hashed |
 | lookback | **48 h** | `constants.PHASE4_LOOKBACK_H` |
 | the tau grid | the frozen **22 points**, 0.05 … 0.9999999 | `evaluation.MODEL_TAU_GRID` |
 | operating points | the same **seven**, at `k = 1` | `isolated.operating_points(1)` |
@@ -5829,10 +5877,69 @@ fixed it.
 
 ##### 5. Scope, runtime, and the session
 
-**Scope.** One detection run at model seed 0, replicated across the frozen
+**Scope: one TRAIN and one detection run.** `train` one centralized booster
+at L = 48, model seed 0, then one detection run replicated across the frozen
 grid: 4 targets × 3 seeds × 7 points × 3 splits × 4 subsets = **1,008 rows**,
-paired against each arm's 1,008 union rows. **No training** if Phase 3's
-booster is attached.
+paired against each arm's 1,008 union rows.
+
+**Why a train, established from the repository rather than assumed.** The
+question was whether `models/xgboost_centralized_L48_s0` ever existed as a
+Kaggle *session output* or only inside a run. Seven records, and they agree:
+
+1. [`train_baseline.csv`](docs/reference/train_baseline.csv) records
+   `model_dir = /kaggle/working/models/xgboost_centralized_L48_s0`, so the
+   booster **was written**;
+2. §5g instructs *"Run both cells in **one session**… `train` writes the
+   models into `/kaggle/working/models/`, and `evaluate` reads them back"* —
+   the booster's whole purpose was served inside that session;
+3. §5g's **"What to send back"** asks for `train_baseline.md`,
+   `evaluate_baseline.md` and the CSVs. **The models are not on the list**;
+4. by contrast the GNN sections say *"Save the notebook output so session B
+   can read the models"* explicitly. §5g never does;
+5. its only mention of persistence is conditional — *"the models persist in
+   `/kaggle/working`, so `evaluate` **can** also run in a later session from a
+   saved notebook output **instead of** repeating `train`"* — an option for
+   splitting a session, not an instruction to keep an artifact;
+6. nothing downstream consumed it: `compare-models` *"reads two
+   `*_outcomes.csv` files and nothing else — no model"*, every later stage
+   reads committed CSVs, and Phase 4's session A trains its own 96 **isolated**
+   boosters, not this one;
+7. no booster is committed to this repository, and `run_phase4_chain.py`
+   retrains it on the sample because no saved one exists locally either.
+
+So it only ever existed inside a run. **§5m's "Attach the Phase 3 training
+output to session F" assumed an output the run sheet never asked anyone to
+create**, and the notebook list confirms it: four 3.4.x GNN runs and the four
+Phase 4 sessions, none of which trains an XGBoost model.
+
+**Runtime, and the train leg is MEASURED.** From
+[`train_baseline.md`](docs/reference/train_baseline.md)'s timing table, on the
+full data, on CPU:
+
+| Step | Measured | True peak memory |
+|---|---:|---:|
+| build pipeline | **35.7 s** | 3,165 MB |
+| build the training matrix, L = 48 | **114.0 s** | **15,907 MB** |
+| fit `xgboost_centralized`, L = 48, seed 0 | **234.5 s** | 15,907 MB |
+| **the train leg** | **384.2 s = 6.4 min** | |
+
+**The scope grew by a booster and the runtime by six minutes.** The detection
+run is unchanged: it scores every row once with one booster where an isolated
+cell makes eight passes over eight views, so it is **at most one isolated
+cell** — 4.1 measured those at 2,385–2,728 s, i.e. **40–46 min** — and **at
+least about an eighth** of one, ~5–6 min. The sample's own measurement is
+24.3 s of centralized evaluation against 112.7–173.6 s for its isolated
+cells, 0.14–0.22 of a cell, which lands near the bottom of that bracket —
+**an indication, not a budget**, because applying a sample ratio to full-data
+cells is exactly what failed on 2026-11-30 by a factor of 1.32. Add
+`compare-conditions` (pandas over ~9,000 rows) and the archive: **~15 min at
+the low end, ~1 h at the high end, against the ~2 h §5m allowed.**
+
+**The new constraint is memory, not time.** The L = 48 training matrix peaks
+at **15,907 MB** against a Kaggle CPU session's 30 GB, and it is the largest
+single step in the session — larger than anything 4.1 or 4.2 ran, because
+those build per-institution views rather than the pooled matrix. It fits with
+room, and it is the number to watch if the session dies without a traceback.
 
 **Runtime, bracketed structurally rather than borrowed.** The centralized pass
 scores every row once with one booster, where an isolated cell makes eight
@@ -5856,14 +5963,16 @@ Three input rows:
 | Add Input row | Why | What it must contain |
 |---|---|---|
 | `ealtman2019 IBM Transactions for Anti Money Laundering` | the run builds the pipeline | `HI-Small_Trans.csv`, `HI-Small_Patterns.txt` |
-| **Phase 3's model output** — *title to be recorded when F is written* | the booster, loaded not fitted | `models/xgboost_centralized_L48_s0` with `xgb_model.json`, `feature_spec.json`, `model_meta.json` |
+| ~~Phase 3's model output~~ | **not available — the booster is refit in session, see above** | — |
 | **`4-2-d2-fedavg-t050-t025`** | `compare-conditions` reads 4.2's twelve-cell report | `phase4_fedavg_summary.csv` and `phase4_fedavg_union.csv` over all twelve cells |
 
-**`4-1-a-train-isolated` is NOT needed**: the centralized arm uses none of the
+**So F needs exactly two rows** — the dataset and D2's output.
+`4-1-a-train-isolated` is **not** needed: the centralized arm uses none of the
 96 boosters, and `compare-conditions` reads CSVs. The 4.1 arm is copied from
-the **clone's** `docs/reference/`, as D2 does. If Phase 3's model output is
-genuinely gone, `--retrain` is the fallback and the report records it; the
-reproduction check is printed either way.
+the **clone's** `docs/reference/`, as D2 does. F runs
+`evaluate-centralized --retrain`, and the report must record the retrain —
+which is the defect §1 names, and which has to be fixed before F runs rather
+than after.
 
 **Twelve cells in D2's shape**, with the eight assertion cells as committed
 files rather than pasted text. `b2` matters here as much as in D2: the
@@ -5913,17 +6022,26 @@ holds, and then no difference of any sign is reported until it is resolved:
 * **`total_B ≠ per_inst_B`** for any budget at `k = 1`. Then
   `operating_points(1)` is not the `K = 1` case and D4's requirement is not
   met by construction after all;
-* **the reproduction check fails** — measured `f1` / test / `all` recall more
-  than 5e-3 from **0.6964285714**, or the ceiling more than 5e-4 from
-  **0.8928571**. The benign explanation is **pre-excluded by §2**: the grid is
-  a superset of Phase 3's and the validation curve falls above 0.99, so a
-  wider search cannot move the tau. A mismatch therefore means a different
-  booster or a drifted evaluation path. The check **has already failed once**,
-  on the 1% sample — 0.8036 at tau 0.8 against 0.6964 — for the two reasons
-  that make the sample not the full data, a 3.3% positive rate and a
-  retrained booster. Neither excuse is available on the full data unless
-  `--retrain` was used, in which case the report says so and the number is a
-  retrain's number, not Phase 3's;
+* **the reproduction check fails — and since 2026-12-01 this is a GATE, not
+  a report.** Measured `f1` / test / `all` recall more than 5e-3 from
+  **0.6964285714**, or the ceiling more than 5e-4 from **0.8928571**. It is a
+  gate because the booster is now a **refit**: the check is the only evidence
+  that the comparator is Phase 3's comparator rather than something that
+  merely resembles it. Two of the three explanations for a mismatch are
+  **pre-excluded**: the tau cannot move, because Phase 4's grid is a superset
+  of Phase 3's and this booster's validation F1 falls monotonically above
+  0.99; and the code cannot have drifted, because `models/xgb_baseline.py`,
+  `windows.py` and `features.py` are hashed compute-path files pinned to D1's
+  clone. What is left is **non-determinism in the refit itself** — XGBoost's
+  multi-threaded histogram build need not sum in the same order on a
+  different thread count — and that is a finding to report, not a thing to
+  tune away. The check **has already failed once**, on the 1% sample — 0.8036
+  at tau 0.8 against 0.6964 — for reasons the full data does not share, a
+  3.3% positive rate and a thinned background;
+* **the report does not state that the booster was retrained.** With Phase
+  3's output gone, every row's provenance has to say what it is. §1 names the
+  defect; a run whose rows still read *"not retrained"* is reporting a
+  comparator it did not use;
 * **the selected `f1` tau lands at a grid edge**, 0.05 or 0.9999999. Then the
   comparator is itself an edge artifact and the 2026-11-16 policy applies to
   it before it is differenced from anything;
@@ -8321,6 +8439,48 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-01 (4.4 is a train plus an evaluate: the Phase 3 booster was
+  never saved)** — asked before approving the proposal, and the repository
+  answers it seven ways. `train_baseline.csv` records the booster written to
+  `/kaggle/working/models/xgboost_centralized_L48_s0`; §5g runs `train` and
+  `evaluate` in **one session**; its what-to-send-back list asks for the
+  reports and the CSVs and **not the models**; the GNN sections *do* ask for
+  their output to be saved and §5g never does; nothing downstream consumed it;
+  no booster is committed here; and the dev chain retrains it. **It only ever
+  existed inside a run** — so §5m's *"attach the Phase 3 training output to
+  session F"* assumed an output nothing asked anyone to create.
+
+  **The runtime barely moves.** The train leg is **measured** on the full
+  data, not estimated: build pipeline **35.7 s**, build the L = 48 matrix
+  **114.0 s**, fit the booster **234.5 s** — **6.4 min** in total, so F is
+  **~15 min to ~1 h** against the ~2 h §5m allowed. The new constraint is
+  **memory**: the matrix peaks at **15,907 MB** of a 30 GB session, the
+  largest single step in F and larger than anything 4.1 or 4.2 ran.
+
+  **What does move is the standing of the comparator.** It is now a **refit**
+  rather than Phase 3's object. Same config, same seed, same hashed code — so
+  it should be bit-identical, and "should" is not "is": XGBoost's
+  multi-threaded histogram build need not sum in the same order. So the
+  reproduction check is promoted from a report to a **gate**, and two of the
+  three explanations for a mismatch are pre-excluded: the tau cannot move
+  (superset grid, falling validation curve) and the code cannot have drifted
+  (three hashed compute-path files). What is left is non-determinism in the
+  refit, which is a finding to report rather than a thing to tune away.
+
+  **And a defect found on the way, left unfixed on purpose.** The runner
+  prints *"This is a retrain and the report says so"* — and the report does
+  not: `run()` returns no retrain flag, the report files carry none, and
+  `as_model` hardcodes *"not retrained"*, false in every row on this path.
+  Third instance of 2026-11-30's *intention written as a fact*. It is a
+  **prerequisite for F**, not a tidy-up, and 4.4 was asked for as a proposal
+  — so it is logged with the fix named rather than applied.
+
+  **14 more cross-checks**, three of them prose checks on the *run sheet*,
+  including one that pins a list's wording because what matters is what the
+  list does **not** contain. Cross-check **510 passed, 0 failed, 0 skipped**;
+  manifest +15 / −1, the deletion being the check whose sentence the revision
+  replaced.
 
 - **2026-12-01 (stage 4.4's full-data run, proposed)** — no code, no session,
   and nothing touching the compute path while D2 is in flight. 4.3 is
