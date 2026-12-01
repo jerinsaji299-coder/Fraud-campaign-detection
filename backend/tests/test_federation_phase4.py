@@ -498,6 +498,58 @@ def test_total_and_per_institution_budgets_coincide_for_one_institution():
     assert eight["per_inst_10"]["per_institution_budget"] == 10.0
 
 
+def test_a_centralized_booster_cannot_claim_a_provenance_nobody_stated():
+    """The 2026-12-01 fix: the rows say which booster they came from.
+
+    `as_model` used to hardcode `{"source": "phase 3 centralized booster, not
+    retrained"}`, which was false in every row whenever the runner took its
+    own `--retrain` path - the path that prints "this is a retrain and the
+    report says so" while nothing made the report say it. Phase 3's booster
+    was never saved, so that path is now the ordinary one.
+    """
+    import inspect
+
+    signature = inspect.signature(centralized.as_model)
+    flag = signature.parameters["retrained"]
+    assert flag.kind is inspect.Parameter.KEYWORD_ONLY
+    assert flag.default is inspect.Parameter.empty, (
+        "a default would let a caller assert a provenance by saying nothing, "
+        "which is the defect this parameter replaced"
+    )
+    with pytest.raises(TypeError):
+        centralized.as_model(object())
+
+    refit = centralized.as_model(object(), retrained=True)
+    loaded = centralized.as_model(object(), retrained=False)
+    assert refit.training["retrained"] is True
+    assert loaded.training["retrained"] is False
+    assert "RETRAINED" in refit.training["source"]
+    assert "not retrained" in loaded.training["source"]
+    assert refit.training["source"] != loaded.training["source"]
+    # and `run` has no default either, for the same reason
+    assert signature.parameters["retrained"].default is inspect.Parameter.empty
+    run_flag = inspect.signature(centralized.run).parameters["retrained"]
+    assert run_flag.kind is inspect.Parameter.KEYWORD_ONLY
+    assert run_flag.default is inspect.Parameter.empty
+
+
+def test_the_retrain_flag_is_per_model_seed_and_a_gap_raises():
+    """A policy can load some boosters and refit others, so it is per seed."""
+    seeds = (0, 1, 2)
+    assert centralized.booster_provenance(True, seeds) == {
+        0: True, 1: True, 2: True,
+    }
+    assert centralized.booster_provenance(False, (0,)) == {0: False}
+    assert centralized.booster_provenance(
+        {0: False, 1: True, 2: True}, seeds
+    ) == {0: False, 1: True, 2: True}
+
+    with pytest.raises(ValueError, match="no retrain flag for model seed"):
+        centralized.booster_provenance({0: True}, seeds)
+
+    assert set(centralized.BOOSTER_SOURCES) == {True, False}
+
+
 def test_the_model_seed_policy_must_be_named_and_the_three_disagree():
     """The choice D4 does not settle, pinned so it cannot be made silently."""
     with pytest.raises(ValueError, match="must be named explicitly"):

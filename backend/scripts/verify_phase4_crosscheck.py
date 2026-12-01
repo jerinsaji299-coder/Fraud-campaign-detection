@@ -1732,15 +1732,32 @@ def centralized_proposal(checker: Checker) -> None:
         "the first version assumed an attachable booster; the repository "
         "says it was written inside the stage 3.3 session and never kept")
     checker.text(
-        "it names the retrain-provenance defect it found",
-        "**the report does not say so**", "README stage 4.4",
-        "the runner prints that the report records a retrain and nothing "
-        "makes it true - the third instance of the 2026-11-30 pattern")
+        "it names the retrain-provenance defect AND that it was fixed",
+        "A DEFECT found 2026-12-01 while establishing the above, and FIXED",
+        "README stage 4.4",
+        "the runner printed that the report records a retrain and nothing "
+        "made it true - the third instance of the 2026-11-30 pattern, and "
+        "the first fixed before it reached a published file")
     checker.text(
-        "it promotes the reproduction check to a gate",
-        "and since 2026-12-01 this is a GATE", "README stage 4.4",
-        "a refit comparator is only Phase 3's comparator if something "
-        "checks that it is")
+        "it says this is the first of the three caught before publication",
+        "first to be caught before it reached a published file",
+        "README stage 4.4",
+        "the other two were found after the figure they touched had been "
+        "written up, which is what made them expensive")
+    checker.text(
+        "the reproduction gate is TWO CAMPAIGNS, not a sub-campaign tolerance",
+        "the reproduction check fails at TWO CAMPAIGNS or more",
+        "README stage 4.4",
+        "5e-3 sits below one campaign of 1/56, so it could only ever fire "
+        "on the smallest move the one unexcluded mechanism produces; the "
+        "gate is the phase's own frozen floor instead")
+    checker.text(
+        "it says plainly that the thread count cannot be pre-excluded",
+        "cannot be pre-excluded, because no record of Phase 3's",
+        "README stage 4.4",
+        "nothing in train_baseline.{csv,json,md} records a core or thread "
+        "count, and booster_params never sets nthread - so the third "
+        "explanation is named as unattributable rather than ruled out")
     checker.text(
         "it pre-excludes the benign explanation for a failed reproduction",
         "explanations for a mismatch are\n  **pre-excluded**",

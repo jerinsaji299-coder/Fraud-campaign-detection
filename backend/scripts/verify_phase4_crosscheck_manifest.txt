@@ -523,8 +523,10 @@ it says the difference is from the UNION, not the per-institution mean
 it says the centralized side carries no variation
 it declares 'fragmentation is free' as a possible outcome in advance
 4.4's proposal is revised to a TRAIN plus an evaluate
-it names the retrain-provenance defect it found
-it promotes the reproduction check to a gate
+it names the retrain-provenance defect AND that it was fixed
+it says this is the first of the three caught before publication
+the reproduction gate is TWO CAMPAIGNS, not a sub-campaign tolerance
+it says plainly that the thread count cannot be pre-excluded
 it pre-excludes the benign explanation for a failed reproduction
 
 ## uncommitted_session_b

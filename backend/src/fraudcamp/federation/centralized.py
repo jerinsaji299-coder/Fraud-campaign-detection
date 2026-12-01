@@ -157,13 +157,34 @@ def single_institution_assignment(result) -> fv.VisibilityAssignment:
     )
 
 
+#: What a booster's provenance can be, and the exact words each one writes
+#: into every row. ``retrained`` is not a footnote: Phase 3's centralized
+#: booster was written inside the stage 3.3 session and never kept (see README
+#: stage 4.4), so the refit is the ordinary path and the rows have to say so.
+BOOSTER_SOURCES = {
+    False: "phase 3 centralized booster, loaded, not retrained",
+    True: "RETRAINED in this session: phase 3's booster was not available",
+}
+
+
 def as_model(
     booster: xgb_baseline.TrainedBaseline,
     lookback_h: int = constants.PHASE4_LOOKBACK_H,
     n_rows: int = 0,
     n_positive: int = 0,
+    *,
+    retrained: bool,
 ) -> isolated.IsolatedModel:
-    """Wrap a Phase 3 booster so the Phase 4 evaluator accepts it."""
+    """Wrap a centralized booster so the Phase 4 evaluator accepts it.
+
+    ``retrained`` is **keyword-only and required**, with no default. It used
+    to be neither: the provenance was the hardcoded string "not retrained",
+    which was false in every row whenever the runner took its own
+    ``--retrain`` path - the path that prints "this is a retrain and the
+    report says so" while nothing made the report say it. A default here
+    would reintroduce exactly that: a caller who says nothing would be
+    asserting something.
+    """
     return isolated.IsolatedModel(
         institution=0,
         lookback_h=lookback_h,
@@ -171,7 +192,10 @@ def as_model(
         n_rows=n_rows,
         n_positive=n_positive,
         model=booster,
-        training={"source": "phase 3 centralized booster, not retrained"},
+        training={
+            "source": BOOSTER_SOURCES[bool(retrained)],
+            "retrained": bool(retrained),
+        },
     )
 
 
@@ -188,6 +212,8 @@ def evaluate_once(
     splits: tuple[str, ...] = ("val", "test", "stress"),
     bootstrap_seed: int = 0,
     progress=None,
+    *,
+    retrained: bool,
 ) -> isolated.InstitutionEvaluation:
     """One centralized detection run: tau, ceiling, every operating point.
 
@@ -198,7 +224,7 @@ def evaluate_once(
     why :func:`run` evaluates once and replicates.
     """
     assignment = single_institution_assignment(result)
-    model = as_model(booster, lookback_h)
+    model = as_model(booster, lookback_h, retrained=retrained)
     return isolated.evaluate_institution(
         result.full_df,
         result.camp,
@@ -215,6 +241,27 @@ def evaluate_once(
     )
 
 
+def booster_provenance(retrained, model_seeds) -> dict[int, bool]:
+    """One retrain flag per model seed, from a bool or a per-seed mapping.
+
+    A policy with several seeds can load some boosters and refit others, so
+    the flag is per seed. A bare bool applies to all of them. A mapping that
+    is missing a seed **raises**: the one thing this must not do is guess,
+    because the guess would end up written into every row of that seed's
+    output as a statement of fact.
+    """
+    if isinstance(retrained, bool):
+        return {s: retrained for s in model_seeds}
+    missing = [s for s in model_seeds if s not in retrained]
+    if missing:
+        raise ValueError(
+            f"no retrain flag for model seed(s) {missing}: the rows for them "
+            "would have to claim a provenance nobody stated. Pass a bool for "
+            "all seeds or a flag for each."
+        )
+    return {s: bool(retrained[s]) for s in model_seeds}
+
+
 def run(
     result,
     boosters: dict[int, xgb_baseline.TrainedBaseline],
@@ -224,6 +271,8 @@ def run(
     lookback_h: int = constants.PHASE4_LOOKBACK_H,
     splits: tuple[str, ...] = ("val", "test", "stress"),
     progress=None,
+    *,
+    retrained: dict[int, bool] | bool,
 ) -> dict:
     """Stage 4.4 over the whole Phase 4 cell grid.
 
@@ -252,14 +301,20 @@ def run(
             "policy whose seeds you have."
         )
 
+    provenance = booster_provenance(retrained, model_seeds)
+
     points = isolated.operating_points(1)
     evaluations: dict[int, isolated.InstitutionEvaluation] = {}
     for model_seed in model_seeds:
-        say(f"  centralized, model seed {model_seed} ...")
+        say("  centralized, model seed %d (%s) ..." % (
+            model_seed,
+            "REFIT here" if provenance[model_seed] else "loaded",
+        ))
         evaluations[model_seed] = evaluate_once(
             result, boosters[model_seed], model_seed,
             lookback_h=lookback_h, splits=splits,
             bootstrap_seed=model_seed, progress=say,
+            retrained=provenance[model_seed],
         )
 
     rows: list[dict] = []
@@ -363,6 +418,14 @@ def run(
         "tau_rows": tau_rows,
         "ceiling_rows": ceiling_rows,
         "outcome_rows": outcome_rows,
+        # The report says what the runner's print claims. Before 2026-12-01
+        # it did not: the rows carried a hardcoded "not retrained" and the
+        # report carried nothing at all, on the one path that needed it.
+        "retrained": {int(s): provenance[s] for s in model_seeds},
+        "any_retrained": any(provenance.values()),
+        "booster_sources": {
+            int(s): BOOSTER_SOURCES[provenance[s]] for s in model_seeds
+        },
         "reproduction": reproduction_check(evaluations, model_seeds),
         "seconds": round(time.perf_counter() - started, 1),
     }
@@ -427,6 +490,8 @@ def reproduction_check(
 
 
 __all__ = [
+    "BOOSTER_SOURCES",
+    "booster_provenance",
     "CONDITION",
     "PHASE4_POLICY",
     "MODEL_SEED_POLICIES",

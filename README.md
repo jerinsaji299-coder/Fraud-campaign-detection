@@ -2699,7 +2699,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **510 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **512 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4222,6 +4222,8 @@ rather than the run.
 | 2026-11-30 | **THE 1% SAMPLE'S `fedavg / isolated` RATIO DID NOT HOLD AT FULL SCALE, and D1 is what measured it: 1.03-1.12 predicted, **1.302-1.528** measured, the aggregate understated **1.32x**.** D1's six cells took **21,639.6 s of evaluation and 6.39 h of wall clock**, against a plan of 4.2-5.1 h - which is the *fallback* column's range, not the fast one. **D2 is re-derived from D1's own full-data numbers**: 4.1's eval sums for the remaining six cells (14,448.6 s, 4.3% cheaper than the six D1 ran) x the measured ratio x the measured wall/eval = **5.56-6.52 h**, cross-checked by D1's own per-cell wall x6 at **6.30-6.47 h**, so **6.1-7.0 h with 5.0-6.4 h of margin** once pre-flight, the twelve-cell assembly and `compare-conditions` are added. The margin is **thinner than the fast plan assumed** - 5.0-6.4 h against ~6.5-7.5 h - and nowhere near binding, so the six-cells-a-session split holds | The caveat was already written and was the right caveat: a ratio measured on 20k rows applied to 2M, with nothing in the repository able to quantify it. What is new is the quantity. This is **the second runtime figure from the 2026-11-16 dry run to be corrected after the fact**, after the 2026-11-28 `eval_seconds` labelling correction - and the first to be wrong rather than mislabelled. The estimate's *conclusion* survives, as B's did: 12 h was never at risk | §[6](#6-scope-runtime-and-where-the-sessions-cut); `verify_phase4_crosscheck.py` section `session_d1` |
 | 2026-11-30 | **The OTHER cross-scale borrow from the same dry run HELD, and the 1.08-factor section's “nothing in the repository can quantify it” is retired.** D1 is the first session to record full-data per-cell **wall clocks** beside its own `eval_seconds`, so wall / eval is now measured at full scale: **1.0626-1.0651, aggregate 1.0636**, inside the **1.058-1.074** the sample's four committed pairs give | The two borrows differ in kind, and that is the lesson to carry: a ratio between **two clocks on the same code path** scaled, while a ratio between **two different amounts of work** did not. Every per-cell wall figure derived from `eval_seconds` rests on the one that held | [the 1.08 factor's section](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `docs/reference/phase4_chain_sample_wall_calibration.csv` |
 | 2026-11-30 | **The fallback's full-data cost is UNQUANTIFIED, the hours derived from it are retired, and the stop is KEPT.** The sample measured the fallback at 1.49-1.64x a cell; D1 then measured the **fast path** on full data at 1.302-1.528x - *inside that range* - so neither the sample's ratios nor the gap between its two paths transfers, and `D1d2` / `D2d2` no longer quote 1.49-1.64x as a full-data cost | **Ground two is untouched**: a firing is a finding about fragmentation, not a scheduling event, which is the reason the stop exists. What the 2026-11-29 measurement still establishes is what it was taken for - the fallback is **not ~8x**, so the contingency is not three cells a session. The only indication left is the sample's own fast -> fallback multiplier, ~1.45x, which on D1's measured 6.39 h puts six fallback cells near **9.3 h** and leaves **~2.2 h** inside the limit rather than the ~4.5 h recorded on 2026-11-29 - an indication, not a budget, since it is the same kind of borrow that has just failed | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `run_on_kaggle.md` D1d2 / D2d2 |
+| 2026-12-01 | **FIXED, the same day it was found and before it reached any published file: the retrain provenance.** `retrained` is now **keyword-only with no default** on `centralized.as_model` and on `centralized.run`, so a caller cannot assert a provenance by saying nothing; `BOOSTER_SOURCES` holds one sentence per case; every row carries `training.source` **and** `training.retrained`; `run()` reports `retrained`, `any_retrained` and `booster_sources` per model seed; `booster_provenance()` accepts a bool or a per-seed mapping and **raises on a missing seed**; the runner prints the provenance per seed and a retrain says so in the report's own first paragraph; and the dev chain derives its `centralized_retrained_here` instead of asserting it | **A default would have reintroduced the defect exactly** - the old hardcoded *"not retrained"* was a caller saying nothing and a row claiming something. This is the **third instance** of *an intention written as a fact* and the **first fixed before publication**: no centralized artifact is committed, so nothing published was ever wrong, which is the one circumstance in which this pattern is cheap. Safe while D2 is in flight: `centralized.py` is outside `D2b2`'s 17 hashed files and D2 never calls it. Four tests, two of them structural - they assert the parameter is keyword-only **with no default**, because that is the property, not the string | `federation/centralized.py`; `kaggle_runner.py`; `run_phase4_chain.py`; `tests/test_federation_phase4.py` |
+| 2026-12-01 | **The reproduction gate is TWO CAMPAIGNS, not 5e-3 - revised before approval, because 5e-3 sits below one campaign.** Campaign recall moves in steps of 1/56 = **0.0179**, so a 5e-3 gate could only ever fire on a one-campaign move, which is precisely the smallest thing the one unexcluded mechanism produces. The gate is now the phase's own frozen floor, **0.0357**, and a deviation under two campaigns is **reported, not attributed** | The question asked first was whether the thread count could be pinned instead, which would justify a strict gate. **It cannot**: `XGBParams.booster_params()` never sets `nthread`, and `train_baseline.{csv,json,md}` record the hyperparameters, the xgboost version, the rows, the memory and the timings but **no core or thread count** - the only `os.cpu_count()` in the project is in `gpu-check`, a different session on a GPU notebook, uncommitted. So the third explanation is named as unattributable rather than ruled out, and F records `os.cpu_count()` so the gap does not repeat. One campaign is ~0.02 relative against an expected effect of +0.22 to +0.42, **5-10%**, so a sub-floor deviation cannot change a conclusion. The ceiling half stays strict at 5e-4: it is a deterministic set operation with no fit, no threads and no reduction order | §[4.4](#6-pre-registered-outcomes); `train_baseline.json`; `models/xgb_baseline.py` |
 | 2026-12-01 | **ESTABLISHED, and it revises 4.4 before approval: Phase 3's centralized booster was NEVER SAVED, so stage 4.4 is a train plus an evaluate.** `train_baseline.csv` records it written to `/kaggle/working/models/xgboost_centralized_L48_s0`, but §5g runs `train` and `evaluate` in **one session** and its what-to-send-back list asks for the reports and CSVs and **not the models**; the GNN sections ask for their output to be saved and §5g never does; nothing downstream consumed it (`compare-models` reads two outcomes CSVs and no model, session A trains its own 96 *isolated* boosters); no booster is committed; and the dev chain retrains it. So it only ever existed inside a run, and §5m's *"attach the Phase 3 training output"* assumed an output nothing asked anyone to create | **The runtime barely moves and the standing of the comparator does.** The train leg is **measured** at 35.7 + 114.0 + 234.5 s = **6.4 min** on the full data, so F is ~15 min to ~1 h against the ~2 h allowed; the new constraint is **15,907 MB** of peak memory in the matrix build, the largest single step in the session. But the comparator is now a **refit**, not Phase 3's object, so the reproduction check becomes a **gate**: it is the only evidence that 0.696 / 0.780 is this run's number too. Two of the three explanations for a mismatch are pre-excluded - the tau cannot move (superset grid, falling validation curve) and the code cannot have drifted (`xgb_baseline.py`, `windows.py` and `features.py` are hashed) - leaving non-determinism in the refit, which is a finding and not a thing to tune | §[4.4](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15); `train_baseline.md`'s timing table; `verify_phase4_crosscheck.py` section `centralized_proposal` |
 | 2026-12-01 | **A DEFECT in the retrain path, found while establishing the above and NOT fixed in the same step: the runner prints that the report records a retrain, and the report does not.** `centralized.run()` returns no retrain flag, `phase4_centralized.{json,md}` carry none, and `centralized.as_model` hardcodes `training={"source": "phase 3 centralized booster, not retrained"}` - false in every row on the path 4.4 now has to take. `run_phase4_chain.py`'s `centralized_retrained_here: True` is a hardcoded literal in a different script, not a report of the fact | **The third instance of the 2026-11-30 pattern**, *an intention written as a fact*: the print claims what nothing made true. Left unfixed deliberately - 4.4 was asked for as a proposal, and this is a code change - but it is a **prerequisite for F**, not a tidy-up: a run whose rows read *"not retrained"* reports a comparator it did not use. Safe to make when approved: `federation/centralized.py` is not among `D2b2`'s 17 hashed files and D2 never calls it | `federation/centralized.py:174`; `kaggle_runner.py` `command_evaluate_centralized`; §[4.4](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15) |
 | 2026-12-01 | **PROPOSED, NOT RUN: stage 4.4's full-data run, with its outcomes pre-registered.** One detection run at model seed 0 replicated over the twelve cells, **1,008 rows**, **no training** if Phase 3's booster is attached, **~1 h** in one session `4-4-f-centralized`. The booster is **cited**; only the measurement is re-run, for four reasons that are all about shape rather than about the model - Phase 3's rows are keyed by model seed so `paired` has nothing to join on, the primary point `total_10` exists per subset **nowhere** in the Phase 3 record (its budget table has no `test_subset` column), the columns the floor and the pairing need are absent, and citing the number would make the reproduction check compare the record with itself | The difference is taken from each arm's **union** and never from the per-institution mean, which is the average of a part; it is paired per cell with **n_pairs = 1**, and the centralized side carries **no variation** (`n_independent_runs` 1), so all the spread is the union's. Expected **+0.22 to +0.42** relative recall at `total_10` - 5.5-10.5x the two-campaign floor - from 0.72 against the union's measured 0.30-0.50. **'Fragmentation is free' is declared in advance** as a real outcome, because the union under-spends its 10-a-day budget at 1.7-4.0 where centralized spends 7.58. The reproduction check's benign explanation is **pre-excluded**: Phase 4's grid is a superset of Phase 3's and the validation curve falls from its 0.99 peak, so a wider search cannot move the tau | §[4.4](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15); `verify_phase4_crosscheck.py` section `centralized_proposal` |
@@ -5739,22 +5741,33 @@ and the measurement is re-run.** The first version of this section said "the
 booster is cited; the measurement is re-run", which was true only of the path
 where Phase 3's output exists.
 
-> **A DEFECT that must be fixed before F runs, found 2026-12-01 while
-> establishing the above.** On the `--retrain` path the runner prints *"This
-> is a retrain and the report says so"* — and **the report does not say so**.
-> `centralized.run()` returns no retrain flag; `phase4_centralized.json` and
-> `.md` carry none; and `centralized.as_model` hardcodes
+> **A DEFECT found 2026-12-01 while establishing the above, and FIXED the
+> same day.** On the `--retrain` path the runner printed *"This is a retrain
+> and the report says so"* — and **the report did not say so**.
+> `centralized.run()` returned no retrain flag; `phase4_centralized.json` and
+> `.md` carried none; and `centralized.as_model` hardcoded
 > `training={"source": "phase 3 centralized booster, not retrained"}`, which
 > on this path is **false in every row**. The dev chain's
-> `centralized_retrained_here: True` is a hardcoded literal in
-> `run_phase4_chain.py`, not a report of what happened. This is the **third
-> instance** of the pattern logged on 2026-11-30 — *an intention written as a
-> fact* — and it is in the one path 4.4 now has to take. The fix is small:
-> thread the provenance through `as_model` / `evaluate_once` / `run` and put
-> a `retrained` field in the report. It is safe to make now:
-> `federation/centralized.py` is **not** among `D2b2`'s 17 hashed files, and
-> D2 does not call it — `compare-conditions` imports it only for the
-> condition's name.
+> `centralized_retrained_here: True` was a hardcoded literal in
+> `run_phase4_chain.py`, not a report of what happened. The **third instance**
+> of the pattern logged on 2026-11-30 — *an intention written as a fact* — and
+> the **first to be caught before it reached a published file**, since no
+> centralized artifact is committed yet.
+>
+> **What the fix is.** `retrained` is now a **keyword-only argument with no
+> default** on `as_model` and on `run`, so a caller cannot assert a provenance
+> by saying nothing — a default would reintroduce the defect exactly.
+> `centralized.BOOSTER_SOURCES` holds the two sentences, one per case; every
+> row carries `training.source` **and** `training.retrained`; `run()` reports
+> `retrained`, `any_retrained` and `booster_sources` per model seed;
+> `booster_provenance()` takes a bool or a per-seed mapping and **raises on a
+> missing seed** rather than guessing, because the guess would be written into
+> every row of that seed's output as a fact. The runner prints the provenance
+> per seed and, on a retrain, says so in the report's own first paragraph; the
+> dev chain now derives its flag instead of asserting it. Four tests, and it
+> was safe to make now: `federation/centralized.py` is **not** among `D2b2`'s
+> 17 hashed files, and D2 does not call it — `compare-conditions` imports it
+> only for the condition's name.
 
 ##### 2. What is frozen before the first fit, and what is selected
 
@@ -5783,6 +5796,17 @@ only** — by campaign-level F1 for `f1`, by the budget for the six budget
 points — which is the identical rule every other arm uses. No model-seed
 choice is made at run time: `model_seed_policy()` raises without an explicit
 name.
+
+**One thing F must record that Phase 3 did not: the thread count.**
+`XGBParams.booster_params()` never sets `nthread`, so XGBoost used however
+many threads the session had, and **nothing in the Phase 3 record says how
+many** — `train_baseline.{csv,json,md}` carry the hyperparameters, the
+xgboost version, the row counts, the memory peaks and the timings, and no
+core or thread count. The only `os.cpu_count()` in the project is in
+`gpu-check`, a different session on a GPU notebook, uncommitted. So F records
+`os.cpu_count()` and the realised thread count in its own report. That cannot
+pin the past — it stops the gap repeating, and it is why
+[§6](#6-pre-registered-outcomes)'s reproduction gate is set where it is.
 
 **A prediction about the selection, stated before the run.** The six extra
 Phase 4 taus are all above 0.9999, and Phase 3's committed validation curve
@@ -6022,26 +6046,56 @@ holds, and then no difference of any sign is reported until it is resolved:
 * **`total_B ≠ per_inst_B`** for any budget at `k = 1`. Then
   `operating_points(1)` is not the `K = 1` case and D4's requirement is not
   met by construction after all;
-* **the reproduction check fails — and since 2026-12-01 this is a GATE, not
-  a report.** Measured `f1` / test / `all` recall more than 5e-3 from
-  **0.6964285714**, or the ceiling more than 5e-4 from **0.8928571**. It is a
-  gate because the booster is now a **refit**: the check is the only evidence
+* **the reproduction check fails at TWO CAMPAIGNS or more** — measured `f1`
+  / test / `all` recall **0.0357 or further** from **0.6964285714**, or the
+  ceiling more than **5e-4** from **0.8928571**. It is a gate rather than a
+  report because the booster is a **refit**: the check is the only evidence
   that the comparator is Phase 3's comparator rather than something that
-  merely resembles it. Two of the three explanations for a mismatch are
+  resembles it.
+
+  **Why the gate is two campaigns and not 5e-3, revised 2026-12-01 before
+  approval.** Two of the three explanations for a mismatch are
   **pre-excluded**: the tau cannot move, because Phase 4's grid is a superset
   of Phase 3's and this booster's validation F1 falls monotonically above
   0.99; and the code cannot have drifted, because `models/xgb_baseline.py`,
   `windows.py` and `features.py` are hashed compute-path files pinned to D1's
-  clone. What is left is **non-determinism in the refit itself** — XGBoost's
-  multi-threaded histogram build need not sum in the same order on a
-  different thread count — and that is a finding to report, not a thing to
-  tune away. The check **has already failed once**, on the 1% sample — 0.8036
-  at tau 0.8 against 0.6964 — for reasons the full data does not share, a
-  3.3% positive rate and a thinned background;
+  clone. The third — **non-determinism in the refit**, XGBoost's
+  multi-threaded histogram build not summing in the same order on a different
+  thread count — **cannot be pre-excluded, because no record of Phase 3's
+  thread count exists** ([§2](#2-what-is-frozen-before-the-first-fit-and-what-is-selected)).
+  And 5e-3 sits **below one campaign**: campaign recall moves in steps of
+  1/56 = **0.0179**, so a 5e-3 gate could only ever fire on a one-campaign
+  move — which is precisely the smallest thing the mechanism we cannot rule
+  out would produce. A gate whose only reachable trigger is the explanation it
+  cannot exclude is not a gate.
+
+  So the gate is the **phase's own frozen floor**:
+  [two campaigns](#4a-what-the-00357-floor-is-and-what-it-is-not), the same
+  quantity every other Phase 4 difference is judged by, rather than a number
+  invented for this check. **A deviation under two campaigns is REPORTED, not
+  attributed**: it is below the resolution the whole phase decides at, and its
+  cause cannot be separated between the refit's unrecorded thread count and
+  anything else. It also cannot change a conclusion — one campaign is 0.0179
+  raw and about 0.02 relative, against an expected effect of **+0.22 to
+  +0.42**, so it is **5 to 10%** of the thing being measured.
+
+  **The ceiling half of the check stays strict at 5e-4**, because the ceiling
+  is a deterministic set operation over the oracle's edges: no fitting, no
+  threads, no float reduction order. If the ceiling moves, something real
+  moved.
+
+  Two things this does *not* license. Setting `nthread=1` would make a refit
+  deterministic but would **not** make it match Phase 3's all-thread fit, so
+  it buys reproducibility forward and nothing backward. And the check **has
+  already failed once**, on the 1% sample — 0.8036 at tau 0.8 against 0.6964,
+  far beyond two campaigns — for reasons the full data does not share: a 3.3%
+  positive rate and a thinned background;
 * **the report does not state that the booster was retrained.** With Phase
-  3's output gone, every row's provenance has to say what it is. §1 names the
-  defect; a run whose rows still read *"not retrained"* is reporting a
-  comparator it did not use;
+  3's output gone, every row's provenance has to say what it is. The defect
+  that made this possible was **fixed on 2026-12-01** ([§1](#1-what-centralized-means-here-and-why-the-measurement-is-re-run-rather-than-cited)),
+  so this stop now guards against a regression rather than a known fault: a
+  run whose rows read *"not retrained"*, or a report with no `retrained`
+  field, is reporting a comparator it did not use;
 * **the selected `f1` tau lands at a grid edge**, 0.05 or 0.9999999. Then the
   comparator is itself an edge artifact and the 2026-11-16 policy applies to
   it before it is differenced from anything;
@@ -8439,6 +8493,54 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-01 (the reproduction gate moves to the floor, and the retrain
+  provenance is fixed)** — both before approval, and the first is a narrowing
+  of a claim rather than a loosening of a standard.
+
+  **The gate.** The question asked first was whether Phase 3's thread count
+  could be pinned, which would justify the strict 5e-3 gate. **It cannot**:
+  `XGBParams.booster_params()` never sets `nthread`, so XGBoost used whatever
+  the session had, and `train_baseline.{csv,json,md}` record the
+  hyperparameters, the xgboost version, the row counts, the memory peaks and
+  the timings — and **no core or thread count**. The only `os.cpu_count()` in
+  the project is in `gpu-check`, a different session on a GPU notebook, and
+  uncommitted. So the third explanation for a reproduction mismatch is named
+  as **unattributable** rather than pre-excluded.
+
+  And 5e-3 was indefensible for a second reason: campaign recall moves in
+  steps of **1/56 = 0.0179**, so a 5e-3 gate could only ever fire on a
+  **one-campaign** move — exactly the smallest thing the unexcluded mechanism
+  produces. The gate is now the **phase's own frozen floor, 0.0357 — two
+  campaigns** — the same quantity every other Phase 4 difference is judged by,
+  and a deviation under it is **reported, not attributed**. It cannot change a
+  conclusion either: one campaign is ~0.02 relative against an expected effect
+  of +0.22 to +0.42, **5–10%** of it. The ceiling half of the check **stays
+  strict at 5e-4**, because the ceiling is a deterministic set operation —
+  no fit, no threads, no reduction order. F also records `os.cpu_count()` and
+  its realised thread count, which cannot pin the past but stops the gap
+  repeating.
+
+  **The provenance.** `retrained` is now **keyword-only with no default** on
+  `centralized.as_model` and `centralized.run` — a default would have
+  reintroduced the defect exactly, since the old hardcoded *"not retrained"*
+  was a caller saying nothing and a row claiming something.
+  `BOOSTER_SOURCES` holds one sentence per case; every row carries
+  `training.source` and `training.retrained`; `run()` reports `retrained`,
+  `any_retrained` and `booster_sources` per model seed;
+  `booster_provenance()` takes a bool or a per-seed mapping and **raises on a
+  missing seed**, because a guess would be written into every row of that
+  seed's output as a fact. The runner prints the provenance per seed and a
+  retrain says so in the report's first paragraph; the dev chain now derives
+  its flag instead of asserting it.
+
+  **This is the third instance of *an intention written as a fact* and the
+  first fixed before publication** — no centralized artifact is committed, so
+  nothing published was ever wrong, which is the one circumstance in which
+  this pattern is cheap to close. Four tests, two of them structural: they
+  assert the parameter is keyword-only **with no default**, because that is
+  the property rather than the string. Backend **508 passed, 25 skipped**;
+  cross-check **512 passed, 0 failed, 0 skipped**.
 
 - **2026-12-01 (4.4 is a train plus an evaluate: the Phase 3 booster was
   never saved)** — asked before approving the proposal, and the repository

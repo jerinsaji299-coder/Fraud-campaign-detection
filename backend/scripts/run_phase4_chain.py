@@ -209,6 +209,10 @@ def main() -> int:
     central = centralized_mod.run(
         result, boosters, policy, targets=args.targets, seeds=args.seeds,
         lookback_h=lookback, splits=splits, progress=_say,
+        # This script has no Phase 3 models to load, so every booster above
+        # was fit a dozen lines up. The flag is passed explicitly because
+        # `run` has no default for it.
+        retrained=True,
     )
     timings.append({"step": "evaluate centralized",
                     "seconds": round(time.perf_counter() - t0, 1)})
@@ -267,7 +271,11 @@ def main() -> int:
             "conditions": conditions,
             "centralized_policy": policy,
             "centralized_model_seeds": list(model_seeds),
-            "centralized_retrained_here": True,
+            # Derived from the run rather than asserted: this script has
+            # no Phase 3 models to load, so it is always True here - but a
+            # hardcoded literal is a claim, not a report, and claims of this
+            # shape are what the 2026-12-01 provenance fix was about.
+            "centralized_retrained_here": bool(central["any_retrained"]),
         },
         "DEVELOPMENT_ONLY": (
             "1% sample. The positive rate is ~3.3% against the full data's "

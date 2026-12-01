@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 510 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 512 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -500,7 +500,7 @@ inherited from the visibility assignment rather than introduced by score
 averaging — which is also why it cannot bias a 4.2 - 4.1 difference: the two
 arms' panel denominators agree row for row.
 
-## 5g. `centralized_proposal` — stage 4.4's run, before it is run (added 2026-12-01, 48 checks)
+## 5g. `centralized_proposal` — stage 4.4's run, before it is run (added 2026-12-01, 50 checks)
 
 Source: Phase 3's committed centralized record — `evaluate_baseline.csv`, its
 budget table and its validation tau curve — plus 4.1's committed union rows
@@ -548,14 +548,22 @@ and the middle one is pinned for an unusual reason: what matters is what the
 list does *not* contain, so the check holds the list's wording still, and
 adding the models to it later cannot happen silently.
 
-Eight of the 48 are **prose** checks, because a pre-registration is a form of
-words before it is a number: that the booster is cited while the measurement
-is re-run, that the difference is taken from the **union** and never from the
-per-institution mean, that the centralized side carries **no variation**, that
-*"fragmentation is free"* is declared in advance rather than retrofitted, and
-that the benign explanation for a failed reproduction check is **pre-excluded**
-from a committed file. A check that can fail for an innocent reason is not a
-check, which is why the innocent reason is ruled out first.
+Ten of the 50 are **prose** checks, because a pre-registration is a form of
+words before it is a number: what is cited and what is refit; that the
+difference is taken from the **union** and never from the per-institution
+mean; that the centralized side carries **no variation**; that
+*"fragmentation is free"* is declared in advance rather than retrofitted;
+that the proposal was **revised to a train plus an evaluate** and why; that
+the provenance defect it found was **fixed**, and that this was the first of
+the three caught before publication; that the reproduction gate is **two
+campaigns** rather than a sub-campaign tolerance; and that the thread count
+**cannot be pre-excluded** because nothing recorded it.
+
+A check that can fail for an innocent reason is not a check — which is why
+two of the three innocent reasons are ruled out from committed files, and the
+third, having no record to rule it out with, moved the gate instead: 5e-3 sat
+below one campaign of 1/56, so it could only ever have fired on the smallest
+move the unexcluded mechanism produces.
 
 ## 6. Nothing is skipped — closed 2026-11-28
 

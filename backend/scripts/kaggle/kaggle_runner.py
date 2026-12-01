@@ -6660,11 +6660,13 @@ def command_evaluate_centralized(args: argparse.Namespace) -> int:
         result = pipeline.build(Path(args.config))
 
     boosters = {}
+    retrained: dict[int, bool] = {}
     for model_seed in model_seeds:
         directory = _model_dir(args, "xgboost_centralized", lookback, model_seed)
         if directory.exists() and (directory / "xgb_model.json").exists():
             with step(f"load centralized L{lookback} s{model_seed}"):
                 boosters[model_seed] = xgb_baseline.TrainedBaseline.load(directory)
+            retrained[model_seed] = False
             print(f"  loaded {directory}")
             continue
         if not args.retrain:
@@ -6682,12 +6684,25 @@ def command_evaluate_centralized(args: argparse.Namespace) -> int:
                 variant="xgboost_centralized",
             )
         boosters[model_seed].save(directory)
+        retrained[model_seed] = True
 
     with step("evaluate centralized"):
         central = centralized_mod.run(
             result, boosters, policy, targets=targets, seeds=seeds,
             lookback_h=lookback, splits=tuple(splits),
             progress=lambda line: print(line, flush=True),
+            retrained=retrained,
+        )
+    for model_seed in sorted(central["retrained"]):
+        print(f"  provenance, model seed {model_seed}: "
+              f"{central['booster_sources'][model_seed]}")
+    if central["any_retrained"]:
+        print(
+            "  THIS REPORT IS A RETRAIN's. Phase 3's booster was not "
+            "available, so the comparator was refit here from the same "
+            "configuration and seed. Every row says so, and the "
+            "reproduction check below is what decides whether the refit "
+            "reproduces Phase 3's number."
         )
 
     written = []
@@ -6710,6 +6725,19 @@ def command_evaluate_centralized(args: argparse.Namespace) -> int:
             "",
             f"Model-seed policy **{policy}** -> model seed(s) "
             f"{list(model_seeds)}.",
+            "",
+            ("**THIS IS A RETRAIN.** Phase 3's centralized booster was not "
+             "available, so it was refit here from the same configuration "
+             "and model seed. The reproduction check below is what decides "
+             "whether the refit reproduces Phase 3's number; a deviation "
+             "under two campaigns cannot be attributed, because no record "
+             "of Phase 3's thread count exists."
+             if central["any_retrained"] else
+             "**Phase 3's booster was loaded, not retrained.**"),
+            "",
+            "```json",
+            json.dumps(central["booster_sources"], indent=2, default=str),
+            "```",
             "",
             "**Phase 4 studies fragmentation, not model seed.** Every",
             "federated booster is model seed 0, so the comparator must be",
