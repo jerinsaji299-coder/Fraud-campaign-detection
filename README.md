@@ -5308,6 +5308,16 @@ a property of the visibility assignment that D1 inherits, not anything 4.2
 did. The `f1` point is separately over seven in the same two cells, 12 of 36
 rows, in both arms.
 
+**The Kaggle rows have names, recorded 2026-12-01.** The notebooks are
+`4-1-a-train-isolated` (session A, the 96 boosters),
+`4-2-d1-fedavg-t100-t075` (D1) and `4-2-d2-fedavg-t050-t025` (D2), and the
+dataset row is `ealtman2019 IBM Transactions for Anti Money Laundering`. So
+D2 ticks three rows — the dataset, `4-1-a-train-isolated` and
+`4-2-d1-fedavg-t100-t075` — and nothing else: the 4.1 arm is copied from the
+**clone's** `docs/reference/`, not from an attached input. They are recorded
+because until now the run sheet described what each row must *contain*, which
+is a slower and less certain way to tick a box than naming it.
+
 **D2 has not been run.** D1 is
 [`scripts/kaggle/run_on_kaggle.md` §5o](backend/scripts/kaggle/run_on_kaggle.md).
 CPU, internet on, commit mode, inputs = the IBM dataset plus session A's
@@ -8029,6 +8039,21 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-01 (the Kaggle input rows get their titles, and `5p`'s order line
+  gets its twelfth cell)** — the run sheet described what each attachable
+  output must contain; it now names it. `4-1-a-train-isolated`,
+  `4-2-d1-fedavg-t100-t075` and the `ealtman2019 IBM Transactions for Anti
+  Money Laundering` dataset are the three rows D2 ticks, recorded in
+  §5p as a table beside what each must still contain — the contents are kept
+  as the check, not replaced by the name — and `4-2-d2-fedavg-t050-t025` is
+  recorded as D2's own notebook. §5o gains D1's title for the same reason.
+
+  **Corrected in the same step:** §5p's order line read
+  `a, b, b2, c, d, d2, e, f, g, h, i` while the section has always carried
+  **twelve** cells, `j` being the archive. The line now ends at `j` and says
+  so. The README's own enumeration was already right, which is how the slip
+  survived.
 
 - **2026-11-30 (D2's cells are committed files, not pasted text)** — `c`,
   `d`, `d2`, `e`, `f`, `g`, `h` and `i` moved into

@@ -3127,10 +3127,11 @@ scratch and must not see a staged 4.1 cell.
 
 | Setting | Value |
 |---|---|
+| Notebook title | **`4-2-d1-fedavg-t100-t075`** (recorded 2026-12-01, after it ran) |
 | Accelerator | **None (CPU)**. XGBoost inference only; no GPU quota is spent |
 | Internet | **ON** — `git clone` and `pip install` need it |
 | Mode | **Save & Run All (Commit)**, so `/kaggle/working` persists and the exit code lands in the log |
-| Inputs | the IBM AML dataset; **session A's output** (`models/isolated`, 96 cells) |
+| Inputs | `ealtman2019 IBM Transactions for Anti Money Laundering`; **`4-1-a-train-isolated`** (session A's output: `models/isolated`, 96 cells) |
 | Cells evaluated | `t100_s0`, `t100_s1`, `t100_s2`, `t075_s0`, `t075_s1`, `t075_s2` |
 | Runtime, MEASURED | **6.39 h** of cells - 3,777.5 to 3,884.7 s each, 63.0-64.7 min - plus the pre-flight. The planned 4.2-5.1 h came from the 1% sample's `fedavg / isolated` ratio of 1.03-1.12; the full-data ratio is **1.302-1.528**, so the fast path cost what the FALLBACK column had been budgeted for |
 | Expected exit code | **3**, and the reason is pre-registered below |
@@ -3636,12 +3637,23 @@ eight institutions in every mean.
 required, not optional: D2 assembles the report over all twelve, so without
 them it would publish six.
 
+**The three rows to tick, by the title they carry in the UI** - recorded 2026-12-01 so a session names rows instead of describing their contents:
+
+| Add Input row | What it is | What it must contain |
+|---|---|---|
+| `ealtman2019 IBM Transactions for Anti Money Laundering` | the dataset | `HI-Small_Trans.csv` and `HI-Small_Patterns.txt` under the path `configs/kaggle.yaml` names |
+| **`4-1-a-train-isolated`** | session A's output | `models/isolated/` with **96** cell directories, each holding `xgb_model.json`, `feature_spec.json`, `model_meta.json` |
+| **`4-2-d1-fedavg-t100-t075`** | session D1's output | `evaluate_fedavg_cells/` with **42** CSVs (6 cells x 7 suffixes), plus `evaluate_fedavg.{md,json}` and the seven `phase4_fedavg_*.csv` |
+
+**Nothing else is ticked.** B's, C1's, C2's and C3's outputs stay off: the 4.1 arm is copied from the **clone's** `docs/reference/` by `c`, not from an attached input, so an extra 4.1 row could only confuse the booster search `c` runs.
+
 | Setting | Value |
 |---|---|
+| Notebook title | **`4-2-d2-fedavg-t050-t025`** |
 | Accelerator | **None (CPU)**. XGBoost inference only; no GPU quota is spent |
 | Internet | **ON** — `git clone` and `pip install` need it |
 | Mode | **Save & Run All (Commit)** |
-| Inputs | the IBM AML dataset; **A's output** (`models/isolated`, 96 cells); **D1's output** (`evaluate_fedavg_cells/`, six cells) |
+| Inputs | `ealtman2019 IBM Transactions for Anti Money Laundering`; **`4-1-a-train-isolated`** (`models/isolated`, 96 cells); **`4-2-d1-fedavg-t100-t075`** (`evaluate_fedavg_cells/`, six cells) |
 | Cells evaluated here | `t050_s0`, `t050_s1`, `t050_s2`, `t025_s0`, `t025_s1`, `t025_s2` |
 | Cells reloaded | D1's six at targets 1.0 and 0.75 |
 | Expected runtime | **5.6-6.5 h** of evaluation, re-derived from D1's own full-data numbers rather than the 1% sample - 4.1's eval sums for these six cells (14,448.6 s) x the measured 1.302-1.528 x the measured wall/eval 1.0636. D1's per-cell wall x6 gives 6.30-6.47 h as a direct cross-check, since fedavg's per-cell cost varied only +/-1.5% across D1's two targets. Plus ~5 min of pre-flight and ~5-10 min for assembly and the comparison: **6.1-7.0 h, with 5.0-6.4 h of margin on 12** |
@@ -3649,11 +3661,13 @@ them it would publish six.
 | Writes | `evaluate_fedavg.{md,json}`, `phase4_fedavg_*.csv` over all twelve cells, and `phase4_compare.{csv,json,md}` + `phase4_compare_headline.csv` |
 | Training | **none** |
 
-**Order: `a`, `b`, `b2`, `c`, `d`, `d2`, `e`, `f`, `g`, `h`, `i`.** Same shape
-as D1, with one addition that comes first among the assertions and one at the
-end: `b2` now asserts the **compute path is byte-identical to D1's clone**,
-and `h` runs the comparison. There are still **no mutations** of a staged
-cell.
+**Order: `a`, `b`, `b2`, `c`, `d`, `d2`, `e`, `f`, `g`, `h`, `i`, `j` -
+twelve cells.** Same shape as D1, with one addition that comes first among
+the assertions and one at the end: `b2` now asserts the **compute path is
+byte-identical to D1's clone**, and `h` runs the comparison. `j` is the
+archive, as D1's `h` was. There are still **no mutations** of a staged cell.
+(Corrected 2026-12-01: this line ended at `i` and the section has always had
+twelve cells.)
 
 **Eight of these twelve cells are committed files, as of 2026-11-30.** `c`,
 `d`, `d2`, `e`, `f`, `g`, `h` and `i` live in
