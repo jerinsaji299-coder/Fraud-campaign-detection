@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 512 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 578 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -564,6 +564,86 @@ two of the three innocent reasons are ruled out from committed files, and the
 third, having no record to rule it out with, moved the gate instead: 5e-3 sat
 below one campaign of 1/56, so it could only ever have fired on the smallest
 move the unexcluded mechanism produces.
+
+## 5h. `twelve_cell_fedavg` — stage 4.2's report (added 2026-12-04, 31 checks)
+
+Source: **`docs/reference/phase4_fedavg*`**, the nine artifacts session D2
+filed, read against 4.1's committed files where a figure is a comparison.
+**No 4.2 − 4.1 difference in a metric is computed here** — that is §5i's job.
+This section is the soundness that has to hold before any difference may be
+read.
+
+| Figure | Claimed | Source row |
+|---|---|---|
+| cells, targets, seeds | **12**; 1.0, 0.75, 0.50, 0.25; 0,1,2 | `phase4_fedavg.json` |
+| cells reloaded from D1 / evaluated by D2 | **6** and **6** | the same, `reloaded_from` against `seconds` |
+| rows per file | institutions **96**, ceilings **1,152**, taus **672**, summary **8,064**, pooled **504**, union **1,008**, outcomes **119,132** | the seven CSVs |
+| boosters retrained | **0.0 s** | `_institutions.csv` — session A's 96 are reused |
+| lowest selected tau over 96 institution-cells, and cells below 0.4 | **0.4** and **0** | `_institutions.csv` — 4.1 chose 0.1 and 0.05 in two cells |
+| grid-edge taus, and which cells | **2**: `t100_s0`/0 and `t100_s2`/2 | `tau_at_grid_edge` — both arrive by **reload**; D2's own six contributed none |
+| undefined f1 points, and gaps in `f1_best_value` | the same two, and **0** | `_taus.csv` |
+| ceiling rows pairing 1:1 with 4.1's, and how many moved | **1,152** and **0** | the merge on (target, seed, institution, split, subset) |
+| D1's summary rows, how many pair into the twelve, and columns that changed | **4,032**, **4,032**, **none** | against `phase4_fedavg_d1_summary.csv` |
+| degenerate curves at target 1.0, per seed | **1 / 1 / 2** against 4.1's **2 / 1 / 2** | both institutions files |
+| degenerate curves at every other target | **0** | `_institutions.csv` |
+| budget rows of raw recall not over eight institutions | **0** of 216 | `_pooled.csv` |
+| budget rows of relative recall over seven, and where | **12**, `t100_s0` and `t100_s2`, **val only** | the same file |
+
+The superset row is why D1's session-scoped files are **superseded rather
+than merely older**: its 4,032 rows pair 1:1 into the twelve-cell report and
+**no column differs anywhere** — cleaner than 4.1's equivalent check, which
+found a 1-ULP `duration_h` drift on its reload path.
+
+One thing recorded here that this section **cannot** re-derive: the
+`phase4_isolated_{summary,union}.csv` that came back inside D2's archive were
+**byte-identical** to the committed ones, so the comparison ran against
+exactly the published 4.1 arm. That was checked at filing time and the
+duplicate was then deleted rather than committed, so the measurement lives in
+the Decision log and not in a check.
+
+## 5i. `comparison` — the 4.2 − 4.1 difference (added 2026-12-04, 35 checks)
+
+Source: **`docs/reference/phase4_compare.*`**. The first and only place a
+difference between the arms exists. This section covers what the comparison
+**is**; the verdict read off it is quoted only once these checks cover it.
+
+| Figure | Claimed | Source row |
+|---|---|---|
+| arms present, and the centralized arm | `fedavg`, `isolated`; **absent** | `conditions_present`, `centralized_present` |
+| contrasts skipped, and computed | **5** skipped; **`fedavg - isolated`** alone | `skipped`; the CSV's `contrast` |
+| per-institution: grid, compared, dropped | **8,064**, **8,040**, **0** | `provenance` — pre-registered 2026-11-28 and met exactly |
+| union: grid, compared, dropped | **1,008**, **1,008**, **0** | the same |
+| denominator disagreement, both units, both columns | **0.0** | `denominator_disagreement` |
+| ceiling cells per arm, and max disagreement | **1,152 / 1,152**, **0.0** | `checks.ceilings_agree_across_conditions` |
+| columns agreement was checked on | `n_campaigns`, `oracle_recall` | the same — `n_campaigns` was added 2026-11-30 |
+| comparison rows, and per unit and metric | **3,864**; **1,008** raw and **924** relative in each unit | the CSV |
+| headline rows | **48** — 2 points x 2 units x 12 cells | `phase4_compare_headline.csv` |
+| `floor_campaigns` | **2** | the JSON |
+| UNDECIDABLE rows, raw and relative | **168** and **0**, on `stress/fully_observed` | `floor_decision_counts` |
+| below_floor + at_or_above_floor, both metrics | equals **decidable**, not `rows` | the same |
+| rows with no floor verdict, counted off the CSV | **168** | `below_resolution_floor` nulls |
+| smallest and largest raw floor; largest relative floor | **0.0263**, **1.0**; **1.2083** | `resolution_floor_observed` |
+
+**The 168 is a pre-registration met.** It was derived on 2026-11-30 — 84
+per-institution groups and 84 union rows, all on the one slice holding two
+campaigns, and 0 for the relative metric because that slice has no relative
+rows — **before the comparison existed**. It came back exactly.
+
+**Verified by reinstating seven bugs, in the DATA rather than in the code.**
+These sections read committed artifacts, so editing the code proves nothing
+about them: each case copies `docs/reference`, perturbs one thing, points
+`REFERENCE` at the copy and runs the one section. Every one was caught, by
+the check meant to catch it:
+
+| Reinstated | Caught by |
+|---|---|
+| a ceiling moved between the arms | *ceiling rows where anything moved* |
+| the reload changed one of D1's rows | *columns where D1's rows changed on the reload path* |
+| a tau at the grid floor came back | *lowest selected tau* and *cells with a tau below 0.4* |
+| the two excluded cells were paired anyway (8,064) | *per_institution: pairs compared* |
+| an undecidable row was given a verdict | *rows with a floor verdict of neither kind* |
+| the zero-ceiling slice produced relative rows | *comparison rows*, both *relative-recall difference rows*, and the verdict count |
+| a denominator disagreed between the arms | the `n_campaigns` disagreement check, both units |
 
 ## 6. Nothing is skipped — closed 2026-11-28
 

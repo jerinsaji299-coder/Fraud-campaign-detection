@@ -477,6 +477,76 @@ D2's margin on the 12 h limit, lowest
 the fallback INDICATION, six cells at the sample's ~1.45x
 C3's own three cells, summed seconds
 
+## twelve_cell_fedavg
+4.2 cells in the report
+4.2 targets
+4.2 seeds
+cells RELOADED from D1 rather than re-run
+cells D2 evaluated itself
+4.2 institutions rows
+4.2 ceilings rows
+4.2 taus rows
+4.2 summary rows
+4.2 pooled rows
+4.2 union rows
+4.2 outcomes rows
+4.2 boosters retrained
+4.2's lowest selected tau, over 96 institution-cells
+4.2 institution-cells with a tau below 0.4
+4.2 grid-edge taus, all twelve cells
+and which cells they are
+4.2 f1 rows
+4.2 undefined f1 points
+4.2 institution-cells with no f1_best_value
+4.2 ceiling rows that pair 1:1 with 4.1's
+4.2 ceiling rows where anything moved
+D1's summary rows
+D1's rows that pair 1:1 into the twelve-cell report
+columns where D1's rows changed on the reload path
+4.2 degenerate curves at target 1.0, per seed
+4.1's, for the same cells
+4.2 degenerate curves at every OTHER target
+4.2 budget rows of raw recall NOT over all eight institutions
+4.2 budget rows of RELATIVE recall over seven
+and which cells and split those are
+
+## comparison
+arms present in the comparison
+the centralized arm
+contrasts listed as skipped
+contrasts actually computed
+per_institution: cells in the grid
+per_institution: pairs compared
+per_institution: pairs dropped as undefined on one side
+per_institution: n_campaigns disagreement between the arms
+per_institution: oracle_recall disagreement between the arms
+union: cells in the grid
+union: pairs compared
+union: pairs dropped as undefined on one side
+union: n_campaigns disagreement between the arms
+union: oracle_recall disagreement between the arms
+ceiling cells checked per arm
+max ceiling disagreement across the arms
+columns that agreement was checked on
+comparison rows
+per_institution: raw-recall difference rows
+per_institution: relative-recall difference rows
+union: raw-recall difference rows
+union: relative-recall difference rows
+headline rows
+floor_campaigns in the report
+UNDECIDABLE rows, raw recall
+and which slice they are
+UNDECIDABLE rows, relative recall
+campaign_recall: below_floor + at_or_above_floor equals DECIDABLE
+campaign_recall: rows carrying a floor
+recall_relative_to_ceiling: below_floor + at_or_above_floor equals DECIDABLE
+recall_relative_to_ceiling: rows carrying a floor
+rows with a floor verdict of neither kind
+the smallest floor in the report
+the largest raw floor
+the largest RELATIVE floor
+
 ## centralized_proposal
 the centralized F1 point's chosen tau
 what the centralized F1 point COSTS, per day

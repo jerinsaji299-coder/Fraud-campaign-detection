@@ -1768,6 +1768,353 @@ def centralized_proposal(checker: Checker) -> None:
         "hash pin - leaving only non-determinism in the refit")
 
 
+def twelve_cell_fedavg(checker: Checker) -> None:
+    """Stage 4.2's twelve-cell report, re-derived from the filed artifacts.
+
+    Session D2 assembled it on 2026-12-04 from its own six cells and D1's six
+    reloaded. Everything here reads `docs/reference/phase4_fedavg.*` and, for
+    the comparisons, 4.1's committed files beside them. **No 4.2 - 4.1
+    difference in a metric is computed here** - that is the `comparison`
+    section's job, and this one is the soundness that has to hold before any
+    difference may be read.
+    """
+    stem = "phase4_fedavg"
+    source = f"docs/reference/{stem}_*"
+    report_path = REFERENCE / f"{stem}.json"
+    if not report_path.exists():
+        checker.skip("stage 4.2's twelve-cell report", "all", source,
+                     "file missing")
+        return
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    how = "the twelve-cell report's own JSON"
+
+    # --- scope, and which half of it was reloaded ------------------------
+    checker.check("4.2 cells in the report", 12, len(report["cells"]), source,
+                  how)
+    checker.check(
+        "4.2 targets", [1.0, 0.75, 0.5, 0.25], report["targets"], source,
+        "the frozen grid; a missing target would make the report six cells "
+        "calling itself twelve")
+    checker.check("4.2 seeds", [0, 1, 2], report["seeds"], source, how)
+    checker.check(
+        "cells RELOADED from D1 rather than re-run", 6,
+        len([c for c in report["cells"] if "reloaded_from" in c]), source,
+        "targets 1.0 and 0.75; re-running them would have produced the same "
+        "numbers by construction and claimed twelve measurements")
+    checker.check(
+        "cells D2 evaluated itself", 6,
+        len([c for c in report["cells"] if "seconds" in c]), source,
+        "targets 0.50 and 0.25")
+
+    # --- the row counts the report is made of ---------------------------
+    expected_rows = {
+        "institutions": 96, "ceilings": 1152, "taus": 672, "summary": 8064,
+        "pooled": 504, "union": 1008, "outcomes": 119132,
+    }
+    frames = {}
+    for name, claimed in expected_rows.items():
+        path = REFERENCE / f"{stem}_{name}.csv"
+        frames[name] = pd.read_csv(path) if path.exists() else None
+        checker.check(
+            f"4.2 {name} rows", claimed,
+            len(frames[name]) if frames[name] is not None else None,
+            f"docs/reference/{stem}_{name}.csv",
+            "96 institution-cells is 12 x 8; 672 is that x 7 points; 8,064 is "
+            "x 12 (split, subset) slices; 1,152 ceiling rows is 96 x 12; and "
+            "119,132 outcome rows is the same count 4.1 wrote, because the "
+            "campaigns are the same campaigns")
+
+    inst = frames["institutions"]
+    iso_inst = pd.read_csv(REFERENCE / "phase4_isolated_institutions.csv")
+    checker.check(
+        "4.2 boosters retrained", 0.0, float(inst.train_seconds.sum()), source,
+        "the condition reuses session A's 96; a non-zero sum would mean the "
+        "arm is not the one the stage specifies")
+
+    # --- the taus, over all twelve this time ----------------------------
+    checker.check(
+        "4.2's lowest selected tau, over 96 institution-cells", 0.4,
+        float(inst.tau_f1.min()), source,
+        "D1 measured this over 48; it holds over all 96, so the grid floor "
+        "0.05 and its second point 0.1 are never chosen anywhere in 4.2")
+    checker.check(
+        "4.2 institution-cells with a tau below 0.4", 0,
+        int((inst.tau_f1 < 0.4).sum()), source,
+        "4.1 chose 0.1 in one cell and 0.05 in another, which is the "
+        "pathology the f1 point carried there")
+
+    # --- the exclusion set, which must still be 4.1's two ---------------
+    edges = report["tau_at_grid_edge"]
+    checker.check("4.2 grid-edge taus, all twelve cells", 2, len(edges),
+                  source, how)
+    checker.check(
+        "and which cells they are", [(1.0, 0, 0), (1.0, 2, 2)],
+        sorted((e["visibility_target"], e["seed"], e["institution"])
+               for e in edges), source,
+        "4.1's own exclusion set, arriving here by RELOAD - both are in D1's "
+        "half, and D2's six cells contributed none")
+    taus = frames["taus"]
+    f1 = taus[taus.operating_point == "f1"]
+    undefined = f1[~f1.defined.astype(str).str.lower().eq("true")]
+    checker.check("4.2 f1 rows", 96, len(f1),
+                  f"docs/reference/{stem}_taus.csv", "one per institution-cell")
+    checker.check(
+        "4.2 undefined f1 points", ["t100_s0/0", "t100_s2/2"],
+        sorted("t%03d_s%d/%d" % (round(float(t) * 100), int(sd), int(i))
+               for t, sd, i in zip(undefined.visibility_target,
+                                   undefined.seed, undefined.institution)),
+        f"docs/reference/{stem}_taus.csv",
+        "reason (D) is oracle-driven, so it must be exactly 4.1's two")
+    checker.check(
+        "4.2 institution-cells with no f1_best_value", 0,
+        int(f1.f1_best_value.isna().sum()),
+        f"docs/reference/{stem}_taus.csv",
+        "the gap 4.1 had to backfill does not recur here")
+
+    # --- the ceilings: the precondition for every difference ------------
+    ceil = frames["ceilings"]
+    iso_ceil = pd.read_csv(REFERENCE / "phase4_isolated_ceilings.csv")
+    keys = ["visibility_target", "seed", "institution", "eval_split",
+            "test_subset"]
+    merged = ceil.merge(iso_ceil, on=keys, suffixes=("_f", "_i"))
+    checker.check(
+        "4.2 ceiling rows that pair 1:1 with 4.1's", 1152, len(merged), source,
+        "all twelve cells this time, against D1's 576")
+    checker.check(
+        "4.2 ceiling rows where anything moved", 0,
+        sum(int((merged[f"{c}_f"].fillna(-1) != merged[f"{c}_i"].fillna(-1)).sum())
+            for c in ("oracle_recall", "n_oracle_reachable", "tier")), source,
+        "oracle_recall, n_oracle_reachable and tier over all 1,152: averaging "
+        "scores cannot change what an institution can see, and this is the "
+        "measurable form of it")
+
+    # --- the superset claim, which is why D1's files are superseded -----
+    d1_path = REFERENCE / "phase4_fedavg_d1_summary.csv"
+    if d1_path.exists():
+        d1 = pd.read_csv(d1_path)
+        summary_keys = ["visibility_target", "seed", "institution",
+                        "operating_point", "eval_split", "test_subset"]
+        joined = d1.merge(frames["summary"], on=summary_keys,
+                          suffixes=("_d1", "_12"), how="left")
+        checker.check(
+            "D1's summary rows", 4032, len(d1),
+            "docs/reference/phase4_fedavg_d1_summary.csv",
+            "six cells of the twelve")
+        checker.check(
+            "D1's rows that pair 1:1 into the twelve-cell report", 4032,
+            len(joined), source,
+            "a row of D1's missing here would mean the reload lost a cell")
+        differing = [
+            c for c in d1.columns if c not in summary_keys
+            and f"{c}_d1" in joined.columns
+            and (joined[f"{c}_d1"].fillna("~").astype(str)
+                 != joined[f"{c}_12"].fillna("~").astype(str)).any()
+        ]
+        checker.check(
+            "columns where D1's rows changed on the reload path", [],
+            differing, source,
+            "carried VERBATIM - cleaner than 4.1's equivalent check, which "
+            "found a 1-ULP duration_h drift reloading C1's and C2's cells. "
+            "This is what makes D1's session-scoped files superseded rather "
+            "than merely older")
+
+    # --- degeneracy and the panel denominators, over four targets -------
+    def degenerate(frame, target):
+        at = frame[frame.visibility_target == target]
+        flagged = at[at.f1_degenerate.astype(str).str.lower().eq("true")]
+        return [int((flagged.seed == seed).sum()) for seed in (0, 1, 2)]
+
+    checker.check(
+        "4.2 degenerate curves at target 1.0, per seed", [1, 1, 2],
+        degenerate(inst, 1.0), source, "of eight institutions each")
+    checker.check(
+        "4.1's, for the same cells", [2, 1, 2], degenerate(iso_inst, 1.0),
+        "docs/reference/phase4_isolated_institutions.csv",
+        "one institution's curve stopped being degenerate under averaging")
+    checker.check(
+        "4.2 degenerate curves at every OTHER target", 0,
+        sum(sum(degenerate(inst, t)) for t in (0.75, 0.5, 0.25)), source,
+        "the degenerate regime is target 1.0 only, as 4.1 measured and 4.2 "
+        "reproduces over all twelve cells")
+
+    pooled = frames["pooled"]
+    raw = pooled[(pooled.metric == "campaign_recall")
+                 & (pooled.operating_point != "f1")]
+    rel = pooled[(pooled.metric == "recall_relative_to_own_ceiling")
+                 & (pooled.operating_point != "f1")]
+    short = rel[rel.n_institutions_in_mean != 8]
+    checker.check(
+        "4.2 budget rows of raw recall NOT over all eight institutions", 0,
+        int((raw.n_institutions_in_mean != 8).sum()),
+        f"docs/reference/{stem}_pooled.csv",
+        "216 rows: 12 cells x 6 budget points x 3 splits")
+    checker.check(
+        "4.2 budget rows of RELATIVE recall over seven", 12, len(short),
+        f"docs/reference/{stem}_pooled.csv",
+        "the zero-val-ceiling case, inherited from the visibility assignment "
+        "- the same twelve rows 4.1 and D1 carry")
+    checker.check(
+        "and which cells and split those are", [(1.0, 0, "val"), (1.0, 2, "val")],
+        sorted(set(zip(short.visibility_target, short.seed, short.eval_split))),
+        f"docs/reference/{stem}_pooled.csv",
+        "val only, so test and stress are unaffected")
+
+
+def comparison(checker: Checker) -> None:
+    """The 4.2 - 4.1 comparison, re-derived from `phase4_compare.*`.
+
+    The first and only place a difference between the arms exists. This
+    section covers what the comparison IS - its pairing, its provenance
+    counts, its floor verdicts and their denominators - which is what has to
+    hold before the verdict is read off it.
+    """
+    source = "docs/reference/phase4_compare.*"
+    path = REFERENCE / "phase4_compare.json"
+    if not path.exists():
+        checker.skip("the 4.2 - 4.1 comparison", "all", source, "file missing")
+        return
+
+    report = json.loads(path.read_text(encoding="utf-8"))
+    rows = pd.read_csv(REFERENCE / "phase4_compare.csv")
+    head = pd.read_csv(REFERENCE / "phase4_compare_headline.csv")
+
+    # --- what was compared against what --------------------------------
+    checker.check(
+        "arms present in the comparison", ["fedavg", "isolated"],
+        sorted(report["conditions_present"]), source,
+        "4.3's two arms and centralized are absent, and that is reported "
+        "rather than silent")
+    checker.check(
+        "the centralized arm", False, bool(report["centralized_present"]),
+        source, "stage 4.4 has not run; its contrasts are listed as skipped")
+    checker.check(
+        "contrasts listed as skipped", 5, len(report["skipped"]), source,
+        "4.3's four, and the centralized family - dropping 4.3 leaves a "
+        "complete result with the gaps NAMED, which is what makes it "
+        "droppable")
+    checker.check(
+        "contrasts actually computed", ["fedavg - isolated"],
+        sorted(rows.contrast.unique()), source, "the one both arms support")
+
+    # --- the pairing, against what the proposal pre-registered ----------
+    prov = {(p["contrast"], p["unit"]): p for p in report["provenance"]}
+    for unit, grid, compared in (("per_institution", 8064, 8040),
+                                 ("union", 1008, 1008)):
+        row = prov.get(("fedavg - isolated", unit))
+        checker.check(
+            f"{unit}: cells in the grid", grid,
+            row["cells_in_grid"] if row else None, source,
+            "12 x 8 x 7 x 12 per institution, 12 x 7 x 12 for the union")
+        checker.check(
+            f"{unit}: pairs compared", compared,
+            row["pairs_compared"] if row else None, source,
+            "8,040 is 8,064 minus the two excluded institution-cells' 12 "
+            "(split, subset) rows each - pre-registered 2026-11-28 and met "
+            "exactly")
+        checker.check(
+            f"{unit}: pairs dropped as undefined on one side", 0,
+            row["pairs_dropped_undefined_on_one_side"] if row else None,
+            source,
+            "both arms exclude the same institutions, so no pair is "
+            "half-defined")
+        for column in ("n_campaigns", "oracle_recall"):
+            checker.check(
+                f"{unit}: {column} disagreement between the arms", 0.0,
+                (row["denominator_disagreement"] or {}).get(column)
+                if row else None, source,
+                "the floor is computed from these, so a disagreement would "
+                "mean the two sides were floored against different "
+                "denominators")
+
+    ceilings = report["checks"]["ceilings_agree_across_conditions"]
+    checker.check(
+        "ceiling cells checked per arm", [1152, 1152],
+        [ceilings["n_ceiling_cells"]["fedavg"],
+         ceilings["n_ceiling_cells"]["isolated"]], source, "all twelve cells")
+    checker.check(
+        "max ceiling disagreement across the arms", 0.0,
+        float(ceilings["max_disagreement"]), source,
+        "`compare.check_ceilings_agree` raises above 0, so this passing is "
+        "the condition under which any difference may be read at all")
+    checker.check(
+        "columns that agreement was checked on", ["n_campaigns", "oracle_recall"],
+        sorted(ceilings["columns_checked"]), source,
+        "n_campaigns was added 2026-11-30: it must agree for the same reason "
+        "the ceiling must, and until then nothing checked it")
+
+    # --- the shape of the output ----------------------------------------
+    checker.check("comparison rows", 3864, len(rows), source,
+                  "(1,008 + 924) x two units")
+    for unit in ("per_institution", "union"):
+        checker.check(
+            f"{unit}: raw-recall difference rows", 1008,
+            int(((rows.unit == unit)
+                 & (rows.metric == "campaign_recall")).sum()), source,
+            "one per cell, point, split and subset")
+        checker.check(
+            f"{unit}: relative-recall difference rows", 924,
+            int(((rows.unit == unit)
+                 & (rows.metric == "recall_relative_to_ceiling")).sum()),
+            source,
+            "1,008 minus the 84 on stress/fully_observed, whose oracle "
+            "ceiling is 0 - so the metric is undefined there rather than zero")
+    checker.check(
+        "headline rows", 48, len(head),
+        "docs/reference/phase4_compare_headline.csv",
+        "2 primary points x 2 units x 12 cells, relative recall on test / "
+        "subset all")
+
+    # --- the floor, and the 2026-11-30 pre-registration -----------------
+    counts = report["floor_decision_counts"]
+    checker.check("floor_campaigns in the report", 2,
+                  report["floor_campaigns"], source, "the quantity, not a recall")
+    checker.check(
+        "UNDECIDABLE rows, raw recall", 168,
+        counts["campaign_recall"]["undecidable"], source,
+        "84 per-institution groups and 84 union rows - the number "
+        "pre-registered on 2026-11-30, before the comparison existed, and met "
+        "exactly")
+    checker.check(
+        "and which slice they are", ["stress/fully_observed"],
+        counts["campaign_recall"]["undecidable_slices"], source,
+        "it holds two campaigns, so two campaigns is everything it can "
+        "express - a property of the slice, not of either arm")
+    checker.check(
+        "UNDECIDABLE rows, relative recall", 0,
+        counts["recall_relative_to_ceiling"]["undecidable"], source,
+        "that slice has no relative rows at all, which was pre-registered too")
+    for metric in ("campaign_recall", "recall_relative_to_ceiling"):
+        c = counts[metric]
+        checker.check(
+            f"{metric}: below_floor + at_or_above_floor equals DECIDABLE",
+            c["decidable"], c["below_floor"] + c["at_or_above_floor"], source,
+            "if it summed to `rows` an undecidable row would have landed in "
+            "one of the two directions")
+        checker.check(
+            f"{metric}: rows carrying a floor", c["rows"], c["with_floor"],
+            source, "every row with a difference has a denominator for it")
+    checker.check(
+        "rows with a floor verdict of neither kind", 168,
+        int(rows.below_resolution_floor.isna().sum()), source,
+        "the undecidable ones, counted off the CSV rather than the JSON")
+
+    observed = report["resolution_floor_observed"]
+    checker.check(
+        "the smallest floor in the report", 0.0263157895,
+        observed["campaign_recall"]["min"], source,
+        "two campaigns of 76, on the two stress slices")
+    checker.check(
+        "the largest raw floor", 1.0, observed["campaign_recall"]["max"],
+        source, "two campaigns of two - the undecidable slice")
+    checker.check(
+        "the largest RELATIVE floor", 1.2083333333,
+        observed["recall_relative_to_ceiling"]["max"], source,
+        "above 1.0 and still clearable, because that metric's range is "
+        "1 / oracle_recall rather than 1 - the distinction the 2026-11-30 "
+        "span derivation exists for")
+
+
 def uncommitted_session_b(checker: Checker) -> None:
     """Session B's figures, now re-derivable from the twelve-cell report.
 
@@ -3117,7 +3464,8 @@ SECTIONS = (
     "phase3_centralized", "session_a", "float32_grid", "sample_runs",
     "dry_run", "session_c1", "session_c2", "assembly_path",
     "twelve_cell_report", "relative_floor_and_weighting", "session_d1",
-    "centralized_proposal", "uncommitted_session_b",
+    "twelve_cell_fedavg", "comparison", "centralized_proposal",
+    "uncommitted_session_b",
 )
 
 MANIFEST = BACKEND / "scripts" / "verify_phase4_crosscheck_manifest.txt"
