@@ -50,6 +50,7 @@ git clone https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git
     - [Stage 4.1: the isolated condition](#stage-41-the-isolated-condition--approved-and-implemented-2026-11-14)
     - [Stage 4.2: the FedAvg analogue — score averaging](#stage-42-the-fedavg-analogue-for-a-tree-ensemble--implemented-2026-11-15)
         - [Its full-data run: proposed, and RUN](#stage-42s-full-data-run--proposed-2026-11-28-run-2026-12-04)
+            - [The result: it does not clear the floor, and we have no mechanism](#9-the-result--run-2026-12-04)
     - [Stage 4.3: boundary-account evidence](#stage-43-boundary-account-evidence--implemented-2026-11-15)
         - [Result: evidence cannot raise a ceiling](#result-boundary-account-evidence-cannot-raise-an-institutions-ceiling)
     - [Stage 4.4: centralized in the Phase 4 grid](#stage-44-the-centralized-arm-inside-the-phase-4-cell-grid--implemented-2026-11-15)
@@ -2699,7 +2700,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **578 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **621 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4222,6 +4223,9 @@ rather than the run.
 | 2026-11-30 | **THE 1% SAMPLE'S `fedavg / isolated` RATIO DID NOT HOLD AT FULL SCALE, and D1 is what measured it: 1.03-1.12 predicted, **1.302-1.528** measured, the aggregate understated **1.32x**.** D1's six cells took **21,639.6 s of evaluation and 6.39 h of wall clock**, against a plan of 4.2-5.1 h - which is the *fallback* column's range, not the fast one. **D2 is re-derived from D1's own full-data numbers**: 4.1's eval sums for the remaining six cells (14,448.6 s, 4.3% cheaper than the six D1 ran) x the measured ratio x the measured wall/eval = **5.56-6.52 h**, cross-checked by D1's own per-cell wall x6 at **6.30-6.47 h**, so **6.1-7.0 h with 5.0-6.4 h of margin** once pre-flight, the twelve-cell assembly and `compare-conditions` are added. The margin is **thinner than the fast plan assumed** - 5.0-6.4 h against ~6.5-7.5 h - and nowhere near binding, so the six-cells-a-session split holds | The caveat was already written and was the right caveat: a ratio measured on 20k rows applied to 2M, with nothing in the repository able to quantify it. What is new is the quantity. This is **the second runtime figure from the 2026-11-16 dry run to be corrected after the fact**, after the 2026-11-28 `eval_seconds` labelling correction - and the first to be wrong rather than mislabelled. The estimate's *conclusion* survives, as B's did: 12 h was never at risk | §[6](#6-scope-runtime-and-where-the-sessions-cut); `verify_phase4_crosscheck.py` section `session_d1` |
 | 2026-11-30 | **The OTHER cross-scale borrow from the same dry run HELD, and the 1.08-factor section's “nothing in the repository can quantify it” is retired.** D1 is the first session to record full-data per-cell **wall clocks** beside its own `eval_seconds`, so wall / eval is now measured at full scale: **1.0626-1.0651, aggregate 1.0636**, inside the **1.058-1.074** the sample's four committed pairs give | The two borrows differ in kind, and that is the lesson to carry: a ratio between **two clocks on the same code path** scaled, while a ratio between **two different amounts of work** did not. Every per-cell wall figure derived from `eval_seconds` rests on the one that held | [the 1.08 factor's section](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `docs/reference/phase4_chain_sample_wall_calibration.csv` |
 | 2026-11-30 | **The fallback's full-data cost is UNQUANTIFIED, the hours derived from it are retired, and the stop is KEPT.** The sample measured the fallback at 1.49-1.64x a cell; D1 then measured the **fast path** on full data at 1.302-1.528x - *inside that range* - so neither the sample's ratios nor the gap between its two paths transfers, and `D1d2` / `D2d2` no longer quote 1.49-1.64x as a full-data cost | **Ground two is untouched**: a firing is a finding about fragmentation, not a scheduling event, which is the reason the stop exists. What the 2026-11-29 measurement still establishes is what it was taken for - the fallback is **not ~8x**, so the contingency is not three cells a session. The only indication left is the sample's own fast -> fallback multiplier, ~1.45x, which on D1's measured 6.39 h puts six fallback cells near **9.3 h** and leaves **~2.2 h** inside the limit rather than the ~4.5 h recorded on 2026-11-29 - an indication, not a budget, since it is the same kind of borrow that has just failed | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `run_on_kaggle.md` D1d2 / D2d2 |
+| 2026-12-04 | **THE STAGE 4.2 RESULT: score averaging does not clear the floor at the primary point, and the mechanism proposed for the pattern around it DID NOT SURVIVE testing.** Per-institution `total_10`, test / subset `all`: mean **−0.0145** relative and **−0.0050** raw, 4 positive and 8 negative, **inside its own floor in all twelve cells** — and **0 of 132** cells clear it across every split and subset. The pre-registered *does not work*, declared 2026-11-14. The union at the same point is **worse than null**: mean **−0.0417**, past the −0.0357 harm line, with **51 of the 67** floor-clearing cells negative | A threshold-stability mechanism was proposed from the 24 headline rows and **tested against the full comparison before publication**. It failed on both premises. (1) A budget does not remove selection: the arms choose different taus in **96 of 96** institution-cells at `per_inst_50` and 92 of 96 at `total_10`, with median |Δtau| as large as f1's. (2) The gain does not sit where 4.1 was pathological but in the **opposite** place — **−0.2436** mean gain in the 3 cells where 4.1's tau was ≤0.2, **+0.0833** in the 60 where it was >0.9, correlation with 4.1's tau level **+0.376**. And the asymmetry is not f1-versus-budget at all: **`per_inst_50`, a budget point, beats f1 in 11 of 11 slices** and is the only per-institution point where any cell clears the floor. **Dropped.** What is published instead is the budget gradient as a description, the universal tau compression (4.2's cut lower in 88-96 of 96 cells at every point) as the one solid fact, and **no mechanism** | §[4.2's result](#9-the-result--run-2026-12-04); `verify_phase4_crosscheck.py` section `comparison` |
+| 2026-12-04 | **A THIRD timing figure did not transfer, and the one that keeps transferring is a different kind.** D2's six cells: **7.20 h wall, 6.78 h eval**, against 5.56-6.52 h ratio-based and 6.30-6.47 h direct — **11.2% over**. `fedavg / isolated` came to **1.633-1.749** (aggregate 1.690) against D1's 1.302-1.528, and the **±1.5%** per-cell spread the direct estimator rested on is **±8.5%** across four targets: a lower visibility target costs about **13% more** a cell | The three failures are a mislabelled sum (2026-11-28), a cross-**scale** borrow (2026-11-30, 1.32x), and a cross-**scope** borrow at the same scale (this one). The survivor is **wall / eval**: 1.058-1.074 on the sample, **1.0636** in D1, **1.0608** in D2. So the rule holds across all four — **a ratio between two clocks on the same code path transfers; a ratio between two different amounts of work does not** — and 4.4's own estimate is the second kind, so F prints a calibration line rather than trusting it | §[6](#6-scope-runtime-and-where-the-sessions-cut); `run_on_kaggle.md` §5p |
+| 2026-12-04 | **The byte-identity of the 4.1 arm is now checkable rather than a measurement only one run saw.** All four digests recovered from D2's archive and recorded: the returned `phase4_isolated_summary.csv` and the committed one both hash to `30f64f7b9228e694ea30eaaf0628e74b9f51bbc0032e9aa7087a0138207949cf`, and the two unions both to `140e7c6b4bab37d787f32562b2c3ec74116c3486d70903ea0e8d4dc8698427d9` | The equality itself is history and cannot be recomputed, but the committed files' digests are now **asserted by the cross-check**, so an edit to the published 4.1 arm after the comparison ran would surface instead of silently changing what 4.2 was measured against. The injection harness that verifies the two artifact-reading sections is committed as `tests/test_crosscheck_injections.py` for the same reason: verification that lives in a scratchpad is unverified the moment the machine is cleaned | `twelve_cell_fedavg`'s sha256 checks; `tests/test_crosscheck_injections.py` |
 | 2026-12-04 | **The cross-check covers stage 4.2's report and the comparison BEFORE any figure from them is quoted: two new sections, `twelve_cell_fedavg` (31 checks) and `comparison` (35).** Together they re-derive the twelve-cell report's row counts, its reload split, its exclusion set, its 1,152 ceiling rows against 4.1's, the superset relation to D1's, the degeneracy counts and the panel denominators; and the comparison's pairing (**8,040** per-institution and **1,008** union pairs, **0** dropped), its denominator agreement, its row structure, and every floor verdict with its denominator | **The 2026-11-30 undecidable pre-registration came back exactly: 168 rows**, 84 per-institution and 84 union, all on `stress/fully_observed`, and 0 for the relative metric - derived before the comparison existed. Verified by reinstating **seven bugs in the DATA rather than the code**, since these sections read artifacts and a code edit would not touch them: a moved ceiling, a changed row on the reload path, a tau back at the grid floor, the excluded cells paired anyway at 8,064, an undecidable row given a verdict, the zero-ceiling slice producing relative rows, and a disagreeing denominator. **All seven caught**, each by the check meant to catch it | `verify_phase4_crosscheck.py` sections `twelve_cell_fedavg` and `comparison`; [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) §5h and §5i |
 | 2026-12-01 | **D2's thirteen artifacts are filed under the PLAIN `phase4_fedavg.*` and `phase4_compare.*` names** — the twelve-cell report's nine files with the 23 MB of outcome rows among them, and the comparison's four. `phase4_fedavg_d2.tar.gz` is gitignored on the same ground as 4.1's and D1's bundles. **D1's nine session-scoped files are SUPERSEDED and kept**, not deleted | Two things were established before the files were filed rather than after. **The twelve-cell report is an exact superset of D1's**: all **4,032** of D1's summary rows matched 1:1 on the natural key and **no column differs anywhere** — a cleaner result than 4.1's equivalent check, which found a 1-ULP `duration_h` drift on its reload path. And **the comparison used the published 4.1 arm**: the `phase4_isolated_{summary,union}.csv` that came back inside D2's archive are **byte-identical** to the committed ones, so the 4.2 − 4.1 differences are against exactly the numbers this README publishes, not against a re-run. D1's files stay because they are the record of what D1 produced, and the superseded-by relation is stated rather than implied | `docs/reference/phase4_fedavg.*`, `phase4_compare.*`; the repository inventory; `.gitignore` |
 | 2026-12-01 | **FIXED, the same day it was found and before it reached any published file: the retrain provenance.** `retrained` is now **keyword-only with no default** on `centralized.as_model` and on `centralized.run`, so a caller cannot assert a provenance by saying nothing; `BOOSTER_SOURCES` holds one sentence per case; every row carries `training.source` **and** `training.retrained`; `run()` reports `retrained`, `any_retrained` and `booster_sources` per model seed; `booster_provenance()` accepts a bool or a per-seed mapping and **raises on a missing seed**; the runner prints the provenance per seed and a retrain says so in the report's own first paragraph; and the dev chain derives its `centralized_retrained_here` instead of asserting it | **A default would have reintroduced the defect exactly** - the old hardcoded *"not retrained"* was a caller saying nothing and a row claiming something. This is the **third instance** of *an intention written as a fact* and the **first fixed before publication**: no centralized artifact is committed, so nothing published was ever wrong, which is the one circumstance in which this pattern is cheap. Safe while D2 is in flight: `centralized.py` is outside `D2b2`'s 17 hashed files and D2 never calls it. Four tests, two of them structural - they assert the parameter is keyword-only **with no default**, because that is the property, not the string | `federation/centralized.py`; `kaggle_runner.py`; `run_phase4_chain.py`; `tests/test_federation_phase4.py` |
@@ -5267,7 +5271,39 @@ full-data cells and the sample's ratios are exactly what just failed.
 | Session | Notebook, and the exits it pre-registers | Cells | Fast path | Fallback path (§1a) |
 |---|---|---|---:|---:|
 | **D1** | `4-2-d1-fedavg-t100-t075` — `evaluate-fedavg 3` | targets 1.0 and 0.75, all three seeds | **6.39 h, measured** (planned 4.2-5.1) | **unquantified** (planned 6.1-7.5) |
-| **D2** | `4-2-d2-fedavg-t050-t025` — `evaluate-fedavg 3, compare-conditions 0` | targets 0.50 and 0.25, all three seeds, **the report over all twelve, and `compare-conditions`** | **6.1-7.0 h, re-derived** (planned 4.5-5.5) | **unquantified** (planned 6.4-7.9) |
+| **D2** | `4-2-d2-fedavg-t050-t025` — `evaluate-fedavg 3, compare-conditions 0` | targets 0.50 and 0.25, all three seeds, **the report over all twelve, and `compare-conditions`** | **7.20 h, measured** (re-derived 6.1-7.0; planned 4.5-5.5) | **unquantified** (planned 6.4-7.9) |
+
+**D2 measured it, and the re-derivation missed too — the third timing
+figure not to transfer.** D2's six cells took **7.20 h of wall clock** and
+**6.78 h of evaluation**, against **5.56–6.52 h** ratio-based and
+**6.30–6.47 h** direct: **11.2% over** the direct estimate's top. Both
+estimators failed for one reason — a quantity measured on D1's two targets was
+applied to two different ones:
+
+| Measured on D1's targets (1.0, 0.75) | Measured on D2's (0.50, 0.25) |
+|---|---|
+| `fedavg / isolated` **1.302–1.528**, aggregate 1.434 | **1.633–1.749**, aggregate **1.690** |
+| per-cell eval spread **±1.5%** | ±1.7% within these two, **±8.5% across all four** |
+| 3,552–3,656 s a cell | **4,023–4,158 s** a cell |
+
+**A lower visibility target costs more**, by about 13% a cell, which is the
+opposite of the intuition that a smaller view is cheaper — and the ±1.5%
+target-invariance the direct estimator rested on was true of the two targets
+it was measured on and nowhere else.
+
+**Three timing figures have now failed to transfer, and one keeps
+transferring.** The failures: the 2026-11-28 `eval_seconds` label (a sum
+reported as a wall time); the 2026-11-30 cross-**scale** borrow (the 1%
+sample's `fedavg / isolated`, understated 1.32x); and this one, a
+cross-**scope** borrow at the same scale (two targets' ratio applied to two
+others). The survivor: **wall / eval**, measured on the sample at 1.058–1.074
+and landing at **1.0636** in D1 and **1.0608** in D2 — three measurements,
+all inside. The rule that fits all four is the one 2026-11-30 drew: **a ratio
+between two clocks on the same code path transfers; a ratio between two
+different amounts of work does not.** Every future estimate here should say
+which kind it is, and stage 4.4's — "at most one isolated cell, at least an
+eighth of one" — is a **workload** ratio, so it is the unreliable kind and
+session F prints a calibration line rather than trusting it.
 
 **What is left of the contingency, stated as an indication and not a
 budget:** the sample's own fast → fallback multiplier is **~1.45x**, and
@@ -5479,6 +5515,127 @@ resolved:
   tau curve or a tau at the grid floor in cells where 4.1's was interior.
   Averaging would then be destroying the ranking rather than improving it, and
   the `f1_best_value` and low-edge flags already in place will show it.
+
+##### 9. The result — run 2026-12-04
+
+**Score averaging does not clear the floor at the primary point.** The mean
+paired difference in relative recall at `total_10`, test, subset `all`, per
+institution, is **−0.0145** over the twelve cells — **4 positive, 8 negative**,
+no consistent sign — and it is **inside its own two-campaign floor in all
+twelve**. Raw campaign recall says the same: **−0.0050**. Over **every** split
+and subset, **0 of 132** per-institution cells at that point clear their
+floor. This is the **pre-registered "does not work" outcome, declared
+2026-11-14** with the reason it was declared under: the union's ceiling
+already equals the centralized ceiling exactly, so there was never
+*structural* headroom for coordination to recover here — only scoring
+headroom, and sharing models does not reach it.
+
+**The union at the same point is worse than null.** Its mean is **−0.0417**
+relative (**−0.0372** raw), past the **−0.0357** line the proposal named for
+harm, and across every slice **67 of 132** union cells clear the floor of
+which **51 are negative** against 16 positive — roughly 3:1. The
+pre-registration required a *consistent* sign before calling an effect, and
+one slice does reverse, so this is not reported as the HARMFUL verdict; but
+it is a long way from null, and the honest statement is that **at the panel's
+tightest budget — 10 alerts a day for eight institutions, 1.25 each —
+averaging costs union recall more often than it buys it, by more than two
+campaigns.**
+
+**Every mis-specification check passed**, so the null is a result and not an
+artifact: ceilings agreeing at **max disagreement 0.0 over 1,152** cells each
+side, **8,040** per-institution and **1,008** union pairs exactly as
+pre-registered with **0** dropped, denominator disagreement **0.0** on both
+`n_campaigns` and `oracle_recall`, the exclusion set still 4.1's two, and no
+selected tau below 0.4 in any of the 96 institution-cells.
+
+###### The threshold-stability reading, tested and dropped
+
+A mechanism was proposed from the 24 headline rows: that averaging bought
+**threshold stability** rather than detection — at `total_10` the budget sets
+tau so selection is removed and the effect vanishes, while at `f1` tau is
+selected on validation, which is where 4.1 was pathological. It is a good
+story and **the rows refuse it**. Four tests, all against the full
+comparison:
+
+**1. The asymmetry is real.** `f1` exceeds `total_10` in **all eleven**
+relative slices, by **+0.0550 to +0.0952** per institution and +0.0333 to
++0.1225 at the union. Whatever explains it, it is not an artifact of the
+headline slice.
+
+**2. But it is not an f1-versus-budget split, which is what the mechanism
+needs.** `per_inst_50` is a **budget** point and it beats `f1` on every
+measure: **+0.0652** against +0.0404 per institution, **11 of 12** cells
+positive against 10, and it is **the only per-institution point in the whole
+grid where any cell clears the floor** — 4 of 12, where `f1` clears it in
+none. It beats `f1` in **11 of 11** slices. A mechanism that requires the
+effect to vanish wherever a budget sets tau cannot survive its largest
+instance being a budget point.
+
+**3. A budget does not remove selection.** At `per_inst_50` the two arms
+choose a **different** tau in **96 of 96** institution-cells; at `total_10`,
+in 92 of 96. Median |Δtau| runs 0.09–0.30 across the budget points, against
+0.25 at `f1`. A budget fixes the **alert volume**, not the cut: each arm
+solves for its own threshold on its own score distribution, so selection is
+exactly as active at a budget point as at `f1`.
+
+**4. The gain does not sit where 4.1 was pathological — it sits in the
+opposite place.** In the **3** institution-cells where 4.1's `f1` tau was at
+or below 0.2, 4.2's mean gain in relative recall is **−0.2436**, and **0 of 3**
+are positive. Where 4.1's tau was above 0.9 — **60** cells — the mean gain is
+**+0.0833** with 37 positive. The correlation between 4.1's tau level and
+4.2's gain is **+0.376**: the *higher* 4.1's threshold, the larger the gain.
+The reading predicted the opposite sign.
+
+**So the threshold-stability interpretation is dropped.** Two smaller
+corrections fell out of the same pass: `f1`'s two negative cells per
+institution are at **(0.75, 2) and (1.0, 2)**, not both at target 1.0 as the
+headline rows suggested — the union's two are both at 1.0 — and 4.2's `f1`
+point is cheaper **on average only**: the union's false alarms fall from a
+mean of 474 a day to 124, but 4.2 is the cheaper arm in just **4 of 12**
+cells, the mean being carried by target 1.0 alone (2,119 → 335).
+
+###### What the rows do support, and what they do not
+
+**A description, offered as one.** Ordered by the alert budget each
+institution actually gets — `total_B` is B a day across the panel, so B/8
+each; `per_inst_B` is B each — the differences run:
+
+| alerts / institution / day | point | per-institution mean | positive cells |
+|---:|---|---:|---|
+| 1.25 | `total_10` | **−0.0145** | 4/12 |
+| 6.25 | `total_50` | +0.0118 | 6/12 |
+| 10 | `per_inst_10` | +0.0055 | 5/12 |
+| 12.5 | `total_100` | +0.0093 | 5/12 |
+| 50 | `per_inst_50` | **+0.0652** | 11/12 |
+| 100 | `per_inst_100` | +0.0312 | 10/12 |
+| unconstrained | `f1` | +0.0404 | 10/12 |
+
+The tightest budget is the only negative one and the loosest three are the
+largest positives — but it is **not monotone** (`per_inst_10` at 10 alerts is
+below `total_50` at 6.25; `per_inst_100` is half of `per_inst_50`), so this is
+a gradient with a sign flip at the tight end and no functional form. **It is
+a pattern in the rows, not a mechanism.**
+
+**The one universal measurement.** 4.2's selected tau is **lower than 4.1's
+in 88 to 96 of 96 institution-cells at every one of the seven points** —
+median 0.95 → 0.70 at `f1`, 0.90 → 0.60 at `per_inst_50`, 0.99 → 0.90 at
+`total_10`. Averaging eight scores compresses the distribution, so the same
+alert volume is reached at a lower cut. That is a solid fact about the arm,
+and it is **present at budget points and at `f1` alike** — which is precisely
+why it cannot explain a difference *between* them. It would be easy to spin
+it into one (a compressed distribution lifts marginal campaigns over a loose
+cut and pulls the few extreme scores a tight cut depends on back down) but
+nothing here tests that against the score distributions, and an untested
+story that happens to fit seven numbers is what this section just discarded.
+
+**So: score averaging does not clear the floor at the primary point, and we
+do not have a mechanism.** That is the result. The pieces a mechanism would
+have to explain are on the record — the budget gradient, the universal tau
+compression, the union's negative at the tightest budget, and the single
+reversing slice (`test`/`no_shared_accounts`, **+0.0209** per institution,
+9 of 12 cells) — and stage 4.3 is the next thing with a chance of supplying
+one, since it changes what a model *knows* rather than how its scores are
+combined.
 
 ### Stage 4.3: boundary-account evidence — implemented 2026-11-15
 
@@ -5814,6 +5971,20 @@ points — which is the identical rule every other arm uses. No model-seed
 choice is made at run time: `model_seed_policy()` raises without an explicit
 name.
 
+**One explanation F CAN pre-exclude: the xgboost version.** Unlike the
+thread count, it is recorded on both sides —
+[`train_baseline.csv`](docs/reference/train_baseline.csv) carries
+`xgboost_version` **3.4.1** for all 20 boosters. Kaggle runs the latest
+container image, so F's session weeks later may not have it, and **a library
+version change is a far more plausible cause of a refit deviation than thread
+ordering**. So F **reads the recorded version and compares it in the
+pre-flight, before the comparison rather than after**: if they match, that
+explanation is excluded and a deviation becomes more informative; if they
+differ, F says so up front and the deviation is treated as **attributable**
+rather than as a finding. `numpy` and `pandas` are **not** recorded, so they
+stay unattributable like the thread count — F records all three plus
+`os.cpu_count()` either way, so the next session is not in this position.
+
 **One thing F must record that Phase 3 did not: the thread count.**
 `XGBParams.booster_params()` never sets `nthread`, so XGBoost used however
 many threads the session had, and **nothing in the Phase 3 record says how
@@ -6080,6 +6251,11 @@ holds, and then no difference of any sign is reported until it is resolved:
   multi-threaded histogram build not summing in the same order on a different
   thread count — **cannot be pre-excluded, because no record of Phase 3's
   thread count exists** ([§2](#2-what-is-frozen-before-the-first-fit-and-what-is-selected)).
+  **A third IS pre-excluded if the version matches**: `xgboost_version`
+  **3.4.1** is recorded in `train_baseline.csv`, F compares it in the
+  pre-flight, and a mismatch makes a deviation **attributable** rather than a
+  finding. `numpy` and `pandas` are not recorded, so they remain
+  unattributable alongside the thread count.
   And 5e-3 sits **below one campaign**: campaign recall moves in steps of
   1/56 = **0.0179**, so a 5e-3 gate could only ever fire on a one-campaign
   move — which is precisely the smallest thing the mechanism we cannot rule
@@ -8532,6 +8708,55 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-04 (stage 4.2's result, and a mechanism dropped before
+  publication)** — **score averaging does not clear the floor at the primary
+  point.** Per-institution `total_10`, test / subset `all`: **−0.0145**
+  relative, **−0.0050** raw, 4 positive and 8 negative, **inside its own floor
+  in all twelve cells**, and **0 of 132** cells clear it across every slice.
+  The pre-registered *does not work*, declared 2026-11-14 with its reason: the
+  union's ceiling already equals the centralized ceiling, so there was never
+  structural headroom here. The union at the same point is **worse than
+  null** — mean **−0.0417**, past the −0.0357 harm line, with **51 of 67**
+  floor-clearing cells negative.
+
+  **A mechanism was proposed and did not survive.** The threshold-stability
+  reading — that averaging bought stability, not detection, because a budget
+  removes selection — failed on both premises when tested against the full
+  comparison rather than the 24 headline rows. The arms choose **different**
+  taus in 96 of 96 cells at `per_inst_50` and 92 of 96 at `total_10`, so a
+  budget fixes the alert volume and not the cut; and the gain sits in the
+  **opposite** place from the one predicted — **−0.2436** where 4.1's tau was
+  ≤0.2, **+0.0833** where it was >0.9, correlation **+0.376** with 4.1's tau
+  level. Nor is the asymmetry f1-versus-budget: **`per_inst_50` beats f1 in 11
+  of 11 slices** and is the only per-institution point where any cell clears
+  the floor. Published instead: the budget gradient **as a description**, the
+  universal tau compression (4.2's cut lower in 88–96 of 96 cells at every
+  point) as the one solid fact, and **no mechanism**. 28 cross-checks were
+  added with the write-up, not after it.
+
+  **A third timing figure did not transfer.** 7.20 h wall and 6.78 h eval
+  against 5.56–6.52 h / 6.30–6.47 h estimated — 11.2% over — because
+  `fedavg / isolated` rose to **1.633–1.749** and the **±1.5%** per-cell
+  spread measured on D1's two targets is **±8.5%** across four. Logged beside
+  the other two with the rule that now fits all four: **clock-to-clock ratios
+  transfer, workload ratios do not** (wall/eval has now landed inside
+  1.058–1.074 three times). 4.4's own estimate is the second kind.
+
+  **And two things made permanent.** The byte-identity of the 4.1 arm is
+  recorded as **four digests** recovered from D2's archive and the committed
+  files' hashes are now asserted, so the claim is checkable rather than
+  resting on one measurement; and the injection harness that verifies the two
+  artifact-reading sections is committed as
+  `tests/test_crosscheck_injections.py` — verification in a scratchpad is
+  unverified the moment the machine is cleaned. For session F: the
+  **xgboost version 3.4.1 is recorded**, so unlike the thread count it can be
+  compared and that explanation **pre-excluded**; `numpy` and `pandas` are
+  not, and F records all three plus `os.cpu_count()`.
+
+  Cross-check **621 passed, 0 failed, 0 skipped**; backend **518 passed, 25
+  skipped** (was 508; the ten injection tests are the difference); README
+  links 289, 0 dangling.
 
 - **2026-12-04 (the cross-check covers 4.2's report and the comparison, before
   any figure from them is quoted)** — `twelve_cell_fedavg` (**31** checks) and

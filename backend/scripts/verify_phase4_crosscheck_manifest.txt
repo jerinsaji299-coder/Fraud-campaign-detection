@@ -500,12 +500,25 @@ and which cells they are
 4.2 institution-cells with no f1_best_value
 4.2 ceiling rows that pair 1:1 with 4.1's
 4.2 ceiling rows where anything moved
+the published 4.1 summary, by sha256
+the published 4.1 union, by sha256
 D1's summary rows
 D1's rows that pair 1:1 into the twelve-cell report
 columns where D1's rows changed on the reload path
 4.2 degenerate curves at target 1.0, per seed
 4.1's, for the same cells
 4.2 degenerate curves at every OTHER target
+D2's six cells, hours of EVAL
+D2's six cells, hours of WALL clock
+how far over the direct estimate's top it came
+4.1's eval for the same six cells, hours
+fedavg / isolated on D2's cells, aggregate
+the same, lowest cell
+the same, highest cell
+wall / eval on D2's cells, aggregate
+fedavg's per-cell eval spread over D1's two targets
+the same over all FOUR targets
+the twelve cells' total eval, hours
 4.2 budget rows of raw recall NOT over all eight institutions
 4.2 budget rows of RELATIVE recall over seven
 and which cells and split those are
@@ -543,6 +556,34 @@ campaign_recall: rows carrying a floor
 recall_relative_to_ceiling: below_floor + at_or_above_floor equals DECIDABLE
 recall_relative_to_ceiling: rows carrying a floor
 rows with a floor verdict of neither kind
+THE PRIMARY POINT: per-institution total_10, mean difference
+the same, raw campaign recall
+cells where the primary difference is POSITIVE
+cells where the primary difference clears its own floor
+per-institution total_10 rows over EVERY slice
+and how many of those clear the floor
+the UNION at total_10, mean difference
+the same, raw
+union total_10 cells clearing the floor, over every slice
+of those, how many are NEGATIVE
+f1, per-institution, mean difference
+f1, union, mean difference
+f1's negative cells, per-institution
+f1's negative cells, union
+slices where f1 exceeds total_10, per-institution
+the narrowest such gap, per-institution
+per_inst_50, per-institution, mean difference
+per_inst_50 cells that are positive
+per_inst_50 cells clearing the floor, per-institution
+slices where per_inst_50 beats f1, per-institution
+total_10 on test / no_shared_accounts, per-institution
+institution-cells where BOTH arms chose the same tau at total_10
+the same at per_inst_50
+the fewest cells where 4.2's tau is LOWER, over the seven points
+institution-cells where 4.1's f1 tau was at or below 0.2
+4.2's mean gain in exactly those cells
+4.2's mean gain where 4.1's tau was above 0.9
+correlation between 4.1's tau level and 4.2's gain
 the smallest floor in the report
 the largest raw floor
 the largest RELATIVE floor
@@ -578,6 +619,8 @@ the sample's dearest isolated cell
 centralized as a fraction of an isolated cell, on the sample
 where Phase 3 WROTE the centralized booster
 rows the full training matrix produced, L=48
+the xgboost version Phase 3's boosters were fit under
+library versions the Phase 3 record carries
 MEASURED on the full data: build pipeline
 MEASURED on the full data: build training matrix, L=48h
 MEASURED on the full data: train xgboost_centralized, L=48h, seed=0

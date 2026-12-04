@@ -19,6 +19,7 @@ count of those is printed at the end.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import re
@@ -1631,6 +1632,30 @@ def centralized_proposal(checker: Checker) -> None:
             "what the refit has to featurise again; the memory peak below "
             "is this matrix")
 
+
+    # --- what session F can pre-exclude, and what it cannot -------------
+    # Asked 2026-12-04: the xgboost version IS recorded on both sides, unlike
+    # the thread count, so F can compare it and rule that explanation in or
+    # out before the comparison rather than after.
+    if train_csv.exists():
+        versions = sorted(pd.read_csv(train_csv).xgboost_version.unique())
+        checker.check(
+            "the xgboost version Phase 3's boosters were fit under",
+            ["3.4.1"], [str(v) for v in versions],
+            "docs/reference/train_baseline.csv",
+            "one value across all 20 boosters. Kaggle runs the latest "
+            "container image, so F's session weeks later may differ - and "
+            "because this is recorded, a mismatch is an ATTRIBUTABLE cause "
+            "for a refit deviation rather than an unexplained one")
+        columns = [c for c in pd.read_csv(train_csv).columns
+                   if "version" in c.lower()]
+        checker.check(
+            "library versions the Phase 3 record carries", ["xgboost_version"],
+            columns, "docs/reference/train_baseline.csv",
+            "xgboost and nothing else: numpy and pandas are NOT recorded, so "
+            "they stay unattributable like the thread count. F records all "
+            "three plus os.cpu_count() so the gap closes going forward")
+
     report = REFERENCE / "train_baseline.md"
     if report.exists():
         text = report.read_text(encoding="utf-8")
@@ -1889,6 +1914,30 @@ def twelve_cell_fedavg(checker: Checker) -> None:
         "scores cannot change what an institution can see, and this is the "
         "measurable form of it")
 
+    # --- the 4.1 arm the comparison actually ran against ----------------
+    # D2's archive returned the two files its cell `c` had copied out of the
+    # clone, and they hashed identically to the committed ones - recorded in
+    # the Decision log on 2026-12-04 with all four digests. That equality is
+    # history and cannot be recomputed here; what CAN be is that the
+    # committed files are still the files those digests were taken from, so
+    # the claim "the comparison ran against exactly the published 4.1 arm"
+    # stays checkable instead of resting on one measurement.
+    for name, digest in (
+        ("summary",
+         "30f64f7b9228e694ea30eaaf0628e74b9f51bbc0032e9aa7087a0138207949cf"),
+        ("union",
+         "140e7c6b4bab37d787f32562b2c3ec74116c3486d70903ea0e8d4dc8698427d9"),
+    ):
+        path = REFERENCE / f"phase4_isolated_{name}.csv"
+        checker.check(
+            f"the published 4.1 {name}, by sha256", digest,
+            hashlib.sha256(path.read_bytes()).hexdigest()
+            if path.exists() else None,
+            f"docs/reference/phase4_isolated_{name}.csv",
+            "the digest D2's own returned copy had, so an edit to the "
+            "published 4.1 arm after the comparison ran would show up here "
+            "rather than silently changing what 4.2 was measured against")
+
     # --- the superset claim, which is why D1's files are superseded -----
     d1_path = REFERENCE / "phase4_fedavg_d1_summary.csv"
     if d1_path.exists():
@@ -1937,6 +1986,70 @@ def twelve_cell_fedavg(checker: Checker) -> None:
         sum(sum(degenerate(inst, t)) for t in (0.75, 0.5, 0.25)), source,
         "the degenerate regime is target 1.0 only, as 4.1 measured and 4.2 "
         "reproduces over all twelve cells")
+
+
+    # --- the runtime, and the third figure that did not transfer --------
+    wall = {(c["target"], c["seed"]): float(c["seconds"])
+            for c in report["cells"] if "seconds" in c}
+    fed_eval = inst.groupby(["visibility_target", "seed"]).eval_seconds.sum()
+    iso_eval = iso_inst.groupby(
+        ["visibility_target", "seed"]).eval_seconds.sum()
+    d1_cells = [(1.0, 0), (1.0, 1), (1.0, 2), (0.75, 0), (0.75, 1), (0.75, 2)]
+    d2_cells = [(0.5, 0), (0.5, 1), (0.5, 2), (0.25, 0), (0.25, 1), (0.25, 2)]
+    d2_eval = sum(float(fed_eval[k]) for k in d2_cells)
+    d2_iso = sum(float(iso_eval[k]) for k in d2_cells)
+    d2_wall = sum(wall[k] for k in d2_cells)
+    ratios = [float(fed_eval[k]) / float(iso_eval[k]) for k in d2_cells]
+    runtime = "D2's own six cells, from its report and both institutions files"
+
+    checker.check(
+        "D2's six cells, hours of EVAL", 6.784, d2_eval / 3600, source, runtime)
+    checker.check(
+        "D2's six cells, hours of WALL clock", 7.197, d2_wall / 3600, source,
+        "against an estimate of 5.56-6.52 h ratio-based and 6.30-6.47 h "
+        "direct - over the top of both")
+    checker.check(
+        "how far over the direct estimate's top it came", 11.2,
+        100 * (d2_wall / 3600 / 6.474 - 1), source, "per cent", tol=5e-3)
+    checker.check(
+        "4.1's eval for the same six cells, hours", 4.013, d2_iso / 3600,
+        "docs/reference/phase4_isolated_institutions.csv", runtime)
+    checker.check(
+        "fedavg / isolated on D2's cells, aggregate", 1.690, d2_eval / d2_iso,
+        source,
+        "against D1's 1.434 - the per-cell maximum is 1.749, which is the "
+        "figure a reader of one cell would quote")
+    checker.check(
+        "the same, lowest cell", 1.633, min(ratios), source, runtime)
+    checker.check(
+        "the same, highest cell", 1.749, max(ratios), source, runtime)
+    checker.check(
+        "wall / eval on D2's cells, aggregate", 1.0608, d2_wall / d2_eval,
+        source,
+        "inside the sample's 1.058-1.074 for the SECOND time, after D1's "
+        "1.0636: the clock-to-clock ratio keeps transferring where the "
+        "workload ratios do not")
+
+    # the +/-1.5% claim, which was measured on two targets and used on four
+    everywhere = d1_cells + d2_cells
+    spread = lambda cells: 100 * (                       # noqa: E731
+        max(float(fed_eval[k]) for k in cells)
+        / min(float(fed_eval[k]) for k in cells) - 1) / 2
+    checker.check(
+        "fedavg's per-cell eval spread over D1's two targets", 1.5,
+        spread(d1_cells), source,
+        "the figure 4.2's estimate leaned on, and it is correct - for those "
+        "two targets", tol=5e-2)
+    checker.check(
+        "the same over all FOUR targets", 8.5, spread(everywhere), source,
+        "nearly six times as wide. The cost is target-dependent: ~3,552-3,656 "
+        "s a cell at targets 1.0 and 0.75 against ~4,023-4,158 s at 0.50 and "
+        "0.25, so a lower visibility target costs MORE, and a figure measured "
+        "on two targets did not survive the other two", tol=5e-2)
+    checker.check(
+        "the twelve cells' total eval, hours", 12.795,
+        sum(float(fed_eval[k]) for k in everywhere) / 3600, source,
+        "what stage 4.2 cost to evaluate, over two sessions")
 
     pooled = frames["pooled"]
     raw = pooled[(pooled.metric == "campaign_recall")
@@ -2098,6 +2211,225 @@ def comparison(checker: Checker) -> None:
         "rows with a floor verdict of neither kind", 168,
         int(rows.below_resolution_floor.isna().sum()), source,
         "the undecidable ones, counted off the CSV rather than the JSON")
+
+    # --- THE VERDICT, and the reading that did not survive it -----------
+    # Added 2026-12-04 with the write-up, not after it. Everything below is
+    # read off phase4_compare.csv and the two arms' taus.
+    rel = rows[rows.metric == "recall_relative_to_ceiling"]
+    raw = rows[rows.metric == "campaign_recall"]
+
+    def at(frame, unit, point, split="test", subset="all"):
+        return frame[(frame.unit == unit)
+                     & (frame.operating_point == point)
+                     & (frame.eval_split == split)
+                     & (frame.test_subset == subset)]
+
+    primary = at(rel, "per_institution", "total_10")
+    checker.check(
+        "THE PRIMARY POINT: per-institution total_10, mean difference",
+        -0.0145, float(primary.mean_difference.mean()), source,
+        "relative recall, test / subset all, over the twelve cells - the "
+        "quantity 4.2's proposal pre-registered its verdict on", tol=5e-3)
+    checker.check(
+        "the same, raw campaign recall", -0.0050,
+        float(at(raw, "per_institution", "total_10").mean_difference.mean()),
+        source, "both metrics point the same way", tol=5e-3)
+    checker.check(
+        "cells where the primary difference is POSITIVE", 4,
+        int((primary.mean_difference > 0).sum()), source,
+        "against 8 negative - no consistent sign, which the pre-registration "
+        "required for any verdict of effect")
+    checker.check(
+        "cells where the primary difference clears its own floor", 0,
+        int(primary.below_resolution_floor.eq(False).sum()), source,
+        "zero of twelve: this is the pre-registered DOES NOT WORK outcome, "
+        "declared 2026-11-14")
+    everywhere = rel[(rel.unit == "per_institution")
+                     & (rel.operating_point == "total_10")]
+    checker.check(
+        "per-institution total_10 rows over EVERY slice", 132, len(everywhere),
+        source, "12 cells x 11 slices; the twelfth has no relative rows")
+    checker.check(
+        "and how many of those clear the floor", 0,
+        int(everywhere.below_resolution_floor.eq(False).sum()), source,
+        "not one, in any split or subset - the verdict is not a property of "
+        "the headline slice")
+
+    # the union at the same point, which is worse than null
+    union_primary = at(rel, "union", "total_10")
+    checker.check(
+        "the UNION at total_10, mean difference", -0.0417,
+        float(union_primary.mean_difference.mean()), source,
+        "below the pre-registered -0.0357 line, where the per-institution "
+        "mean is inside it", tol=5e-3)
+    checker.check(
+        "the same, raw", -0.0372,
+        float(at(raw, "union", "total_10").mean_difference.mean()), source,
+        "also past the line", tol=5e-3)
+    union_all = rel[(rel.unit == "union")
+                    & (rel.operating_point == "total_10")]
+    cleared = union_all[union_all.below_resolution_floor.eq(False)]
+    checker.check(
+        "union total_10 cells clearing the floor, over every slice", 67,
+        len(cleared), source,
+        "of 132 - half of them, where the per-institution unit has none")
+    checker.check(
+        "of those, how many are NEGATIVE", 51,
+        int((cleared.mean_difference < 0).sum()), source,
+        "against 16 positive, a 3:1 split: at the panel's tightest budget "
+        "averaging costs union recall more often than it buys it")
+
+    # the f1-vs-total_10 gap: real, and not what it was read as
+    checker.check(
+        "f1, per-institution, mean difference", 0.0404,
+        float(at(rel, "per_institution", "f1").mean_difference.mean()), source,
+        "10 of 12 positive", tol=5e-3)
+    checker.check(
+        "f1, union, mean difference", 0.0450,
+        float(at(rel, "union", "f1").mean_difference.mean()), source,
+        "9 of 12 positive", tol=5e-3)
+    checker.check(
+        "f1's negative cells, per-institution", [(0.75, 2), (1.0, 2)],
+        sorted((float(t), int(sd)) for t, sd in zip(
+            at(rel, "per_institution", "f1").query("mean_difference < 0")
+            .visibility_target,
+            at(rel, "per_institution", "f1").query("mean_difference < 0").seed)),
+        source,
+        "NOT both at target 1.0: one is at 0.75, which the first reading of "
+        "these rows had wrong")
+    checker.check(
+        "f1's negative cells, union", [(1.0, 0), (1.0, 2)],
+        sorted((float(t), int(sd)) for t, sd in zip(
+            at(rel, "union", "f1").query("mean_difference < 0").visibility_target,
+            at(rel, "union", "f1").query("mean_difference < 0").seed)),
+        source, "both at target 1.0 in this unit")
+
+    gaps = {}
+    for unit in ("per_institution", "union"):
+        values = []
+        for _, g in rel[rel.unit == unit].groupby(["eval_split", "test_subset"]):
+            values.append(
+                g[g.operating_point == "f1"].mean_difference.mean()
+                - g[g.operating_point == "total_10"].mean_difference.mean())
+        gaps[unit] = values
+    checker.check(
+        "slices where f1 exceeds total_10, per-institution", 11,
+        sum(1 for v in gaps["per_institution"] if v > 0), source,
+        "all eleven: the gap itself is robust, whatever explains it")
+    checker.check(
+        "the narrowest such gap, per-institution", 0.0550,
+        min(gaps["per_institution"]), source, "and the widest is 0.0952",
+        tol=5e-3)
+
+    # the budget point that beats f1, which is what the reading cannot survive
+    best = at(rel, "per_institution", "per_inst_50")
+    checker.check(
+        "per_inst_50, per-institution, mean difference", 0.0652,
+        float(best.mean_difference.mean()), source,
+        "a BUDGET point, larger than f1's 0.0404", tol=5e-3)
+    checker.check(
+        "per_inst_50 cells that are positive", 11,
+        int((best.mean_difference > 0).sum()), source,
+        "of twelve, against f1's 10 - more consistent as well as larger")
+    checker.check(
+        "per_inst_50 cells clearing the floor, per-institution", 4,
+        int(best.below_resolution_floor.eq(False).sum()), source,
+        "the only per-institution point in the grid where any cell clears "
+        "it; f1 clears it in none")
+    checker.check(
+        "slices where per_inst_50 beats f1, per-institution", 11,
+        sum(1 for _, g in rel[rel.unit == "per_institution"].groupby(
+            ["eval_split", "test_subset"])
+            if g[g.operating_point == "per_inst_50"].mean_difference.mean()
+            > g[g.operating_point == "f1"].mean_difference.mean()), source,
+        "eleven of eleven. A budget point dominating f1 everywhere is what "
+        "the threshold-stability reading cannot survive: it requires the "
+        "effect to vanish where tau is set by a budget")
+
+    # the one slice where the primary point reverses
+    reversal = at(rel, "per_institution", "total_10", subset="no_shared_accounts")
+    checker.check(
+        "total_10 on test / no_shared_accounts, per-institution", 0.0209,
+        float(reversal.mean_difference.mean()), source,
+        "the one slice where the primary point goes positive, 9 of 12 cells",
+        tol=5e-3)
+
+    # --- the taus: the reading's two premises, both measured ------------
+    iso_taus = REFERENCE / "phase4_isolated_taus.csv"
+    fed_taus = REFERENCE / "phase4_fedavg_taus.csv"
+    if iso_taus.exists() and fed_taus.exists():
+        keys = ["visibility_target", "seed", "institution", "operating_point"]
+        paired_taus = (pd.read_csv(iso_taus)[keys + ["tau"]]
+                       .merge(pd.read_csv(fed_taus)[keys + ["tau"]], on=keys,
+                              suffixes=("_iso", "_fed")))
+        tsrc = "docs/reference/phase4_{isolated,fedavg}_taus.csv"
+        checker.check(
+            "institution-cells where BOTH arms chose the same tau at total_10",
+            4,
+            int((paired_taus[paired_taus.operating_point == "total_10"]
+                 .pipe(lambda g: g.tau_iso == g.tau_fed)).sum()), tsrc,
+            "of 96. The reading's premise was that a budget 'sets tau, so "
+            "selection is removed' - it does not: the budget fixes the alert "
+            "VOLUME and each arm solves for its own cut")
+        checker.check(
+            "the same at per_inst_50", 0,
+            int((paired_taus[paired_taus.operating_point == "per_inst_50"]
+                 .pipe(lambda g: g.tau_iso == g.tau_fed)).sum()), tsrc,
+            "not one of 96; selection is as active at a budget point as at f1")
+        lower = {
+            point: int((g.tau_fed < g.tau_iso).sum())
+            for point, g in paired_taus.groupby("operating_point")
+        }
+        checker.check(
+            "the fewest cells where 4.2's tau is LOWER, over the seven points",
+            88, min(lower.values()), tsrc,
+            "88 to 96 of 96 at every point - averaging compresses the score "
+            "distribution, so the same volume needs a lower cut. Universal, "
+            "which is why it cannot explain an f1-versus-budget asymmetry")
+
+        iso_sum = REFERENCE / "phase4_isolated_summary.csv"
+        fed_sum = REFERENCE / "phase4_fedavg_summary.csv"
+        if iso_sum.exists() and fed_sum.exists():
+            skeys = ["visibility_target", "seed", "institution",
+                     "operating_point", "eval_split", "test_subset"]
+            take = skeys + ["recall_relative_to_ceiling", "defined"]
+            per_cell = (pd.read_csv(iso_sum)[take]
+                        .merge(pd.read_csv(fed_sum)[take], on=skeys,
+                               suffixes=("_iso", "_fed")))
+            per_cell = per_cell[
+                per_cell.defined_iso.astype(str).str.lower().eq("true")
+                & per_cell.defined_fed.astype(str).str.lower().eq("true")]
+            per_cell = per_cell[(per_cell.operating_point == "f1")
+                                & (per_cell.eval_split == "test")
+                                & (per_cell.test_subset == "all")].merge(
+                paired_taus[paired_taus.operating_point == "f1"]
+                .drop(columns="operating_point"),
+                on=["visibility_target", "seed", "institution"])
+            per_cell["gain"] = (per_cell.recall_relative_to_ceiling_fed
+                                - per_cell.recall_relative_to_ceiling_iso)
+            sick = per_cell[per_cell.tau_iso <= 0.2]
+            well = per_cell[per_cell.tau_iso > 0.9]
+            ssrc = "docs/reference/phase4_{isolated,fedavg}_summary.csv"
+            checker.check(
+                "institution-cells where 4.1's f1 tau was at or below 0.2", 3,
+                len(sick), ssrc,
+                "the pathological ones the reading said the gain came from")
+            checker.check(
+                "4.2's mean gain in exactly those cells", -0.2436,
+                float(sick.gain.mean()), ssrc,
+                "NEGATIVE, and 0 of 3 positive: the gain is absent precisely "
+                "where 4.1 was pathological, which is the reverse of the "
+                "reading", tol=5e-3)
+            checker.check(
+                "4.2's mean gain where 4.1's tau was above 0.9", 0.0833,
+                float(well.gain.mean()), ssrc,
+                "60 cells, 37 of them positive - the gain sits where 4.1 was "
+                "ALREADY well-behaved", tol=5e-3)
+            checker.check(
+                "correlation between 4.1's tau level and 4.2's gain", 0.376,
+                float(per_cell.tau_iso.corr(per_cell.gain)), ssrc,
+                "positive: the higher 4.1's threshold, the larger the gain. "
+                "The reading predicted the opposite sign", tol=5e-3)
 
     observed = report["resolution_floor_observed"]
     checker.check(

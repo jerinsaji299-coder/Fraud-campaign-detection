@@ -3638,7 +3638,7 @@ once, after D2, over the complete grid. D1's job is to produce six sound cells
 and to prove they are sound: identical ceilings, both exclusions recurred,
 eight institutions in every mean.
 
-## 5p. Stage 4.2, session D2 — targets 0.50 and 0.25, the twelve-cell report, and the comparison. CPU, commit mode. ~6.1-7.0 h, re-derived from D1.
+## 5p. Stage 4.2, session D2 — targets 0.50 and 0.25, the twelve-cell report, and the comparison. CPU, commit mode. DONE 2026-12-04: 7.20 h of cells.
 
 **Inputs:** the IBM dataset, **session A's output** (the 96 boosters), and
 **session D1's output** (its six staged `fedavg` cells). D1's cells are
@@ -3664,7 +3664,7 @@ them it would publish six.
 | Inputs | `ealtman2019 IBM Transactions for Anti Money Laundering`; **`4-1-a-train-isolated`** (`models/isolated`, 96 cells); **`4-2-d1-fedavg-t100-t075`** (`evaluate_fedavg_cells/`, six cells) |
 | Cells evaluated here | `t050_s0`, `t050_s1`, `t050_s2`, `t025_s0`, `t025_s1`, `t025_s2` |
 | Cells reloaded | D1's six at targets 1.0 and 0.75 |
-| Expected runtime | **5.6-6.5 h** of evaluation, re-derived from D1's own full-data numbers rather than the 1% sample - 4.1's eval sums for these six cells (14,448.6 s) x the measured 1.302-1.528 x the measured wall/eval 1.0636. D1's per-cell wall x6 gives 6.30-6.47 h as a direct cross-check, since fedavg's per-cell cost varied only +/-1.5% across D1's two targets. Plus ~5 min of pre-flight and ~5-10 min for assembly and the comparison: **6.1-7.0 h, with 5.0-6.4 h of margin on 12** |
+| Runtime, MEASURED | **7.20 h** of cells - 4,269.9 to 4,408.5 s each, 71.2-73.5 min - and **6.78 h** of that is evaluation. The estimate was 5.56-6.52 h ratio-based and 6.30-6.47 h direct, so the measurement is **11.2% over the direct estimate's top**. Both estimators failed the same way: `fedavg / isolated` came to **1.633-1.749** (aggregate 1.690) here against D1's 1.302-1.528, and the +/-1.5% per-cell spread D1 measured on ITS two targets is **+/-8.5%** across all four - a lower visibility target costs MORE. The one calibration that held again: wall/eval **1.0608**, inside the sample's 1.058-1.074 |
 | Expected exit codes | `evaluate-fedavg` **3**; `compare-conditions` **0** (it exits **4** only if a pairing rule is violated, which is a stop, not a bad number) |
 | Writes | `evaluate_fedavg.{md,json}`, `phase4_fedavg_*.csv` over all twelve cells, and `phase4_compare.{csv,json,md}` + `phase4_compare_headline.csv` |
 | Training | **none** |

@@ -14,7 +14,7 @@ It re-derives every **committed** figure from its source file and prints PASS
 or FAIL per figure with the value it recomputed. Exit 0 if all match. Add
 `--json` for the machine-readable form.
 
-**Current state: 578 passed, 0 failed, 0 skipped.** **Nothing is skipped for
+**Current state: 621 passed, 0 failed, 0 skipped.** **Nothing is skipped for
 the first time.** The ten that were — all session B's, reported before any
 CSV was committed — became derivable when C3's twelve-cell report landed on
 2026-11-28, and §6 now records what each one re-derived to instead of listing
@@ -500,7 +500,7 @@ inherited from the visibility assignment rather than introduced by score
 averaging — which is also why it cannot bias a 4.2 - 4.1 difference: the two
 arms' panel denominators agree row for row.
 
-## 5g. `centralized_proposal` — stage 4.4's run, before it is run (added 2026-12-01, 50 checks)
+## 5g. `centralized_proposal` — stage 4.4's run, before it is run (added 2026-12-01, 52 checks)
 
 Source: Phase 3's committed centralized record — `evaluate_baseline.csv`, its
 budget table and its validation tau curve — plus 4.1's committed union rows
@@ -565,7 +565,7 @@ third, having no record to rule it out with, moved the gate instead: 5e-3 sat
 below one campaign of 1/56, so it could only ever have fired on the smallest
 move the unexcluded mechanism produces.
 
-## 5h. `twelve_cell_fedavg` — stage 4.2's report (added 2026-12-04, 31 checks)
+## 5h. `twelve_cell_fedavg` — stage 4.2's report, and its runtime (added 2026-12-04, 46 checks)
 
 Source: **`docs/reference/phase4_fedavg*`**, the nine artifacts session D2
 filed, read against 4.1's committed files where a figure is a comparison.
@@ -601,7 +601,7 @@ exactly the published 4.1 arm. That was checked at filing time and the
 duplicate was then deleted rather than committed, so the measurement lives in
 the Decision log and not in a check.
 
-## 5i. `comparison` — the 4.2 − 4.1 difference (added 2026-12-04, 35 checks)
+## 5i. `comparison` — the 4.2 − 4.1 difference, and the verdict (added 2026-12-04, 63 checks)
 
 Source: **`docs/reference/phase4_compare.*`**. The first and only place a
 difference between the arms exists. This section covers what the comparison
