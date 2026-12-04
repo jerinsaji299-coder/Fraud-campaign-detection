@@ -214,7 +214,12 @@ def _readme_session_rows() -> dict[str, list[str]]:
     """
     out = {}
     for line in README.read_text(encoding="utf-8").splitlines():
-        match = re.match(r"^\|\s*\*\*(\w\d)\*\*\s*\|(.*)$", line)
+        # `\w+`, not `\w\d`: the first version assumed a session is named
+        # like "D1" and session F - one letter - was invisible to it, so the
+        # check passed by finding no row to compare. A mechanism that goes
+        # quiet on an input it did not anticipate is the failure this file
+        # exists to prevent, so it is written to match any session name.
+        match = re.match(r"^\|\s*\*\*(\w+)\*\*\s*\|(.*)$", line)
         if match:
             cells = [c.strip() for c in match.group(2).split("|")]
             out[match.group(1)] = re.findall(r"`([^`]+)`", cells[0])

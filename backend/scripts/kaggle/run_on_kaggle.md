@@ -1012,6 +1012,310 @@ Stage 3.4.5, the Phase 3 gate report, is written from those - by paired
 comparisons only, per lookback, per seed, at the F1-chosen taus and at every
 budget, with coverage reported separately.
 
+## 5q. Stage 4.4, session F — the centralized arm, the comparison it enters. CPU, commit mode. ~15 min to 1 h.
+
+**Inputs:** the IBM dataset and **session D2's output** (the twelve-cell
+`fedavg` report `compare-conditions` reads). Session A's 96 boosters are
+**not** needed — the centralized arm uses none of them — and the 4.1 arm is
+copied out of the **clone**, not from an attached input.
+
+**The two rows to tick, by the title they carry in the UI:**
+
+| Add Input row | Why | What it must contain |
+|---|---|---|
+| `ealtman2019 IBM Transactions for Anti Money Laundering` | the run builds the pipeline and refits one booster | `HI-Small_Trans.csv` and `HI-Small_Patterns.txt` |
+| **`4-2-d2-fedavg-t050-t025`** | `compare-conditions` needs 4.2's twelve-cell report | `phase4_fedavg_summary.csv` (**8,064** rows) and `phase4_fedavg_union.csv` (**1,008**) |
+
+**Nothing else is ticked**, and `4-1-a-train-isolated` in particular is not:
+`Fc` asserts the 4.1 arm's two files against the digests recorded on
+2026-12-04 and copies them from `docs/reference/` in the clone.
+
+| Setting | Value |
+|---|---|
+| Notebook title | **`4-4-f-centralized`** |
+| Accelerator | **None (CPU)**. One booster fit and one detection pass; no GPU quota is spent |
+| Internet | **ON** — `git clone` and `pip install` need it |
+| Mode | **Save & Run All (Commit)** |
+| Inputs | `ealtman2019 IBM Transactions for Anti Money Laundering`; **`4-2-d2-fedavg-t050-t025`** (`phase4_fedavg_{summary,union}.csv`, twelve cells) |
+| Cells evaluated | **one detection run** at model seed 0, replicated across all twelve `(target, seed)` cells |
+| Training | **one booster** — `xgboost_centralized`, L = 48, seed 0. This is a **REFIT**: Phase 3's was written inside the stage 3.3 session and never kept |
+| Expected runtime | **~15 min to 1 h**. The train leg is **measured** at 35.7 + 114.0 + 234.5 s = **6.4 min**; the detection pass is bracketed at 5-46 min, and that bracket is a *workload* ratio of the kind that has now failed three times, so `Ff` prints a CALIBRATION line to act on instead |
+| Peak memory | **15,907 MB** in the matrix build, of a 30 GB session — the largest single step here, and larger than anything 4.1 or 4.2 ran. `Fd2` stops if the headroom is not there |
+| Expected exit codes | `evaluate-centralized` **0** — it has **no** exit-3 path for a tau at a grid edge, unlike the other evaluate commands, so `Fg` checks the tau itself; `compare-conditions` **0** |
+| Writes | `phase4_centralized.{md,json}`, `phase4_centralized_{summary,taus,ceilings,outcomes}.csv`, `f_environment.json`, and `phase4_compare.{csv,json,md}` + `phase4_compare_headline.csv` **re-written with the centralized contrasts added** |
+
+**Order: `a`, `b`, `b2`, `c`, `d`, `d2`, `e`, `f`, `g`, `h`, `i`, `j` -
+twelve cells.** The same shape as D2, with `d2` doing a different job: D2's
+featurisation stop asked whether eight specs inside a cell agree, and the
+centralized arm is `K = 1` — one booster, one spec, nothing to disagree with —
+so F's `d2` is the **environment gate** instead.
+
+**Eight of the twelve are committed files**, `c` through `i`, in
+[`scripts/kaggle/f/`](f/), each run as one
+`subprocess.run([...], check=True)`. `a`, `b`, `b2` and `j` stay pasted for
+the reasons D2 established: `a` is the dataset path and `b` **is** the clone,
+`b2` checks the clone and a check of the clone run from inside it is
+circular, and `j` archives the session's own output.
+
+### What makes this session sound, named before it runs
+
+| Signal | Expected | Why it is the thing to watch |
+|---|---|---|
+| compute path | **17 of 17 hashes match** D1's | or the centralized arm is scored by different code than the arms it is subtracted from |
+| the 4.1 arm | **both digests match** the 2026-12-04 record | or this contrast is against a different baseline than 4.2's was |
+| xgboost version | Phase 3's **3.4.1** against this session's, **printed before the fit** | a match excludes a library change as the cause of a reproduction deviation; a mismatch makes one **attributable**, and that must be in the log before the number exists |
+| memory headroom | **≥ 18,000 MB** available against a 15,907 MB peak | a session that dies inside the fit leaves no artifact and no traceback |
+| the reproduction gate | recall within **two campaigns** of 0.6964285714, ceiling within **5e-4** of 0.8928571 | the booster is a refit, so this is the only evidence the comparator is Phase 3's comparator |
+| the f1 tau | **interior** to the grid, expected **0.99** | `evaluate-centralized` exits 0 regardless, so nothing else would catch an edge |
+| invariance | the twelve cells **identical** per (point, split, subset), `n_independent_runs` **1** | a centralized model cannot depend on a visibility assignment |
+| `total_B` = `per_inst_B` | equal at every B in the ROWS, not just the definition | or `operating_points(1)` is not the `K = 1` case |
+| the ceiling | centralized **equals** 4.1's union on test/all, **0.8928571** | equal denominators are what make `centralized - union` a pure detection difference |
+| 4.2's contrasts | **unchanged** by this re-run | the same inputs must give the same differences, or the comparison is not a function of its inputs |
+
+```python
+# Fa - dataset path. C1a verbatim.
+!ls /kaggle/input/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml/ | head
+```
+
+```python
+# Fb - clone and install.
+!rm -rf /kaggle/temp/repo
+!git clone --depth 1 https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git /kaggle/temp/repo
+%cd /kaggle/temp/repo/backend
+!pip install -q -r requirements.txt
+!git -C /kaggle/temp/repo rev-parse --short HEAD
+```
+
+```python
+# Fb2 - THE COMPUTE PATH IS PINNED, D2b2 verbatim. The centralized arm is
+#       scored by the same 17 files as the arms it is SUBTRACTED FROM, so
+#       a clone that scores differently would make centralized - union a
+#       difference between two versions of the scoring code as much as
+#       between two conditions. It matters here exactly as much as in D2.
+#        Hashes are sha256 of the file with CRLF normalised to LF; no file in
+#        the set contains CRLF in git, so this equals the blob hash.
+#
+#        Recorded at dad9afc (2026-11-30). The last commit to touch any of
+#        these 17 files was 531c9d1 (2026-11-18), and all 15 commits from
+#        there to dad9afc leave them byte-identical - so this manifest holds
+#        for any clone at 531c9d1 or later, which is every commit D1 could
+#        have cloned.
+import hashlib, pathlib, subprocess, sys
+
+SRC = pathlib.Path("/kaggle/temp/repo/backend/src/fraudcamp")
+COMPUTE_PATH = {
+    "federation/fedavg.py":     "225b6293e4e00fbf",
+    "federation/isolated.py":   "a31ab9a0c4b920b4",
+    "federation/views.py":      "a35954b8e15dc7bd",
+    "features.py":              "f7ff02ae2dd7ce29",
+    "models/xgb_baseline.py":   "28ed8a0e68e65ccd",
+    "windows.py":               "cb3717040d13175e",
+    "evaluation/__init__.py":   "bf748bf645ba883b",
+    "evaluation/evaluate.py":   "f82dd55466947289",
+    "evaluation/clusters.py":   "b1f316c3d6357b87",
+    "evaluation/scorers.py":    "1e5d0f5f8762120a",
+    "constants.py":             "3dc5212a55af9bcc",
+    "campaigns.py":             "20e427505ed5b5ca",
+    "splits.py":                "0455c7cf4aec64e2",
+    "institutions.py":          "24e98dd72c2f1ae2",
+    "visibility.py":            "b4bd0bc91417ec69",
+    "load_data.py":             "440e8d27055fd22b",
+    "pipeline.py":              "c0f7de281212f028",
+}
+
+sha = subprocess.run(
+    ["git", "-C", "/kaggle/temp/repo", "rev-parse", "--short", "HEAD"],
+    capture_output=True, text=True, check=True).stdout.strip()
+print(f"this clone: {sha}")
+
+mismatched, absent = [], []
+for rel, expected in COMPUTE_PATH.items():
+    path = SRC / rel
+    if not path.exists():
+        absent.append(rel)
+        continue
+    got = hashlib.sha256(
+        path.read_bytes().replace(b"\r\n", b"\n")
+    ).hexdigest()[:16]
+    flag = "ok  " if got == expected else "DIFF"
+    print(f"  {flag} {got}  {rel}")
+    if got != expected:
+        mismatched.append((rel, expected, got))
+
+if absent or mismatched:
+    detail = "".join(f"\n    {rel}: expected {exp}, got {got}"
+                     for rel, exp, got in mismatched)
+    raise AssertionError(
+        f"STOP - this clone ({sha}) does not score the way D1's clone did.\n"
+        f"  {len(absent)} file(s) absent: {absent}\n"
+        f"  {len(mismatched)} file(s) changed:{detail}\n\n"
+        "D1 and D2 together produce the twelve cells the paired 4.2 - 4.1 "
+        "comparison is taken over. Cells produced by two different versions "
+        "of the scoring code are not a paired comparison, and the difference "
+        "between the two versions would be indistinguishable from the effect "
+        "being measured.\n"
+        "Do NOT proceed. Either clone the commit D1 used, or re-run D1 on "
+        "this one so both halves come from the same code."
+    )
+print(f"compute path identical to D1's clone: {len(COMPUTE_PATH)} of "
+      f"{len(COMPUTE_PATH)} files match")
+
+# the same three behaviour checks D1b2 made, since a matching hash set proves
+# sameness and these prove correctness
+import numpy as np
+sys.path.insert(0, "/kaggle/temp/repo/backend/src")
+from fraudcamp import features, pipeline
+from fraudcamp.federation import fedavg, isolated, views as fv
+
+assert fedavg.CONDITION == "fedavg", fedavg.CONDITION
+assert hasattr(fedavg, "averaged_scorer") and hasattr(fedavg, "participating")
+assert hasattr(isolated, "high_edge_reason")
+print("building the pipeline for the behaviour probe...", flush=True)
+probe_result = pipeline.build("/kaggle/temp/repo/backend/configs/kaggle.yaml")
+asg, _ = fv.assignment_from_pipeline(probe_result, target=0.5, seed=0)
+window = probe_result.full_df.head(5000)
+mask = np.asarray(fv.visible_mask(window, 0, asg), dtype=bool)
+scorer = isolated.masked_scorer(lambda visible, t: np.full(len(visible), 7.0),
+                               0, asg)
+got = scorer(window, window["ts"].max())
+assert mask.any(), "institution 0 sees nothing in this slice - widen `window`"
+assert np.all(got[mask] == 7.0) and np.all(got[~mask] == 0.0), (
+    "the mask is not applied before the inner scorer")
+print(f"mask-first and positional scatter OK: {int(mask.sum())} of "
+      f"{len(window)} rows visible to institution 0")
+```
+
+```python
+# Fc - INPUT CHECK: D2's twelve-cell report, the 4.1 arm copied from the
+#      clone and pinned by digest, and which booster path this session is
+#      on.
+#
+#      Committed as scripts/kaggle/f/fc_inputs.py: reviewable, diffable
+#      and testable instead of pasted. check=True is the point - a failing
+#      script STOPS the session, where `!python` prints a traceback and
+#      the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/f/fc_inputs.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
+```
+
+```python
+# Fd - PRE-FLIGHT: D2d's frozen scope and floor verbatim, plus 4.4's three
+#      - O1's policy, the k = 1 budget identity, and the reproduction
+#      gate's two numbers.
+#
+#      Committed as scripts/kaggle/f/fd_preflight.py: reviewable, diffable
+#      and testable instead of pasted. check=True is the point - a failing
+#      script STOPS the session, where `!python` prints a traceback and
+#      the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/f/fd_preflight.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
+```
+
+```python
+# Fd2 - THE ENVIRONMENT GATE, before anything is fit: the xgboost version
+#       against Phase 3's record, the thread count, and the memory
+#       headroom for a 15,907 MB matrix.
+#
+#       Committed as scripts/kaggle/f/fd2_environment.py: reviewable,
+#       diffable and testable instead of pasted. check=True is the point -
+#       a failing script STOPS the session, where `!python` prints a
+#       traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/f/fd2_environment.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
+```
+
+```python
+# Fe - the pre-registered signals and the COMPARISON SPECIFICATION,
+#      printed before the train.
+#
+#      Committed as scripts/kaggle/f/fe_signals.py: reviewable, diffable
+#      and testable instead of pasted. check=True is the point - a failing
+#      script STOPS the session, where `!python` prints a traceback and
+#      the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/f/fe_signals.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
+```
+
+```python
+# Ff - the train and the detection run. Exit 0 is the only code this
+#      command returns.
+#
+#      Committed as scripts/kaggle/f/ff_centralized.py: reviewable,
+#      diffable and testable instead of pasted. check=True is the point -
+#      a failing script STOPS the session, where `!python` prints a
+#      traceback and the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/f/ff_centralized.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
+```
+
+```python
+# Fg - soundness: the reproduction gate, the tau, invariance, the k = 1
+#      identity in the rows, and the ceiling against the union's.
+#
+#      Committed as scripts/kaggle/f/fg_soundness.py: reviewable, diffable
+#      and testable instead of pasted. check=True is the point - a failing
+#      script STOPS the session, where `!python` prints a traceback and
+#      the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/f/fg_soundness.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
+```
+
+```python
+# Fh - THE COMPARISON, re-run with the centralized arm present.
+#
+#      Committed as scripts/kaggle/f/fh_compare.py: reviewable, diffable
+#      and testable instead of pasted. check=True is the point - a failing
+#      script STOPS the session, where `!python` prints a traceback and
+#      the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/f/fh_compare.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
+```
+
+```python
+# Fi - the headline, the provenance, and a check that 4.2's contrasts did
+#      not move.
+#
+#      Committed as scripts/kaggle/f/fi_headline.py: reviewable, diffable
+#      and testable instead of pasted. check=True is the point - a failing
+#      script STOPS the session, where `!python` prints a traceback and
+#      the next cell runs anyway.
+import subprocess, sys
+subprocess.run([sys.executable, "scripts/kaggle/f/fi_headline.py"],
+               cwd="/kaggle/temp/repo/backend", check=True)
+```
+
+```python
+# Fj - archive. Commit mode keeps /kaggle/working, so this is the handoff.
+import shutil, pathlib
+OUT = pathlib.Path("/kaggle/working")
+names = sorted(p.name for p in OUT.glob("phase4_fedavg*")) + sorted(
+    p.name for p in OUT.glob("phase4_compare*")) + sorted(
+    p.name for p in OUT.glob("phase4_centralized*")) + sorted(
+    p.name for p in OUT.glob("f_environment.json"))
+print("files to hand off:", names)
+shutil.make_archive(str(OUT / "phase4_centralized_f"), "gztar", root_dir=OUT,
+                    base_dir=".", logger=None)
+print("archived. Download phase4_centralized.{md,json}, the four "
+      "phase4_centralized_*.csv, f_environment.json - the only record of "
+      "what this refit ran under - and all four phase4_compare* files, "
+      "which now carry the centralized contrasts too.")
+```
+
+**What to do with the result.** `phase4_centralized.*` and the re-written
+`phase4_compare*` are the stage 4.4 result. File them the way 4.1's and 4.2's
+were — the plain names, outcome rows included, the tarball gitignored — then
+extend `verify_phase4_crosscheck.py` with a `centralized` section **before**
+any figure is quoted, and keep `f_environment.json` with them: it is the only
+record of what the refit ran under, and §4.4's reproduction gate is only
+interpretable beside it.
+
 ## 6. Later stages
 
 `train` and `evaluate` are implemented and are section 5g above: the stage

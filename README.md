@@ -2696,7 +2696,8 @@ one in either observed case — which is why the reason is
 | `constants.PHASE4_SEEDS`, `constants.PHASE4_LOOKBACK_H` | the frozen scope **in code** — `[0, 1, 2]` and `48` — so a runner cannot drift from this README. `evaluate-isolated` refuses more than one lookback outright |
 | `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **471 passed, 25 skipped** |
 | `tests/test_session_facts.py` | **11 tests** that pin a session's FACTS across the two documents that state them, rather than a list of strings: for every run-sheet section with a settings table, the notebook title, the Add Input rows, the cell order and the pre-registered exit codes are **parsed out of the sheet** and the README is required to carry them. Two checks are internal to the sheet and need no second document - the order line against the cells actually present, which is what the 2026-11-30 slip would have failed, and the settings table against the rows-to-tick table. Adding a session extends the suite with no edit |
-| `tests/test_d2_cells.py` | **14 tests** over the eight D2 cells that became files on 2026-11-30: each notebook cell is **one** `subprocess.run([...], check=True)` of one committed file and nothing more, no D2 cell uses IPython's `!python` (which does not raise on a nonzero exit), the files and the cells agree one-to-one, every file opens with the cell id it came from, `a` / `b` / `b2` / `j` are still pasted on purpose — and `d2d_preflight.py` and `d2e_signals.py` are **executed against this checkout's committed artifacts**, which is the thing a pasted cell could never offer |
+| `tests/test_session_cells.py` | **42 tests** over the two sessions whose cells are committed files, `d2/` (2026-11-30) and `f/` (2026-12-04): each notebook cell is **one** `subprocess.run([...], check=True)` of one file and nothing more, no cell uses IPython's `!python` (which does not raise on a nonzero exit), the files and the cells agree one-to-one, every file opens with the cell id it came from, `a` / `b` / `b2` / `j` are still pasted on purpose — and the cells whose every input is committed are **executed against this checkout**, which is the thing a pasted cell could never offer |
+| `tests/test_crosscheck_injections.py` | **10 tests** over the eight D2 cells that became files on 2026-11-30: each notebook cell is **one** `subprocess.run([...], check=True)` of one committed file and nothing more, no D2 cell uses IPython's `!python` (which does not raise on a nonzero exit), the files and the cells agree one-to-one, every file opens with the cell id it came from, `a` / `b` / `b2` / `j` are still pasted on purpose — and `d2d_preflight.py` and `d2e_signals.py` are **executed against this checkout's committed artifacts**, which is the thing a pasted cell could never offer |
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
@@ -4223,6 +4224,8 @@ rather than the run.
 | 2026-11-30 | **THE 1% SAMPLE'S `fedavg / isolated` RATIO DID NOT HOLD AT FULL SCALE, and D1 is what measured it: 1.03-1.12 predicted, **1.302-1.528** measured, the aggregate understated **1.32x**.** D1's six cells took **21,639.6 s of evaluation and 6.39 h of wall clock**, against a plan of 4.2-5.1 h - which is the *fallback* column's range, not the fast one. **D2 is re-derived from D1's own full-data numbers**: 4.1's eval sums for the remaining six cells (14,448.6 s, 4.3% cheaper than the six D1 ran) x the measured ratio x the measured wall/eval = **5.56-6.52 h**, cross-checked by D1's own per-cell wall x6 at **6.30-6.47 h**, so **6.1-7.0 h with 5.0-6.4 h of margin** once pre-flight, the twelve-cell assembly and `compare-conditions` are added. The margin is **thinner than the fast plan assumed** - 5.0-6.4 h against ~6.5-7.5 h - and nowhere near binding, so the six-cells-a-session split holds | The caveat was already written and was the right caveat: a ratio measured on 20k rows applied to 2M, with nothing in the repository able to quantify it. What is new is the quantity. This is **the second runtime figure from the 2026-11-16 dry run to be corrected after the fact**, after the 2026-11-28 `eval_seconds` labelling correction - and the first to be wrong rather than mislabelled. The estimate's *conclusion* survives, as B's did: 12 h was never at risk | §[6](#6-scope-runtime-and-where-the-sessions-cut); `verify_phase4_crosscheck.py` section `session_d1` |
 | 2026-11-30 | **The OTHER cross-scale borrow from the same dry run HELD, and the 1.08-factor section's “nothing in the repository can quantify it” is retired.** D1 is the first session to record full-data per-cell **wall clocks** beside its own `eval_seconds`, so wall / eval is now measured at full scale: **1.0626-1.0651, aggregate 1.0636**, inside the **1.058-1.074** the sample's four committed pairs give | The two borrows differ in kind, and that is the lesson to carry: a ratio between **two clocks on the same code path** scaled, while a ratio between **two different amounts of work** did not. Every per-cell wall figure derived from `eval_seconds` rests on the one that held | [the 1.08 factor's section](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `docs/reference/phase4_chain_sample_wall_calibration.csv` |
 | 2026-11-30 | **The fallback's full-data cost is UNQUANTIFIED, the hours derived from it are retired, and the stop is KEPT.** The sample measured the fallback at 1.49-1.64x a cell; D1 then measured the **fast path** on full data at 1.302-1.528x - *inside that range* - so neither the sample's ratios nor the gap between its two paths transfers, and `D1d2` / `D2d2` no longer quote 1.49-1.64x as a full-data cost | **Ground two is untouched**: a firing is a finding about fragmentation, not a scheduling event, which is the reason the stop exists. What the 2026-11-29 measurement still establishes is what it was taken for - the fallback is **not ~8x**, so the contingency is not three cells a session. The only indication left is the sample's own fast -> fallback multiplier, ~1.45x, which on D1's measured 6.39 h puts six fallback cells near **9.3 h** and leaves **~2.2 h** inside the limit rather than the ~4.5 h recorded on 2026-11-29 - an indication, not a budget, since it is the same kind of borrow that has just failed | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `run_on_kaggle.md` D1d2 / D2d2 |
+| 2026-12-04 | **SESSION F IS WRITTEN and not run: twelve cells, eight of them committed files under `scripts/kaggle/f/`, and `d2`'s slot does a different job.** D2's `d2` asked whether eight specs inside a cell agree on their vocabularies; the centralized arm is `K = 1` - one booster, one spec, nothing to disagree with - so F's `d2` is the **environment gate** instead: xgboost's version against Phase 3's recorded **3.4.1** printed **before anything is fit**, the thread count recorded for the first time in this project, and a **stop** if less than 18,000 MB is available against the matrix's measured 15,907 MB peak | The gate is only worth something before the fit. A version match **excludes** a library change as the cause of a reproduction deviation; a mismatch makes one **attributable**, and Kaggle runs the latest container image so a mismatch is likely rather than alarming - what matters is that it is in the log before the number exists rather than argued about after. Memory is the only thing here that stops, because a session dying inside a 234-second fit leaves no artifact and no traceback. And `evaluate-centralized` returns **0 only** - no exit-3 path for a tau at a grid edge, unlike the other evaluate commands - so `Fg` checks the tau itself rather than reading it off the exit code | `run_on_kaggle.md` §5q; `scripts/kaggle/f/`; `tests/test_session_cells.py` |
+| 2026-12-04 | **A gap in the session-facts mechanism, found by using it: its regex assumed a session is named like `D1` and session **F** - one letter - was invisible to it.** The check passed by finding no row to compare rather than by comparing | **A mechanism that goes quiet on an input it did not anticipate is exactly the failure that file exists to prevent**, so this is logged rather than quietly fixed: the regex is now `\w+`, and the reason is in a comment beside it. It was caught the first time a new session was added, which is the cheapest moment, and by the test itself refusing to pass - it demanded F's facts in the README before F had any | `tests/test_session_facts.py` |
 | 2026-12-04 | **THE STAGE 4.2 RESULT: score averaging does not clear the floor at the primary point, and the mechanism proposed for the pattern around it DID NOT SURVIVE testing.** Per-institution `total_10`, test / subset `all`: mean **−0.0145** relative and **−0.0050** raw, 4 positive and 8 negative, **inside its own floor in all twelve cells** — and **0 of 132** cells clear it across every split and subset. The pre-registered *does not work*, declared 2026-11-14. The union at the same point is **worse than null**: mean **−0.0417**, past the −0.0357 harm line, with **51 of the 67** floor-clearing cells negative | A threshold-stability mechanism was proposed from the 24 headline rows and **tested against the full comparison before publication**. It failed on both premises. (1) A budget does not remove selection: the arms choose different taus in **96 of 96** institution-cells at `per_inst_50` and 92 of 96 at `total_10`, with median |Δtau| as large as f1's. (2) The gain does not sit where 4.1 was pathological but in the **opposite** place — **−0.2436** mean gain in the 3 cells where 4.1's tau was ≤0.2, **+0.0833** in the 60 where it was >0.9, correlation with 4.1's tau level **+0.376**. And the asymmetry is not f1-versus-budget at all: **`per_inst_50`, a budget point, beats f1 in 11 of 11 slices** and is the only per-institution point where any cell clears the floor. **Dropped.** What is published instead is the budget gradient as a description, the universal tau compression (4.2's cut lower in 88-96 of 96 cells at every point) as the one solid fact, and **no mechanism** | §[4.2's result](#9-the-result--run-2026-12-04); `verify_phase4_crosscheck.py` section `comparison` |
 | 2026-12-04 | **A THIRD timing figure did not transfer, and the one that keeps transferring is a different kind.** D2's six cells: **7.20 h wall, 6.78 h eval**, against 5.56-6.52 h ratio-based and 6.30-6.47 h direct — **11.2% over**. `fedavg / isolated` came to **1.633-1.749** (aggregate 1.690) against D1's 1.302-1.528, and the **±1.5%** per-cell spread the direct estimator rested on is **±8.5%** across four targets: a lower visibility target costs about **13% more** a cell | The three failures are a mislabelled sum (2026-11-28), a cross-**scale** borrow (2026-11-30, 1.32x), and a cross-**scope** borrow at the same scale (this one). The survivor is **wall / eval**: 1.058-1.074 on the sample, **1.0636** in D1, **1.0608** in D2. So the rule holds across all four — **a ratio between two clocks on the same code path transfers; a ratio between two different amounts of work does not** — and 4.4's own estimate is the second kind, so F prints a calibration line rather than trusting it | §[6](#6-scope-runtime-and-where-the-sessions-cut); `run_on_kaggle.md` §5p |
 | 2026-12-04 | **The byte-identity of the 4.1 arm is now checkable rather than a measurement only one run saw.** All four digests recovered from D2's archive and recorded: the returned `phase4_isolated_summary.csv` and the committed one both hash to `30f64f7b9228e694ea30eaaf0628e74b9f51bbc0032e9aa7087a0138207949cf`, and the two unions both to `140e7c6b4bab37d787f32562b2c3ec74116c3486d70903ea0e8d4dc8698427d9` | The equality itself is history and cannot be recomputed, but the committed files' digests are now **asserted by the cross-check**, so an edit to the published 4.1 arm after the comparison ran would surface instead of silently changing what 4.2 was measured against. The injection harness that verifies the two artifact-reading sections is committed as `tests/test_crosscheck_injections.py` for the same reason: verification that lives in a scratchpad is unverified the moment the machine is cleaned | `twelve_cell_fedavg`'s sha256 checks; `tests/test_crosscheck_injections.py` |
@@ -6168,15 +6171,32 @@ inside the ~2 h §5m allowed.** The `--retrain` branch adds one booster over
 each, so minutes rather than hours, but nothing has measured a full-data
 centralized fit.
 
-**One session, `4-4-f-centralized`**, keeping §5m's letter **F** so its
-cross-references hold; §5m's D and E are superseded by D1 and D2, F is not.
-Three input rows:
+**One session**, keeping §5m's letter **F** so its cross-references hold;
+§5m's D and E are superseded by D1 and D2, F is not. **The notebook is
+written** — [`run_on_kaggle.md` §5q](backend/scripts/kaggle/run_on_kaggle.md),
+twelve cells in the order `a, b, b2, c, d, d2, e, f, g, h, i, j`, eight of
+them committed files under
+[`scripts/kaggle/f/`](backend/scripts/kaggle/f/):
+
+| Session | Notebook, and the exits it pre-registers | What it runs | Runtime |
+|---|---|---|---:|
+| **F** | `4-4-f-centralized` — `evaluate-centralized 0, compare-conditions 0` | one booster refit, one detection run replicated over twelve cells, then `compare-conditions` with the centralized arm present | **~15 min – 1 h** |
+
+`evaluate-centralized` returns **0 only** — it has no exit-3 path for a tau at
+a grid edge, unlike the other evaluate commands — so `Fg` checks the tau
+itself rather than reading it off the exit code.
+
+Two input rows, not three:
 
 | Add Input row | Why | What it must contain |
 |---|---|---|
 | `ealtman2019 IBM Transactions for Anti Money Laundering` | the run builds the pipeline | `HI-Small_Trans.csv`, `HI-Small_Patterns.txt` |
 | ~~Phase 3's model output~~ | **not available — the booster is refit in session, see above** | — |
 | **`4-2-d2-fedavg-t050-t025`** | `compare-conditions` reads 4.2's twelve-cell report | `phase4_fedavg_summary.csv` and `phase4_fedavg_union.csv` over all twelve cells |
+
+`Fc` asserts the 4.1 arm's two files against the digests recorded on
+2026-12-04 before copying them out of the clone, so this contrast is against
+exactly the baseline 4.2's was.
 
 **So F needs exactly two rows** — the dataset and D2's output.
 `4-1-a-train-isolated` is **not** needed: the centralized arm uses none of the
@@ -6833,6 +6853,20 @@ project-root/
           d2g_soundness.py        1,152 ceiling rows, the exclusion set, degeneracy
           d2h_compare.py          compare-conditions - the only 4.2 - 4.1 difference
           d2i_headline.py         the headline table and its provenance
+        f/                        session F's cells, same shape (2026-12-04, written not run)
+          paths.py                a deliberate copy of d2/paths.py: d2/'s files are the record of a
+                                    run that happened and are not edited to share a module
+          fc_inputs.py            D2's twelve-cell report, and the 4.1 arm pinned by sha256
+          fd_preflight.py         D2d's scope and floor verbatim, plus O1's policy, the k = 1
+                                    budget identity, and the reproduction gate's two numbers
+          fd2_environment.py      THE ENVIRONMENT GATE: xgboost's version against Phase 3's record
+                                    before anything is fit, the thread count recorded for the first
+                                    time, and a memory stop for the 15,907 MB matrix
+          fe_signals.py           the pre-registered signals and the comparison specification
+          ff_centralized.py       the refit and the detection run, with a calibration line
+          fg_soundness.py         the reproduction gate and five more stops
+          fh_compare.py           compare-conditions, with the centralized arm present
+          fi_headline.py          the headline, and a check that 4.2's contrasts did not move
     tests/
       conftest.py                 src/ on sys.path, the `mini_dataset` synthetic-dataset fixture, and
                                     the dependency guard: a package declared in requirements.txt but not
@@ -8708,6 +8742,54 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-04 (session F is written: stage 4.4's notebook, twelve cells)** —
+  the proposal approved as revised, so this is the notebook. `a`, `b`, `b2`
+  and `j` pasted; `c` through `i` as `subprocess.run([...], check=True)` of
+  committed files under `backend/scripts/kaggle/f/`. `b2` carries the
+  compute-path pin verbatim from D2's, because the centralized arm is scored
+  by the same **17** files as the arms it is **subtracted from**. Two input
+  rows: the dataset and `4-2-d2-fedavg-t050-t025`; the 4.1 arm comes from the
+  clone and `Fc` asserts both of its **sha256** digests before using it.
+
+  **D2's `d2` slot does a different job here.** Its featurisation stop asked
+  whether eight specs inside a cell agree; `K = 1` has one booster and one
+  spec, so F's `d2` is the **environment gate**: xgboost's version against
+  Phase 3's recorded **3.4.1** printed **before anything is fit**, `numpy` and
+  `pandas` recorded because Phase 3 did not record them, `os.cpu_count()` and
+  the thread count recorded for the first time in this project, and a **stop**
+  if less than **18,000 MB** is available against the matrix's measured
+  **15,907 MB** peak — a session that dies inside a 234-second fit leaves no
+  artifact and no traceback.
+
+  **The reproduction gate is wired as specified**: recall against
+  **0.6964285714** at the phase's own floor of **two campaigns**, ceiling
+  against **0.8928571** at **5e-4**, with the retrain provenance in the
+  report's first paragraph. `Fg` also checks the five other
+  mis-specification stops — including the selected tau, because
+  `evaluate-centralized` returns **0 only** and would not signal an edge — and
+  `Fi` checks that re-running `compare-conditions` left 4.2's contrasts
+  **unchanged**, since the same inputs must give the same differences.
+
+  **`tests/test_d2_cells.py` becomes `test_session_cells.py`**, parametrised
+  over both sessions rather than copied: **42 tests**, and adding a session is
+  now one dict entry. Three of F's cells run against this checkout —
+  `fd_preflight.py`, `fe_signals.py` and `fd2_environment.py` — with
+  `PHASE4_OUT` pointed at a temporary directory so a cell that writes a record
+  cannot write into the repo.
+
+  **And the session-facts mechanism had a gap, found by using it**: its regex
+  assumed a session is named like `D1`, so **F** was invisible and the check
+  passed by finding nothing to compare. Fixed to `\w+` with the reason in a
+  comment, and logged — a mechanism that goes quiet on an unanticipated input
+  is the failure that file exists to prevent. It was caught at the cheapest
+  possible moment, by the test refusing to pass when F's facts were not yet
+  in the README.
+
+  Cross-check **621 passed, 0 failed, 0 skipped**; backend **551 passed, 25
+  skipped** (was 518: 42 session-cell tests in place of 14, and F's three
+  runnable cells). The run sheet's **129** snippets parse and its 7 anchors
+  resolve; README links 291, 0 dangling.
 
 - **2026-12-04 (stage 4.2's result, and a mechanism dropped before
   publication)** — **score averaging does not clear the floor at the primary
