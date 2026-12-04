@@ -52,3 +52,8 @@ docs/reference/phase4_isolated_complete.tar.gz
 # docs/reference/phase4_fedavg_d1.*; the plain phase4_fedavg.* names stay
 # reserved for D2's twelve-cell report. Same ground as the line above.
 docs/reference/phase4_fedavg_d1.tar.gz
+
+# --- phase 4 stage 4.2: and D2's, which bundles the twelve-cell report now
+# tracked individually under docs/reference/phase4_fedavg.* and the four
+# phase4_compare* files. Same ground as the two lines above.
+docs/reference/phase4_fedavg_d2.tar.gz
