@@ -1014,6 +1014,8 @@ budget, with coverage reported separately.
 
 ## 5q. Stage 4.4, session F — the centralized arm, the comparison it enters. CPU, commit mode. ~15 min to 1 h.
 
+> **RUN 1, 2026-12-06: stopped at exit 4 in `Fh`, and the stop was correct.** Everything the proposal named as a risk came back clean — the reproduction gate **exact** (recall 0.6964285714 against 0.6964285714, ceiling and tau exact), **xgboost 3.4.1 on both sides**, all six `Fg` checks passed, `Ff` **9.2 min** — and then `compare-conditions` found **336 duplicated pairing keys**. The replicated rows carried the **model** seed where the **cell's** seed belongs, so twelve cells collapsed onto four. Fixed at the write site in `federation/centralized.py`, which is **outside** `Fb2`'s 17 hashed files, so none of the cells below changed and a re-run of this section as written is the right next run. `Fg` gained section 5 — see the signals table — and section 6 now pre-registers its 144 pairs. **Re-run also measures something:** identical rows on run 2 would make the refit's determinism a measurement rather than an inference from one exact match.
+
 **Inputs:** the IBM dataset and **session D2's output** (the twelve-cell
 `fedavg` report `compare-conditions` reads). Session A's 96 boosters are
 **not** needed — the centralized arm uses none of them — and the 4.1 arm is
@@ -1039,9 +1041,9 @@ copied out of the **clone**, not from an attached input.
 | Inputs | `ealtman2019 IBM Transactions for Anti Money Laundering`; **`4-2-d2-fedavg-t050-t025`** (`phase4_fedavg_{summary,union}.csv`, twelve cells) |
 | Cells evaluated | **one detection run** at model seed 0, replicated across all twelve `(target, seed)` cells |
 | Training | **one booster** — `xgboost_centralized`, L = 48, seed 0. This is a **REFIT**: Phase 3's was written inside the stage 3.3 session and never kept |
-| Expected runtime | **~15 min to 1 h**. The train leg is **measured** at 35.7 + 114.0 + 234.5 s = **6.4 min**; the detection pass is bracketed at 5-46 min, and that bracket is a *workload* ratio of the kind that has now failed three times, so `Ff` prints a CALIBRATION line to act on instead |
+| Expected runtime | **~15 min to 1 h**. The train leg was estimated at 35.7 + 114.0 + 234.5 s = **6.4 min** and the detection pass bracketed at 5-46 min; run 1 **measured the whole `Ff` cell at 9.2 min**, inside the bracket. `Ff` still prints a CALIBRATION line, because the bracket is a *workload* ratio of the kind that has failed three times |
 | Peak memory | **15,907 MB** in the matrix build, of a 30 GB session — the largest single step here, and larger than anything 4.1 or 4.2 ran. `Fd2` stops if the headroom is not there |
-| Expected exit codes | `evaluate-centralized` **0** — it has **no** exit-3 path for a tau at a grid edge, unlike the other evaluate commands, so `Fg` checks the tau itself; `compare-conditions` **0** |
+| Expected exit codes | `evaluate-centralized` **0** — it has **no** exit-3 path for a tau at a grid edge, unlike the other evaluate commands, so `Fg` checks the tau itself; `compare-conditions` **0**. Run 1 returned 0 and **4**: exit 4 is the non-identical-cells stop, and it is what a duplicated pairing key looks like from `Fh` |
 | Writes | `phase4_centralized.{md,json}`, `phase4_centralized_{summary,taus,ceilings,outcomes}.csv`, `f_environment.json`, and `phase4_compare.{csv,json,md}` + `phase4_compare_headline.csv` **re-written with the centralized contrasts added** |
 
 **Order: `a`, `b`, `b2`, `c`, `d`, `d2`, `e`, `f`, `g`, `h`, `i`, `j` -
@@ -1065,10 +1067,11 @@ circular, and `j` archives the session's own output.
 | the 4.1 arm | **both digests match** the 2026-12-04 record | or this contrast is against a different baseline than 4.2's was |
 | xgboost version | Phase 3's **3.4.1** against this session's, **printed before the fit** | a match excludes a library change as the cause of a reproduction deviation; a mismatch makes one **attributable**, and that must be in the log before the number exists |
 | memory headroom | **≥ 18,000 MB** available against a 15,907 MB peak | a session that dies inside the fit leaves no artifact and no traceback |
-| the reproduction gate | recall within **two campaigns** of 0.6964285714, ceiling within **5e-4** of 0.8928571 | the booster is a refit, so this is the only evidence the comparator is Phase 3's comparator |
+| the reproduction gate | recall within **two campaigns** of 0.6964285714, ceiling within **5e-4** of 0.8928571 — run 1 came back **exact, delta 0.0000000** | the booster is a refit, so this is the only evidence the comparator is Phase 3's comparator |
 | the f1 tau | **interior** to the grid, expected **0.99** | `evaluate-centralized` exits 0 regardless, so nothing else would catch an edge |
 | invariance | the twelve cells **identical** per (point, split, subset), `n_independent_runs` **1** | a centralized model cannot depend on a visibility assignment |
-| `total_B` = `per_inst_B` | equal at every B in the ROWS, not just the definition | or `operating_points(1)` is not the `K = 1` case |
+| the pairing key | **1,008 rows on 1,008 distinct keys**, none missing — added after run 1 stopped on exactly this | a repeated key makes `compare-conditions` a cross product; invariance cannot see it, because it counts distinct *values* and not labels |
+| `total_B` = `per_inst_B` | equal at every B in the ROWS, not just the definition, over a **pre-registered 144** pairs | or `operating_points(1)` is not the `K = 1` case — and run 1's *“0 of 432”* was the cross product, not a pass |
 | the ceiling | centralized **equals** 4.1's union on test/all, **0.8928571** | equal denominators are what make `centralized - union` a pure detection difference |
 | 4.2's contrasts | **unchanged** by this re-run | the same inputs must give the same differences, or the comparison is not a function of its inputs |
 

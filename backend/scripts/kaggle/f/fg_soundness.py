@@ -4,6 +4,18 @@ Six of the proposal's seven mis-specification stops are checked here; the
 seventh (the compute-path hashes) was `b2`, before anything ran. The
 reproduction gate is first because it is the one that decides whether the
 comparator is Phase 3's comparator at all.
+
+**Section 5 was added after F's first run, 2026-12-06.** That run passed every
+check in this file and then stopped `compare-conditions` at exit 4: the
+replicated rows carried the MODEL seed in the `seed` column, so the twelve
+cells collapsed onto four and every pairing key appeared three times. Two
+checks here looked straight past it. Invariance (section 4) counts distinct
+*values* per (point, split, subset) and passed, because the values were
+right - it cannot see a wrong label. The row count passed, because 1,008 rows
+on 336 keys is still 1,008 rows. Nothing asserted the pairing key was unique,
+and nothing asserted it was complete. Section 5 asserts both, on the written
+CSV, so the next occurrence fails seconds after the run rather than one cell
+later.
 """
 from __future__ import annotations
 
@@ -13,8 +25,8 @@ import pandas as pd
 
 from paths import OUT, REF
 
-from fraudcamp.federation import centralized
-from fraudcamp import evaluation
+from fraudcamp.federation import centralized, isolated
+from fraudcamp import constants, evaluation
 
 RECALL_TARGET = centralized.PHASE3_L48_TEST[0]["campaign_recall"]
 CEILING_TARGET = centralized.PHASE3_L48_CEILING
@@ -140,11 +152,94 @@ print(f"  n_independent_runs on every row: "
       f"{sorted(set(summary.get('n_independent_runs', pd.Series([1]))))} - "
       "one run, replicated; twelve cells are not twelve measurements")
 
-# --- 5. total_B = per_inst_B in the OUTPUT, not just the definition -----
+# --- 5. the pairing key: unique, and complete --------------------------
 print()
 print("=" * 78)
-print("5. total_B = per_inst_B at k = 1, in the rows themselves")
+print("5. THE PAIRING KEY - one row per cell, and every cell there")
 print("=" * 78)
+points = [p["operating_point"] for p in isolated.operating_points(1)]
+splits = sorted(set(summary.eval_split.dropna()))
+expected_keys = {
+    (float(target), int(seed), point, split, subset)
+    for target in report["targets"] for seed in report["seeds"]
+    for point in points for split in splits
+    for subset in constants.TEST_SUBSETS
+}
+counts = summary.groupby(list(centralized.CELL_KEY), dropna=False).size()
+seen_keys = {
+    (float(t), int(sd), p, sp, sub) for t, sd, p, sp, sub in counts.index
+}
+repeated = counts[counts > 1]
+missing = sorted(expected_keys - seen_keys)
+unexpected = sorted(seen_keys - expected_keys)
+print(f"  key: {list(centralized.CELL_KEY)}")
+print(f"  {len(summary)} rows on {len(counts)} distinct keys; "
+      f"{len(expected_keys)} expected "
+      f"({len(report['targets'])} targets x {len(report['seeds'])} seeds x "
+      f"{len(points)} points x {len(splits)} splits x "
+      f"{len(constants.TEST_SUBSETS)} subsets)")
+print(f"  max multiplicity {int(counts.max()) if len(counts) else 0}, "
+      f"{len(repeated)} duplicated, {len(missing)} missing, "
+      f"{len(unexpected)} unexpected")
+if len(repeated) or missing or unexpected:
+    raise SystemExit(
+        "STOP - the replicated rows are not one per cell.\n"
+        f"  duplicated, up to five: {list(repeated.index[:5])}\n"
+        f"  missing, up to five:    {missing[:5]}\n"
+        f"  unexpected, up to five: {unexpected[:5]}\n"
+        "A condition-level contrast merges on this key, so a duplicated key "
+        "is a cross product - every n_pairs downstream inflated - and a "
+        "missing one is a cell this run did not cover.\n"
+        "On F's first run the cause was the seed COLUMN, not the row count: "
+        "`summarize` reports the detection run's seed, the run happens once "
+        "per model seed here, and the splat overwrote the cell's seed with "
+        "it. Fix the label at the write site. Do NOT deduplicate - 1,008 "
+        "rows is the right number of rows, and dropping two thirds of a "
+        "correctly sized output would hide the defect instead of removing it."
+    )
+print("  unique and complete, so the merge downstream is a pairing and not "
+      "a cross product")
+audit = report.get("pairing_key_audit")
+if audit is None:
+    raise SystemExit(
+        "the report carries no `pairing_key_audit`. The library gained that "
+        "guard on 2026-12-06 and raises before writing a file that fails it, "
+        "so a report without the field was produced by code that could not "
+        "have checked - and this section is then the only thing standing "
+        "between a cross product and the comparison."
+    )
+print(f"  the library's own audit agrees: {audit['summary']}")
+if not audit["ok"]:
+    raise SystemExit(f"the library's audit says not ok: {audit}")
+# the taus and outcomes carry the same label and were wrong in the same way -
+# the taus were not, which is how the two files disagreed about which cell a
+# row belonged to
+tau_keys = taus.groupby(["visibility_target", "seed", "operating_point"],
+                        dropna=False).size()
+print(f"  taus: {len(taus)} rows on {len(tau_keys)} keys, max multiplicity "
+      f"{int(tau_keys.max()) if len(tau_keys) else 0}")
+if len(tau_keys) and int(tau_keys.max()) > 1:
+    raise SystemExit(
+        "STOP - the tau rows repeat a (target, seed, point) key. On F's "
+        "first run these were the CORRECT ones, which is how the summary and "
+        "the taus came to disagree about which cell a row belonged to; if "
+        "they are wrong now, the label has moved in the other direction."
+    )
+
+# --- 6. total_B = per_inst_B in the OUTPUT, not just the definition -----
+print()
+print("=" * 78)
+print("6. total_B = per_inst_B at k = 1, in the rows themselves")
+print("=" * 78)
+# The expected number of PAIRS, pre-registered rather than printed. On F's
+# first run this section printed "0 of 432 differing" and read as a clean
+# pass; 432 was the cross product of the duplicated seed label - 48 keys at
+# 3 x 3 - where the right answer is 144. A sign count whose denominator is
+# not stated cannot be read, which is the rule this phase applies everywhere
+# else. 144 = 4 targets x 3 seeds x 3 splits x 4 subsets.
+EXPECTED_PAIRS = (len(report["targets"]) * len(report["seeds"])
+                  * len(splits) * len(constants.TEST_SUBSETS))
+print(f"  expected pairs per budget: {EXPECTED_PAIRS}")
 for budget in (10, 50, 100):
     a = summary[summary.operating_point == f"total_{budget}"]
     b = summary[summary.operating_point == f"per_inst_{budget}"]
@@ -152,7 +247,17 @@ for budget in (10, 50, 100):
                             "test_subset"], suffixes=("_t", "_p"))
     differing = int((merged.campaign_recall_t.fillna(-1)
                      != merged.campaign_recall_p.fillna(-1)).sum())
-    print(f"  B = {budget:3d}: {len(merged)} paired rows, {differing} differ")
+    print(f"  B = {budget:3d}: {len(merged)} of {EXPECTED_PAIRS} paired rows, "
+          f"{differing} differ")
+    if len(merged) != EXPECTED_PAIRS:
+        raise SystemExit(
+            f"STOP - total_{budget} against per_inst_{budget} paired "
+            f"{len(merged)} rows where {EXPECTED_PAIRS} were pre-registered. "
+            "More than expected is a cross product on a repeated key and "
+            "every count in this section is then inflated; fewer is a cell "
+            "one of the two points does not cover. Section 5 names the cause "
+            "to look for first."
+        )
     if differing:
         raise SystemExit(
             f"STOP - total_{budget} and per_inst_{budget} disagree in "
@@ -161,10 +266,10 @@ for budget in (10, 50, 100):
             "requirement is not met by construction."
         )
 
-# --- 6. the ceiling, against the union's -------------------------------
+# --- 7. the ceiling, against the union's -------------------------------
 print()
 print("=" * 78)
-print("6. THE CEILING - centralized against 4.1's union")
+print("7. THE CEILING - centralized against 4.1's union")
 print("=" * 78)
 iso_union = pd.read_csv(REF / "phase4_isolated_union.csv")
 cen = ceilings[(ceilings.eval_split == "test")
@@ -186,4 +291,4 @@ if c_vals != u_vals:
         "raising, which is why it is a stop here."
     )
 print("  equal, so centralized - union is a pure DETECTION difference")
-print("\nall six soundness checks passed; the comparison may be run")
+print("\nall seven soundness checks passed; the comparison may be run")

@@ -17,7 +17,11 @@ places where an optimisation could silently become a different answer:
    keeps 4.3 - 4.1 paired against one denominator;
 4. **centralized is the K = 1 case** — the mask is all-true, `total_B` and
    `per_inst_B` coincide by definition rather than by special case, and the
-   model-seed policy has to be named because the three readings disagree.
+   model-seed policy has to be named because the three readings disagree;
+5. **a replicated row is labelled with the cell it stands for** - the one arm
+   whose detection run happens once and is copied across the grid is the one
+   arm where a row can carry the wrong cell, and it did: see
+   `test_a_replicated_row_carries_the_cells_seed_not_the_runs`.
 
 `test_the_phase4_guards_can_fail` at the bottom reproduces the bugs these
 guard against.
@@ -58,6 +62,26 @@ def trained(world):
     """The 4.1 boosters: what 4.2 shares and what 4.3 is compared against."""
     result, assignment = world
     return isolated.train_all_isolated(result.full_df, assignment, lookback_h=L)
+
+
+@pytest.fixture(scope="module")
+def centralized_run(world):
+    """One real `centralized.run` over a small grid, for the label tests.
+
+    Small on purpose - two targets, one split - because what is under test is
+    the LABEL on a row, which does not depend on how many rows there are.
+    """
+    result, _ = world
+    booster = xgb_baseline.train_baseline(
+        result.full_df, lookback_h=L,
+        params=xgb_baseline.XGBParams(seed=0),
+        variant="xgboost_centralized",
+    )
+    return centralized.run(
+        result, {0: booster}, "matched_seed0",
+        targets=(0.25, 0.5), seeds=(0, 1, 2), lookback_h=L,
+        splits=("test",), retrained=True,
+    )
 
 
 def _a_window(result, split="test"):
@@ -496,6 +520,128 @@ def test_total_and_per_institution_budgets_coincide_for_one_institution():
     eight = {p["operating_point"]: p for p in isolated.operating_points(8)}
     assert eight["total_10"]["per_institution_budget"] == 1.25
     assert eight["per_inst_10"]["per_institution_budget"] == 10.0
+
+
+def test_a_replicated_row_carries_the_cells_seed_not_the_runs(centralized_run):
+    """Session F's first run, 2026-12-06, reproduced as a test.
+
+    `evaluation.summarize` and `evaluation.outcome_records` both report
+    `result.seed`, the seed of the detection run. For every other condition
+    that *is* the cell's seed, because the run happens once per cell. For this
+    one the run happens once per MODEL seed and is replicated, so splatting
+    the summary last stamped model seed 0 into all twelve cells: 1,008 rows on
+    336 keys, each three times, and `compare-conditions` stopped at exit 4 on
+    a duplicated pairing key. It was right to stop - a merge on that key is a
+    cross product.
+
+    The tau rows were CORRECT throughout, because they never splat a summary,
+    which is how the two files came to disagree about which cell a row
+    belonged to. All three are checked here.
+    """
+    rows = pd.DataFrame(centralized_run["rows"])
+    taus = pd.DataFrame(centralized_run["tau_rows"])
+    outcomes = pd.DataFrame(centralized_run["outcome_rows"])
+
+    for name, frame in (("summary", rows), ("taus", taus),
+                        ("outcomes", outcomes)):
+        assert sorted(frame.seed.unique()) == [0, 1, 2], (
+            f"the {name} rows carry seeds {sorted(frame.seed.unique())}, not "
+            "the three cell seeds. A replicated row must be labelled with the "
+            "cell it stands for"
+        )
+    # and the run's own seed is still there, under the name that cannot be
+    # mistaken for the cell's
+    assert sorted(rows.replicated_from_model_seed.unique()) == [0]
+    assert (rows[rows.seed != 0].replicated_from_model_seed == 0).all(), (
+        "a row in cell seed 1 or 2 must still say which run it came from"
+    )
+
+
+def test_the_replicated_rows_are_one_per_cell_and_every_cell_is_there(
+    centralized_run,
+):
+    """Unique AND complete, on the key a condition contrast merges on.
+
+    Neither half was asserted anywhere before 2026-12-06, and the two checks
+    that ran on the same rows each looked just past the defect: invariance
+    counts distinct *values* per (point, split, subset) and so cannot see a
+    wrong label, and the row count was right - 1,008 rows on 336 keys is
+    still 1,008 rows.
+    """
+    rows = pd.DataFrame(centralized_run["rows"])
+    points = [p["operating_point"] for p in isolated.operating_points(1)]
+    expected = {
+        (target, seed, point, "test", subset)
+        for target in (0.25, 0.5) for seed in (0, 1, 2)
+        for point in points for subset in constants.TEST_SUBSETS
+    }
+    counts = rows.groupby(list(centralized.CELL_KEY), dropna=False).size()
+    assert set(counts.index) == expected, (
+        f"{sorted(expected - set(counts.index))[:3]} missing, "
+        f"{sorted(set(counts.index) - expected)[:3]} unexpected"
+    )
+    assert counts.max() == 1, counts[counts > 1].head()
+    assert len(rows) == len(expected)
+
+    audit = centralized_run["pairing_key_audit"]
+    assert audit["ok"], audit
+    assert audit["n_distinct_keys"] == audit["n_expected_keys"] == len(expected)
+    assert audit["max_multiplicity"] == 1
+    assert audit["cell_key"] == list(centralized.CELL_KEY)
+
+
+def test_the_pairing_key_audit_fails_on_the_bug_it_was_written_for():
+    """The guard, shown failing - on the defect and on its opposite.
+
+    A guard that has only ever been seen passing is not known to be able to
+    fail, and this one was added in response to a defect that two passing
+    checks had already looked past.
+    """
+    points = [{"operating_point": "f1"}, {"operating_point": "total_10"}]
+    targets, seeds, splits = (0.25, 0.5), (0, 1, 2), ("test",)
+
+    def grid(seed_of):
+        return [
+            {"visibility_target": target, "seed": seed_of(seed),
+             "operating_point": point["operating_point"],
+             "eval_split": split, "test_subset": subset}
+            for target in targets for seed in seeds for point in points
+            for split in splits for subset in constants.TEST_SUBSETS
+        ]
+
+    def taus_for(rows):
+        return [
+            {"visibility_target": r["visibility_target"], "seed": r["seed"],
+             "operating_point": r["operating_point"]}
+            for r in rows if r["test_subset"] == constants.TEST_SUBSETS[0]
+        ]
+
+    good = grid(lambda seed: seed)
+    ok = centralized.pairing_key_audit(
+        good, taus_for(good), targets, seeds, points, splits)
+    assert ok["ok"], ok
+    assert ok["n_rows"] == ok["n_distinct_keys"] == len(good)
+
+    # 1. the defect itself: the model seed in the seed column
+    collapsed = grid(lambda _seed: 0)
+    bad = centralized.pairing_key_audit(
+        collapsed, taus_for(good), targets, seeds, points, splits)
+    assert not bad["ok"]
+    assert bad["n_rows"] == len(collapsed)        # the row count is NOT wrong
+    assert bad["max_multiplicity"] == len(seeds)  # three cells on one key
+    assert len(bad["duplicated"]) == len(collapsed) // len(seeds)
+    assert len(bad["missing"]) == len(collapsed) - len(collapsed) // len(seeds)
+
+    # 2. and the opposite failure, a cell simply not run
+    short = centralized.pairing_key_audit(
+        good[:-1], taus_for(good), targets, seeds, points, splits)
+    assert not short["ok"] and len(short["missing"]) == 1
+
+    # 3. a tau row repeated, which is the same defect in the other file
+    tau_dupe = taus_for(good)
+    tau_dupe.append(dict(tau_dupe[0]))
+    assert not centralized.pairing_key_audit(
+        good, tau_dupe, targets, seeds, points, splits)["ok"]
 
 
 def test_a_centralized_booster_cannot_claim_a_provenance_nobody_stated():

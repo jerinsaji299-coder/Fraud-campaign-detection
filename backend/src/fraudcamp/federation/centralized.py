@@ -47,6 +47,36 @@ from . import isolated, views as fv
 #: The condition's name, written into every row.
 CONDITION = "centralized"
 
+#: The columns a condition-level contrast merges a row on - the same tuple as
+#: ``compare.CELL_KEYS``, restated here because this is the only arm whose
+#: rows are REPLICATED and therefore the only arm where a row can be labelled
+#: with the wrong cell.
+CELL_KEY = (
+    "visibility_target", "seed", "operating_point", "eval_split", "test_subset",
+)
+
+
+def _cell_identity(target: float, seed: int) -> dict:
+    """What identifies the CELL, restated after any splat of a run's fields.
+
+    ``evaluation.summarize`` and ``evaluation.outcome_records`` both report
+    ``result.seed`` - the seed of the detection run they describe - and in
+    every other condition that *is* the cell's seed, because the run happens
+    once per cell. Here the run happens once per MODEL seed and is replicated
+    across the cells, so a row that takes its seed from the run carries the
+    model seed in all twelve cells. Measured on session F's first run
+    (2026-12-06): 1,008 rows on 336 distinct keys, every key appearing three
+    times, and ``compare-conditions`` stopping at exit 4 on a duplicated
+    pairing key - correctly, because a merge on it is a cross product.
+
+    So the cell's identity is re-applied as the LAST splat at every write
+    site, and the run's own seed keeps the name it cannot be confused with,
+    ``replicated_from_model_seed``. Fixing it here rather than deduplicating
+    downstream is deliberate: 1,008 rows is the right number of rows, and a
+    deduplication would have dropped two thirds of a correctly sized output.
+    """
+    return {"visibility_target": target, "seed": seed}
+
 #: Phase 3's recorded centralized result at L = 48, test, subset ``all``, from
 #: ``docs/reference/evaluate_baseline.csv``. Per MODEL seed - which is the
 #: whole difficulty, because the headline 0.679 / 0.760 is their mean over
@@ -373,6 +403,7 @@ def run(
                                     "undefined_reason": ev.undefined_reason.get(
                                         name, isolated.NO_AFFORDABLE_TAU
                                     ),
+                                    **_cell_identity(target, seed),
                                 })
                             continue
                         for subset in constants.TEST_SUBSETS:
@@ -392,11 +423,32 @@ def run(
                                 "undefined_reason": None,
                                 "primary": point["primary"],
                                 **summary,
+                                # LAST, and not decoration: see _cell_identity
+                                **_cell_identity(target, seed),
                             })
-                        outcome_rows.extend(evaluation.outcome_records(
-                            res, **common, institution=CONDITION,
-                            operating_point=name, tier="centralized",
-                        ))
+                        # `outcome_records` stamps `result.seed` too, and
+                        # takes its extras as keywords, so the cell identity
+                        # is re-applied to each record it returns.
+                        outcome_rows.extend(
+                            {**record, **_cell_identity(target, seed)}
+                            for record in evaluation.outcome_records(
+                                res, **common, institution=CONDITION,
+                                operating_point=name, tier="centralized",
+                            )
+                        )
+
+    audit = pairing_key_audit(rows, tau_rows, targets, seeds, points, splits)
+    if not audit["ok"]:
+        raise ValueError(
+            "the replicated rows are not one per cell: "
+            f"{audit['summary']}. A condition-level contrast merges on "
+            f"{list(CELL_KEY)}, so a duplicated key is a cross product and a "
+            "missing one is a cell this run did not cover. Neither is "
+            "fixable downstream - do not deduplicate, find the label.\n"
+            f"  duplicated, up to five: {audit['duplicated'][:5]}\n"
+            f"  missing, up to five:    {audit['missing'][:5]}\n"
+            f"  tau rows: {audit['tau_summary']}"
+        )
 
     for model_seed in model_seeds:
         ev = evaluations[model_seed]
@@ -427,7 +479,80 @@ def run(
             int(s): BOOSTER_SOURCES[provenance[s]] for s in model_seeds
         },
         "reproduction": reproduction_check(evaluations, model_seeds),
+        "pairing_key_audit": audit,
         "seconds": round(time.perf_counter() - started, 1),
+    }
+
+
+def pairing_key_audit(rows, tau_rows, targets, seeds, points, splits) -> dict:
+    """Is there exactly one replicated row per cell, and are all of them there?
+
+    **The two checks session F's first run did not have, and why neither of
+    the ones it did have could see the defect.** The invariance check counts
+    distinct *values* per ``(operating_point, eval_split, test_subset)`` and
+    passed, because the values were right - it is blind to the *label* on the
+    row. The row count passed, because 1,008 rows on 336 keys is still 1,008
+    rows. Nothing asserted the pairing key was unique, and nothing asserted it
+    was complete. Both are asserted here, on the rows as written.
+
+    Reported as a dict as well as raised on, so the report carries the
+    denominators rather than only the verdict.
+    """
+    expected = {
+        (target, seed, point["operating_point"], split, subset)
+        for target in targets
+        for seed in seeds
+        for point in points
+        for split in splits
+        for subset in constants.TEST_SUBSETS
+    }
+    seen: dict[tuple, int] = {}
+    for row in rows:
+        key = tuple(row.get(column) for column in CELL_KEY)
+        seen[key] = seen.get(key, 0) + 1
+    duplicated = sorted(
+        (key for key, count in seen.items() if count > 1), key=repr
+    )
+    missing = sorted(expected - set(seen), key=repr)
+    unexpected = sorted(set(seen) - expected, key=repr)
+
+    tau_expected = {
+        (target, seed, point["operating_point"])
+        for target in targets for seed in seeds for point in points
+    }
+    tau_seen: dict[tuple, int] = {}
+    for row in tau_rows:
+        key = (row.get("visibility_target"), row.get("seed"),
+               row.get("operating_point"))
+        tau_seen[key] = tau_seen.get(key, 0) + 1
+    tau_bad = (
+        sorted((k for k, c in tau_seen.items() if c > 1), key=repr)
+        + sorted(tau_expected ^ set(tau_seen), key=repr)
+    )
+
+    return {
+        "cell_key": list(CELL_KEY),
+        "n_rows": len(rows),
+        "n_distinct_keys": len(seen),
+        "n_expected_keys": len(expected),
+        "max_multiplicity": max(seen.values()) if seen else 0,
+        "duplicated": [list(k) for k in duplicated],
+        "missing": [list(k) for k in missing],
+        "unexpected": [list(k) for k in unexpected],
+        "n_tau_rows": len(tau_rows),
+        "n_distinct_tau_keys": len(tau_seen),
+        "tau_summary": (
+            f"{len(tau_rows)} rows on {len(tau_seen)} of "
+            f"{len(tau_expected)} expected (target, seed, point) keys"
+        ),
+        "summary": (
+            f"{len(rows)} rows on {len(seen)} distinct keys, "
+            f"{len(expected)} expected, max multiplicity "
+            f"{max(seen.values()) if seen else 0}, "
+            f"{len(duplicated)} duplicated, {len(missing)} missing, "
+            f"{len(unexpected)} unexpected"
+        ),
+        "ok": not (duplicated or missing or unexpected or tau_bad),
     }
 
 
@@ -491,6 +616,7 @@ def reproduction_check(
 
 __all__ = [
     "BOOSTER_SOURCES",
+    "CELL_KEY",
     "booster_provenance",
     "CONDITION",
     "PHASE4_POLICY",
@@ -501,6 +627,7 @@ __all__ = [
     "as_model",
     "evaluate_once",
     "model_seed_policy",
+    "pairing_key_audit",
     "phase3_reference",
     "reproduction_check",
     "run",
