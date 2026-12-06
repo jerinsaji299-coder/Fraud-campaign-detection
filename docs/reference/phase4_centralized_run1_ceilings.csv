@@ -1,0 +1,13 @@
+condition,lookback_h,model_seed,eval_split,test_subset,oracle_recall,n_oracle_reachable
+centralized,48,0,stress,all,0.7368421052631579,56
+centralized,48,0,stress,fully_observed,0.0,56
+centralized,48,0,stress,no_shared_accounts,0.7368421052631579,56
+centralized,48,0,stress,oracle_reachable,1.0,56
+centralized,48,0,test,all,0.8928571428571429,50
+centralized,48,0,test,fully_observed,0.8421052631578947,50
+centralized,48,0,test,no_shared_accounts,0.8888888888888888,50
+centralized,48,0,test,oracle_reachable,1.0,50
+centralized,48,0,val,all,0.7692307692307693,20
+centralized,48,0,val,fully_observed,0.7727272727272727,20
+centralized,48,0,val,no_shared_accounts,0.7692307692307693,20
+centralized,48,0,val,oracle_reachable,1.0,20

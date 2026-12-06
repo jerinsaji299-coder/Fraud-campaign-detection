@@ -45,24 +45,24 @@ the `oracle_reachable` subset.
 ```json
 {
   "campaign_recall": {
-    "rows": 2016,
-    "with_floor": 2016,
-    "decidable": 1848,
-    "undecidable": 168,
-    "below_floor": 1273,
-    "at_or_above_floor": 575,
+    "rows": 4032,
+    "with_floor": 4032,
+    "decidable": 3696,
+    "undecidable": 336,
+    "below_floor": 1686,
+    "at_or_above_floor": 2010,
     "undecidable_slices": [
       "stress/fully_observed"
     ],
     "denominator": "below_floor and at_or_above_floor are out of `decidable` and sum to it; `undecidable` rows (floor >= the largest difference the slice can express) carry no below_resolution_floor verdict and are in neither; rows without a floor at all are in `rows` only"
   },
   "recall_relative_to_ceiling": {
-    "rows": 1848,
-    "with_floor": 1848,
-    "decidable": 1848,
+    "rows": 3696,
+    "with_floor": 3696,
+    "decidable": 3696,
     "undecidable": 0,
-    "below_floor": 1287,
-    "at_or_above_floor": 561,
+    "below_floor": 1730,
+    "at_or_above_floor": 1966,
     "undecidable_slices": [],
     "denominator": "below_floor and at_or_above_floor are out of `decidable` and sum to it; `undecidable` rows (floor >= the largest difference the slice can express) carry no below_resolution_floor verdict and are in neither; rows without a floor at all are in `rows` only"
   }
@@ -88,6 +88,11 @@ expressible where a size is not.
       "n_campaigns"
     ],
     "max_disagreement": 0.0
+  },
+  "union_ceiling_equals_centralized": {
+    "compared": 144,
+    "max_difference": 0.013157894736842146,
+    "agrees": false
   }
 }
 ```
@@ -96,6 +101,54 @@ expressible where a size is not.
 
 | contrast | baseline_condition | treatment_condition | question | visibility_target | seed | operating_point | eval_split | test_subset | unit | metric | n_pairs | mean_difference | median_difference | min_difference | max_difference | n_positive | n_zero | n_negative | n_f1_degenerate_baseline | n_f1_degenerate_treatment | baseline_mean | treatment_mean | floor_campaigns | resolution_floor | max_expressible_difference | floor_decidable | floor_undecidable_reason | below_resolution_floor | primary |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 1.0 | 0 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.32 | 0.32 | 0.32 | 0.32 | 1 | 0 | 0 | nan | nan | 0.4599999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 1.0 | 0 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.38000000000000006 | 0.38000000000000006 | 0.38000000000000006 | 0.38000000000000006 | 1 | 0 | 0 | nan | nan | 0.3399999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 1.0 | 1 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.14 | 0.14 | 0.14 | 0.14 | 1 | 0 | 0 | nan | nan | 0.6399999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 1.0 | 1 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.26000000000000006 | 0.26000000000000006 | 0.26000000000000006 | 0.26000000000000006 | 1 | 0 | 0 | nan | nan | 0.4599999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 1.0 | 2 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.2599999999999999 | 0.2599999999999999 | 0.2599999999999999 | 0.2599999999999999 | 1 | 0 | 0 | nan | nan | 0.52 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 1.0 | 2 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.26000000000000006 | 0.26000000000000006 | 0.26000000000000006 | 0.26000000000000006 | 1 | 0 | 0 | nan | nan | 0.4599999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.75 | 0 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0 | 1 | 0 | nan | nan | 0.7799999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | True | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.75 | 0 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.36 | 0.36 | 0.36 | 0.36 | 1 | 0 | 0 | nan | nan | 0.36 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.75 | 1 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.11999999999999988 | 0.11999999999999988 | 0.11999999999999988 | 0.11999999999999988 | 1 | 0 | 0 | nan | nan | 0.66 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.75 | 1 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.32000000000000006 | 0.32000000000000006 | 0.32000000000000006 | 0.32000000000000006 | 1 | 0 | 0 | nan | nan | 0.3999999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.75 | 2 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.05999999999999994 | 0.05999999999999994 | 0.05999999999999994 | 0.05999999999999994 | 1 | 0 | 0 | nan | nan | 0.72 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.75 | 2 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.44000000000000006 | 0.44000000000000006 | 0.44000000000000006 | 0.44000000000000006 | 1 | 0 | 0 | nan | nan | 0.2799999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.5 | 0 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.039999999999999925 | 0.039999999999999925 | 0.039999999999999925 | 0.039999999999999925 | 1 | 0 | 0 | nan | nan | 0.74 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | True | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.5 | 0 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.2800000000000001 | 0.2800000000000001 | 0.2800000000000001 | 0.2800000000000001 | 1 | 0 | 0 | nan | nan | 0.4399999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.5 | 1 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.07999999999999996 | 0.07999999999999996 | 0.07999999999999996 | 0.07999999999999996 | 1 | 0 | 0 | nan | nan | 0.7 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.5 | 1 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.44000000000000006 | 0.44000000000000006 | 0.44000000000000006 | 0.44000000000000006 | 1 | 0 | 0 | nan | nan | 0.2799999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.5 | 2 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.09999999999999998 | 0.09999999999999998 | 0.09999999999999998 | 0.09999999999999998 | 1 | 0 | 0 | nan | nan | 0.6799999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.5 | 2 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.32000000000000006 | 0.32000000000000006 | 0.32000000000000006 | 0.32000000000000006 | 1 | 0 | 0 | nan | nan | 0.3999999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.25 | 0 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.039999999999999925 | 0.039999999999999925 | 0.039999999999999925 | 0.039999999999999925 | 1 | 0 | 0 | nan | nan | 0.74 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | True | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.25 | 0 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.33999999999999997 | 0.33999999999999997 | 0.33999999999999997 | 0.33999999999999997 | 1 | 0 | 0 | nan | nan | 0.38 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.25 | 1 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0 | 1 | 0 | nan | nan | 0.7799999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | True | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.25 | 1 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.42 | 0.42 | 0.42 | 0.42 | 1 | 0 | 0 | nan | nan | 0.3 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.25 | 2 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.09999999999999998 | 0.09999999999999998 | 0.09999999999999998 | 0.09999999999999998 | 1 | 0 | 0 | nan | nan | 0.6799999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - fedavg | fedavg | centralized | how much of the centralized result is still out of reach for fedavg | 0.25 | 2 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.38000000000000006 | 0.38000000000000006 | 0.38000000000000006 | 0.38000000000000006 | 1 | 0 | 0 | nan | nan | 0.3399999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 1.0 | 0 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.2799999999999999 | 0.2799999999999999 | 0.2799999999999999 | 0.2799999999999999 | 1 | 0 | 0 | nan | nan | 0.5 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 1.0 | 0 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.21999999999999997 | 0.21999999999999997 | 0.21999999999999997 | 0.21999999999999997 | 1 | 0 | 0 | nan | nan | 0.5 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 1.0 | 1 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.17999999999999994 | 0.17999999999999994 | 0.17999999999999994 | 0.17999999999999994 | 1 | 0 | 0 | nan | nan | 0.6 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 1.0 | 1 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.26000000000000006 | 0.26000000000000006 | 0.26000000000000006 | 0.26000000000000006 | 1 | 0 | 0 | nan | nan | 0.4599999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 1.0 | 2 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.14 | 0.14 | 0.14 | 0.14 | 1 | 0 | 0 | nan | nan | 0.6399999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 1.0 | 2 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.33999999999999997 | 0.33999999999999997 | 0.33999999999999997 | 0.33999999999999997 | 1 | 0 | 0 | nan | nan | 0.38 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.75 | 0 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.11999999999999988 | 0.11999999999999988 | 0.11999999999999988 | 0.11999999999999988 | 1 | 0 | 0 | nan | nan | 0.66 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.75 | 0 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.21999999999999997 | 0.21999999999999997 | 0.21999999999999997 | 0.21999999999999997 | 1 | 0 | 0 | nan | nan | 0.5 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.75 | 1 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.21999999999999997 | 0.21999999999999997 | 0.21999999999999997 | 0.21999999999999997 | 1 | 0 | 0 | nan | nan | 0.5599999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.75 | 1 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.2800000000000001 | 0.2800000000000001 | 0.2800000000000001 | 0.2800000000000001 | 1 | 0 | 0 | nan | nan | 0.4399999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.75 | 2 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.07999999999999996 | 0.07999999999999996 | 0.07999999999999996 | 0.07999999999999996 | 1 | 0 | 0 | nan | nan | 0.7 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.75 | 2 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.2800000000000001 | 0.2800000000000001 | 0.2800000000000001 | 0.2800000000000001 | 1 | 0 | 0 | nan | nan | 0.4399999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.5 | 0 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.15999999999999992 | 0.15999999999999992 | 0.15999999999999992 | 0.15999999999999992 | 1 | 0 | 0 | nan | nan | 0.62 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.5 | 0 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.26000000000000006 | 0.26000000000000006 | 0.26000000000000006 | 0.26000000000000006 | 1 | 0 | 0 | nan | nan | 0.4599999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.5 | 1 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.09999999999999998 | 0.09999999999999998 | 0.09999999999999998 | 0.09999999999999998 | 1 | 0 | 0 | nan | nan | 0.6799999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.5 | 1 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.4000000000000001 | 0.4000000000000001 | 0.4000000000000001 | 0.4000000000000001 | 1 | 0 | 0 | nan | nan | 0.3199999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.5 | 2 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.19999999999999984 | 0.19999999999999984 | 0.19999999999999984 | 0.19999999999999984 | 1 | 0 | 0 | nan | nan | 0.5800000000000001 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.5 | 2 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.42 | 0.42 | 0.42 | 0.42 | 1 | 0 | 0 | nan | nan | 0.3 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.25 | 0 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.11999999999999988 | 0.11999999999999988 | 0.11999999999999988 | 0.11999999999999988 | 1 | 0 | 0 | nan | nan | 0.66 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.25 | 0 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.33999999999999997 | 0.33999999999999997 | 0.33999999999999997 | 0.33999999999999997 | 1 | 0 | 0 | nan | nan | 0.38 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.25 | 1 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0 | 1 | 0 | nan | nan | 0.7799999999999999 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | True | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.25 | 1 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.2800000000000001 | 0.2800000000000001 | 0.2800000000000001 | 0.2800000000000001 | 1 | 0 | 0 | nan | nan | 0.4399999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.25 | 2 | f1 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.19999999999999984 | 0.19999999999999984 | 0.19999999999999984 | 0.19999999999999984 | 1 | 0 | 0 | nan | nan | 0.5800000000000001 | 0.7799999999999999 | 2 | 0.04 | 1.12 | True | None | False | True |
+| centralized - isolated | isolated | centralized | how much of the centralized result is still out of reach for isolated | 0.25 | 2 | total_10 | test | all | union_vs_centralized | recall_relative_to_ceiling | 1 | 0.4000000000000001 | 0.4000000000000001 | 0.4000000000000001 | 0.4000000000000001 | 1 | 0 | 0 | nan | nan | 0.3199999999999999 | 0.72 | 2 | 0.04 | 1.12 | True | None | False | True |
 | fedavg - isolated | isolated | fedavg | what does sharing MODEL KNOWLEDGE buy, at unchanged visibility | 1.0 | 0 | f1 | test | all | per_institution | recall_relative_to_ceiling | 7 | 0.027182539682539666 | 0.111111111111111 | -0.5 | 0.3333333333333333 | 4 | 1 | 2 | 1.0 | 0.0 | 0.3055194805194805 | 0.33270202020202017 | 2 | 0.1946248196248197 | 5.449494949494951 | True | None | True | True |
 | fedavg - isolated | isolated | fedavg | what does sharing MODEL KNOWLEDGE buy, at unchanged visibility | 1.0 | 0 | total_10 | test | all | per_institution | recall_relative_to_ceiling | 8 | -0.04162157287157287 | -0.04545454545454545 | -0.40000000000000013 | 0.2857142857142857 | 2 | 2 | 4 | 2.0 | 1.0 | 0.26382350288600287 | 0.22220193001443 | 2 | 0.20601100288600294 | 5.768308080808082 | True | None | True | True |
 | fedavg - isolated | isolated | fedavg | what does sharing MODEL KNOWLEDGE buy, at unchanged visibility | 1.0 | 1 | f1 | test | all | per_institution | recall_relative_to_ceiling | 8 | 0.06304390054390055 | 0.10555555555555561 | -0.4666666666666668 | 0.3333333333333333 | 5 | 2 | 1 | 1.0 | 1.0 | 0.3692696192696192 | 0.43231351981351973 | 2 | 0.20306915306915313 | 5.685936285936288 | True | None | True | True |
@@ -176,10 +229,6 @@ expressible where a size is not.
     "treatment": "fedavg_evidence",
     "question": "does score averaging still add anything once evidence is shared",
     "reason": "one arm not present"
-  },
-  {
-    "name": "centralized contrasts",
-    "reason": "no centralized rows"
   }
 ]
 ```
@@ -188,4 +237,4 @@ expressible where a size is not.
 
 | Step | Seconds | Memory | True peak |
 |---|---:|---:|---|
-| compare conditions | 5.2 | 140 MB | yes |
+| compare conditions | 9.3 | 151 MB | yes |

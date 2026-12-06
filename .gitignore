@@ -57,3 +57,8 @@ docs/reference/phase4_fedavg_d1.tar.gz
 # tracked individually under docs/reference/phase4_fedavg.* and the four
 # phase4_compare* files. Same ground as the two lines above.
 docs/reference/phase4_fedavg_d2.tar.gz
+
+# Session F's archive. Its contents are tracked individually under
+# docs/reference/phase4_centralized.*, f_environment.json and the four
+# phase4_compare* files. Same ground as the three lines above.
+docs/reference/phase4_centralized_f.tar.gz

@@ -130,7 +130,10 @@ def the_zero_ceiling_slice_produced_relative_rows(shadow: Path) -> str:
                   & (frame.test_subset == "fully_observed")].copy()
     extra["metric"] = "recall_relative_to_ceiling"
     pd.concat([frame, extra], ignore_index=True).to_csv(path, index=False)
-    return "per_institution: relative-recall difference rows"
+    # The check's name gained its contrast on 2026-12-07, when the comparison
+    # grew 4.4's two contrasts and a bare `per_institution` no longer named
+    # one family. This test caught the rename, which is its other job.
+    return "fedavg - isolated [per_institution]: relative-recall difference rows"
 
 
 def a_denominator_disagreed_between_the_arms(shadow: Path) -> str:

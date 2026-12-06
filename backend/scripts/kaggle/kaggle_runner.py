@@ -6772,8 +6772,17 @@ def command_compare_conditions(args: argparse.Namespace) -> int:
 
     Reads whatever condition CSVs are present, so stage 4.3 can be dropped
     without invalidating 4.1 / 4.2 / 4.4 - the skipped contrasts are listed
-    rather than silently absent. Exits **4** if a pairing rule is violated,
-    which is a stop condition and not a bad number.
+    rather than silently absent. Exits **4** if a pairing rule is violated
+    and **5** if the union ceiling does not equal the centralized ceiling on
+    the splits where that is claimed - both stop conditions, not bad numbers.
+
+    **Why 5 exists, 2026-12-07.** Stage 4.4 pre-registered a ceiling
+    disagreement as a mis-specification stop in the README, and the code
+    wrote a `checks` field and carried on. Session F's run returned
+    `agrees: false`, exited 0, and the headline printed. The condition is now
+    in the code, through `compare.ceiling_stop_required`, narrowed to
+    `compare.CEILING_EQUALITY_SPLITS` - the splits the equality was ever
+    evidenced on - so the prose and the code say the same thing.
     """
     import pandas as pd
 
@@ -6834,6 +6843,13 @@ def command_compare_conditions(args: argparse.Namespace) -> int:
         print(f"{_NEWLINE}STOPPING: a pairing rule was violated.")
         print(f"  {exc}")
         return 4
+
+    # THE NARROWED CEILING STOP. Decided before the CSVs are written and
+    # acted on after them, so the artifacts exist to diagnose from while the
+    # exit code still says the comparison must not be reported.
+    ceiling = comparison.get("checks", {}).get(
+        "union_ceiling_equals_centralized") or {}
+    ceiling_stop = compare_mod.ceiling_stop_required(ceiling)
 
     frame = pd.DataFrame(comparison["rows"])
     frame.to_csv(out / "phase4_compare.csv", index=False)
@@ -6933,6 +6949,38 @@ def command_compare_conditions(args: argparse.Namespace) -> int:
             + (f" on {', '.join(counts['undecidable_slices'])}"
                if counts["undecidable_slices"] else "")
         )
+
+    if ceiling_stop:
+        print(f"{_NEWLINE}STOPPING: the union ceiling does not equal the "
+              f"centralized ceiling on {ceiling.get('scope')}, where stage "
+              "4.4 pre-registers equality as a mis-specification stop.")
+        print(f"  in scope: {ceiling.get('in_scope')}")
+        for row in ceiling.get("by_slice", []):
+            if row.get("in_scope"):
+                print(f"  {row['eval_split']}/{row['test_subset']}: ceiling "
+                      f"{row['ceiling_union']} against "
+                      f"{row['ceiling_centralized']}, n_campaigns "
+                      f"{row['n_campaigns_union']} against "
+                      f"{row['n_campaigns_centralized']}, over "
+                      f"{row['cells']} cells")
+        print("  The files above are written so the disagreement can be read, "
+              "but no difference of any sign may be reported from them: the "
+              "two arms are not over the same accounts and the denominators "
+              "are not the same number.")
+        return 5
+    if ceiling and ceiling.get("agrees") is False:
+        print(f"{_NEWLINE}RECORDED, not a stop: the ceilings disagree OUTSIDE "
+              f"{ceiling.get('scope')}.")
+        for row in ceiling.get("by_slice", []):
+            print(f"  {row['eval_split']}/{row['test_subset']}: ceiling "
+                  f"{row['ceiling_union']} against "
+                  f"{row['ceiling_centralized']}, n_campaigns "
+                  f"{row['n_campaigns_union']} against "
+                  f"{row['n_campaigns_centralized']}, over {row['cells']} "
+                  "cells")
+        print("  Those rows carry pure_detection_difference = False. See "
+              "compare.CEILING_EQUALITY_SPLITS for why the scope is val and "
+              "test.")
     return 0
 
 

@@ -1,0 +1,27 @@
+{
+  "python": "3.13.18",
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "installed": {
+    "xgboost": "3.4.1",
+    "numpy": "2.1.3",
+    "pandas": "2.3.3"
+  },
+  "phase3_recorded": {
+    "xgboost": [
+      "3.4.1"
+    ]
+  },
+  "phase3_version_columns": [
+    "xgboost_version"
+  ],
+  "version_verdicts": {
+    "xgboost": true
+  },
+  "cpu_count": 4,
+  "sched_affinity": 4,
+  "omp_num_threads": null,
+  "xgboost_nthread_set": false,
+  "mem_available_mb": 27405.9609375,
+  "matrix_peak_mb": 15907,
+  "required_mb": 18000
+}

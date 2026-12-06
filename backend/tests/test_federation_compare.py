@@ -196,6 +196,172 @@ def test_the_union_ceiling_is_checked_against_the_centralized_one():
     assert disagrees["max_difference"] > 0
 
 
+def _ceiling_frames(stress_union_ceiling=0.75, stress_union_n=57):
+    """A union arm and a centralized arm over three splits and one subset.
+
+    Defaults are session F's measured numbers: agreeing on val and test,
+    disagreeing on stress at 57 of 76 against 56 of 76.
+    """
+    rows_union, rows_cen = [], []
+    for split, ceiling, n in (("val", 0.7692307692, 26),
+                              ("test", 50 / 56, 56),
+                              ("stress", stress_union_ceiling,
+                               stress_union_n)):
+        rows_union.append({
+            "visibility_target": 1.0, "seed": 0, "eval_split": split,
+            "test_subset": "all", "oracle_recall": ceiling,
+            "n_campaigns": n, "defined": True,
+        })
+    for split, ceiling, n in (("val", 0.7692307692, 26),
+                              ("test", 50 / 56, 56),
+                              ("stress", 56 / 76, 56)):
+        rows_cen.append({
+            "visibility_target": 1.0, "seed": 0, "eval_split": split,
+            "test_subset": "all", "oracle_recall": ceiling,
+            "n_campaigns": n, "defined": True,
+        })
+    return pd.DataFrame(rows_union), pd.DataFrame(rows_cen)
+
+
+def test_the_ceiling_stop_is_scoped_to_the_splits_the_equality_was_shown_on():
+    """Session F, 2026-12-06: the claim held on val and test and failed on
+    stress, and the 1% sample that was its only evidence never ran stress.
+
+    The scope is frozen in `CEILING_EQUALITY_SPLITS` with its reason, and
+    `agrees_in_scope` - not `agrees` - is the pre-registered stop.
+    """
+    assert compare_mod.CEILING_EQUALITY_SPLITS == ("val", "test")
+    union, centralized = _ceiling_frames()
+    out = compare_mod.check_union_ceiling_matches_centralized(
+        union, centralized)
+
+    # the whole-grid fields keep the meaning they had before the narrowing,
+    # so an older report's numbers still mean what they said
+    assert out["compared"] == 3
+    assert out["agrees"] is False
+    assert out["max_difference"] == pytest.approx(1 / 76)
+
+    # the stop
+    assert out["agrees_in_scope"] is True
+    assert out["in_scope"]["compared"] == 2
+    assert out["in_scope"]["max_ceiling_difference"] == pytest.approx(0.0)
+    assert out["in_scope"]["max_n_campaigns_difference"] == pytest.approx(0.0)
+    assert out["scope"] == ["val", "test"]
+    assert "never evaluated" in out["scope_reason"] or \
+        "val and test" in out["scope_reason"]
+
+    # and the exception is RECORDED, per slice, with both sides' numbers
+    assert out["out_of_scope"]["compared"] == 1
+    assert out["out_of_scope"]["agrees"] is False
+    assert [(r["eval_split"], r["test_subset"]) for r in out["by_slice"]] == [
+        ("stress", "all")]
+    slice_ = out["by_slice"][0]
+    assert slice_["in_scope"] is False
+    assert slice_["ceiling_union"] == pytest.approx(57 / 76)
+    assert slice_["ceiling_centralized"] == pytest.approx(56 / 76)
+
+
+def test_a_disagreement_inside_the_scope_is_still_a_stop():
+    """Narrowing is not weakening: val and test must still agree exactly."""
+    union, centralized = _ceiling_frames()
+    centralized.loc[centralized.eval_split == "test", "oracle_recall"] = 0.95
+    out = compare_mod.check_union_ceiling_matches_centralized(
+        union, centralized)
+    assert out["agrees_in_scope"] is False
+    assert out["in_scope"]["max_ceiling_difference"] > 0
+    assert [(r["eval_split"], r["in_scope"]) for r in out["by_slice"]] == [
+        ("stress", False), ("test", True)]
+
+
+def test_the_subset_membership_is_checked_and_not_only_the_ceiling():
+    """`stress/oracle_reachable` has ceiling 1.0 on both sides and 57
+    campaigns against 56: equal denominators, different campaign SETS.
+
+    A check on the ceiling alone reports that slice as agreeing, which is how
+    the one n_campaigns disagreement in session F's provenance could have been
+    missed.
+    """
+    union, centralized = _ceiling_frames(stress_union_ceiling=56 / 76)
+    out = compare_mod.check_union_ceiling_matches_centralized(
+        union, centralized)
+    assert out["max_difference"] == pytest.approx(0.0)   # the ceilings agree
+    assert out["out_of_scope"]["max_n_campaigns_difference"] == 1.0
+    assert out["out_of_scope"]["agrees"] is False        # the membership does not
+    assert out["by_slice"][0]["n_campaigns_union"] == 57
+    assert out["by_slice"][0]["n_campaigns_centralized"] == 56
+
+
+def test_a_frame_without_n_campaigns_reports_none_rather_than_agreement():
+    union, centralized = _ceiling_frames()
+    out = compare_mod.check_union_ceiling_matches_centralized(
+        union.drop(columns=["n_campaigns"]), centralized)
+    assert out["in_scope"]["max_n_campaigns_difference"] is None
+    assert out["in_scope"]["agrees"] is True          # on the ceiling alone
+    assert out["by_slice"][0]["n_campaigns_union"] is None
+
+
+def test_the_stop_decision_is_a_function_and_a_missing_verdict_is_not_a_stop():
+    """`compare-conditions` returns 5 on this, so the decision is testable.
+
+    A missing verdict must NOT stop: no centralized arm is the ordinary case
+    for a 4.1-only or 4.2-only comparison, and a stop there would make the
+    stages that do not involve 4.4 unreportable.
+    """
+    assert compare_mod.ceiling_stop_required(
+        {"agrees_in_scope": False}) is True
+    assert compare_mod.ceiling_stop_required(
+        {"agrees_in_scope": True}) is False
+    # an out-of-scope disagreement alone is not a stop
+    assert compare_mod.ceiling_stop_required(
+        {"agrees": False, "agrees_in_scope": True}) is False
+    # and nothing to judge is not a stop
+    for empty in ({}, None, {"agrees_in_scope": None}, {"compared": 0}):
+        assert compare_mod.ceiling_stop_required(empty) is False, empty
+
+
+def test_a_difference_says_on_the_row_whether_it_is_a_pure_detection_one():
+    """The flags that put session F's 24 stress rows on the row itself.
+
+    The ceiling disagreement lived in a `checks` field in the report's json;
+    a reader of a stress row had no way to see that its two arms divided by
+    different numbers.
+    """
+    def side(ceiling, n, recall):
+        return pd.DataFrame([{
+            "visibility_target": 1.0, "seed": 0, "institution": 0,
+            "operating_point": "total_10", "eval_split": "stress",
+            "test_subset": "all", "defined": True,
+            "campaign_recall": recall, "recall_relative_to_ceiling": recall / ceiling,
+            "oracle_recall": ceiling, "n_campaigns": n,
+        }])
+
+    keys = list(compare_mod.CELL_KEYS)
+    same, _ = compare_mod.paired(side(0.75, 76, 0.3), side(0.75, 76, 0.4), keys)
+    out = compare_mod.summarise_difference(
+        same, "recall_relative_to_ceiling", keys, "union_vs_centralized")[0]
+    assert out["denominators_identical"] is True
+    assert out["subset_membership_identical"] is True
+    assert out["pure_detection_difference"] is True
+    assert out["max_oracle_recall_difference"] == pytest.approx(0.0)
+
+    moved, _ = compare_mod.paired(
+        side(57 / 76, 76, 0.3), side(56 / 76, 76, 0.4), keys)
+    out = compare_mod.summarise_difference(
+        moved, "recall_relative_to_ceiling", keys, "union_vs_centralized")[0]
+    assert out["denominators_identical"] is False
+    assert out["subset_membership_identical"] is True
+    assert out["pure_detection_difference"] is False
+    assert out["max_oracle_recall_difference"] == pytest.approx(1 / 76)
+
+    members, _ = compare_mod.paired(
+        side(1.0, 57, 0.3), side(1.0, 56, 0.4), keys)
+    out = compare_mod.summarise_difference(
+        members, "recall_relative_to_ceiling", keys, "union_vs_centralized")[0]
+    assert out["denominators_identical"] is True
+    assert out["subset_membership_identical"] is False
+    assert out["pure_detection_difference"] is False
+
+
 # ---------------------------------------------------------------------------
 # 5. the resolution floor: two campaigns, rendered per row
 # ---------------------------------------------------------------------------
@@ -535,6 +701,13 @@ def test_a_difference_carries_its_spread_and_sign_counts_not_a_standard_error():
         "max_expressible_difference", "floor_decidable",
         "floor_undecidable_reason", "below_resolution_floor",
         "n_f1_degenerate_baseline", "n_f1_degenerate_treatment",
+        # Added 2026-12-07, deliberately: whether the two sides divided by the
+        # same ceiling and averaged over the same campaigns. Session F found
+        # 24 rows where they did not, and the only record of it was a `checks`
+        # field in the report's json rather than anything on the row.
+        "denominators_identical", "max_oracle_recall_difference",
+        "subset_membership_identical", "max_n_campaigns_difference",
+        "pure_detection_difference",
     }, (
         "the per-institution summary gained or lost a field. The eight "
         "institutions are not exchangeable, so nothing resembling a standard "

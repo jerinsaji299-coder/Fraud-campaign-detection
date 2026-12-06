@@ -10,6 +10,11 @@
         "n_campaigns"
       ],
       "max_disagreement": 0.0
+    },
+    "union_ceiling_equals_centralized": {
+      "compared": 144,
+      "max_difference": 0.013157894736842146,
+      "agrees": false
     }
   },
   "provenance": [
@@ -38,6 +43,32 @@
       },
       "contrast": "fedavg - isolated",
       "unit": "union"
+    },
+    {
+      "label": "centralized - isolated [union_vs_centralized]",
+      "cells_in_grid": 1008,
+      "pairs_compared": 1008,
+      "pairs_dropped_undefined_on_one_side": 0,
+      "dropped_cells": [],
+      "denominator_disagreement": {
+        "n_campaigns": 1.0,
+        "oracle_recall": 0.013157894736842146
+      },
+      "contrast": "centralized - isolated",
+      "unit": "union_vs_centralized"
+    },
+    {
+      "label": "centralized - fedavg [union_vs_centralized]",
+      "cells_in_grid": 1008,
+      "pairs_compared": 1008,
+      "pairs_dropped_undefined_on_one_side": 0,
+      "dropped_cells": [],
+      "denominator_disagreement": {
+        "n_campaigns": 1.0,
+        "oracle_recall": 0.013157894736842146
+      },
+      "contrast": "centralized - fedavg",
+      "unit": "union_vs_centralized"
     }
   ],
   "skipped": [
@@ -68,17 +99,13 @@
       "treatment": "fedavg_evidence",
       "question": "does score averaging still add anything once evidence is shared",
       "reason": "one arm not present"
-    },
-    {
-      "name": "centralized contrasts",
-      "reason": "no centralized rows"
     }
   ],
   "conditions_present": [
     "isolated",
     "fedavg"
   ],
-  "centralized_present": false,
+  "centralized_present": true,
   "primary_points": [
     "f1",
     "total_10"
@@ -86,24 +113,24 @@
   "floor_campaigns": 2,
   "floor_decision_counts": {
     "campaign_recall": {
-      "rows": 2016,
-      "with_floor": 2016,
-      "decidable": 1848,
-      "undecidable": 168,
-      "below_floor": 1273,
-      "at_or_above_floor": 575,
+      "rows": 4032,
+      "with_floor": 4032,
+      "decidable": 3696,
+      "undecidable": 336,
+      "below_floor": 1686,
+      "at_or_above_floor": 2010,
       "undecidable_slices": [
         "stress/fully_observed"
       ],
       "denominator": "below_floor and at_or_above_floor are out of `decidable` and sum to it; `undecidable` rows (floor >= the largest difference the slice can express) carry no below_resolution_floor verdict and are in neither; rows without a floor at all are in `rows` only"
     },
     "recall_relative_to_ceiling": {
-      "rows": 1848,
-      "with_floor": 1848,
-      "decidable": 1848,
+      "rows": 3696,
+      "with_floor": 3696,
+      "decidable": 3696,
       "undecidable": 0,
-      "below_floor": 1287,
-      "at_or_above_floor": 561,
+      "below_floor": 1730,
+      "at_or_above_floor": 1966,
       "undecidable_slices": [],
       "denominator": "below_floor and at_or_above_floor are out of `decidable` and sum to it; `undecidable` rows (floor >= the largest difference the slice can express) carry no below_resolution_floor verdict and are in neither; rows without a floor at all are in `rows` only"
     }

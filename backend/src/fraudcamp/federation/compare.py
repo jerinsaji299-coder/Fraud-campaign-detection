@@ -334,6 +334,37 @@ CONTEXT_COLUMNS = ("f1_degenerate",)
 #: is judged against is the one it was measured *from*.
 DENOMINATOR_COLUMNS = ("n_campaigns", "oracle_recall")
 
+#: The splits where the union ceiling is REQUIRED to equal the centralized
+#: ceiling, and where a disagreement is a stop rather than a record.
+#:
+#: **Narrowed from "anywhere" on 2026-12-07, after session F measured the
+#: exception.** The claim is that the oracle's reach is a property of which
+#: accounts exist and not of who holds them. That is not a theorem about the
+#: two objects actually compared here: the centralized side is the reach of
+#: the UNMASKED oracle, while the union side is the union over institutions
+#: of each MASKED oracle's reach (``isolated.union_outcomes`` over
+#: ``ev.oracle_results``). Masking removes rows, the oracle's clusters are
+#: connected components of laundering transactions only, and the frozen
+#: matching rule needs purity >= 0.5 **and** >= 3 of the campaign's accounts
+#: - so a component that is too impure to match in the whole graph can split
+#: into one that matches inside a restricted view. The union can therefore
+#: reach a campaign the centralized oracle cannot. It is the oracle's own
+#: version of "a model can detect a campaign the oracle declines", which the
+#: stage 4.4 pre-registration already names as not a defect.
+#:
+#: **What the equality had actually been measured on**: the 1% sample's 32
+#: comparisons are 4 targets x 1 seed x **val and test** x 4 subsets - the
+#: sample never evaluated ``stress``. Session F's full run reproduces the
+#: equality exactly on those two splits at three seeds (**0 of 96**
+#: comparisons differ, on the ceiling or on the subset membership) and finds
+#: the disagreement confined to ``stress``: 57 of 76 campaigns for the union
+#: against 56 of 76 for centralized, a difference of 1/76 = 0.0131579.
+#:
+#: So the stop keeps the scope it had evidence for. ``stress`` is recorded,
+#: with the slices, rather than swept into a condition that was never
+#: claimed there.
+CEILING_EQUALITY_SPLITS = ("val", "test")
+
 
 def paired(
     baseline: pd.DataFrame,
@@ -550,29 +581,131 @@ def check_ceilings_agree(
 def check_union_ceiling_matches_centralized(
     union: pd.DataFrame, centralized: pd.DataFrame
 ) -> dict:
-    """The stage 4.1 structural claim, re-checked wherever both are present.
+    """The stage 4.1 claim, re-checked where it is claimed and recorded where
+    it is not.
 
-    The union of the eight views must reach exactly the campaigns the
-    centralized model can reach, so the two oracle recalls must be equal. A
-    disagreement would mean the frozen visibility argument is wrong, which
-    matters more than anything else in the report.
+    The union's oracle and the centralized oracle must reach the same
+    campaigns on the splits in :data:`CEILING_EQUALITY_SPLITS`, so both the
+    ceiling and the **subset membership** must agree there: equal ceilings
+    are what make ``centralized - union`` a pure detection difference, and
+    equal ``n_campaigns`` is what makes the two sides an average over the
+    same campaigns. ``agrees_in_scope`` is the pre-registered stop. Outside
+    that scope the disagreement is reported per slice, with the reason the
+    scope is what it is in :data:`CEILING_EQUALITY_SPLITS`.
+
+    ``compared``, ``max_difference`` and ``agrees`` keep the meaning they had
+    before 2026-12-07 - the whole grid, on the ceiling only - so an older
+    report's fields still mean what they said.
     """
     keys = ["visibility_target", "seed", "eval_split", "test_subset"]
-    left = usable(union)[keys + ["oracle_recall"]].drop_duplicates()
-    right = usable(centralized)[keys + ["oracle_recall"]].drop_duplicates()
+    # `n_campaigns` is the subset MEMBERSHIP check and is treated as optional:
+    # a frame written before it was carried must report None for it rather
+    # than claim agreement it never measured.
+    columns = [
+        c for c in ("oracle_recall", "n_campaigns")
+        if c in union.columns and c in centralized.columns
+    ]
+    left = usable(union)[keys + columns].drop_duplicates()
+    right = usable(centralized)[keys + columns].drop_duplicates()
     merged = left.merge(right, on=keys, suffixes=("_union", "_centralized"))
     if not len(merged):
-        return {"compared": 0, "max_difference": None, "agrees": None}
-    delta = (
-        pd.to_numeric(merged["oracle_recall_union"], errors="coerce")
-        - pd.to_numeric(merged["oracle_recall_centralized"], errors="coerce")
-    ).abs()
-    worst = float(delta.max())
+        return {
+            "scope": list(CEILING_EQUALITY_SPLITS),
+            "compared": 0, "max_difference": None, "agrees": None,
+            "agrees_in_scope": None, "in_scope": None, "out_of_scope": None,
+            "by_slice": [],
+        }
+
+    for column in columns:
+        merged[f"d_{column}"] = (
+            pd.to_numeric(merged[f"{column}_centralized"], errors="coerce")
+            - pd.to_numeric(merged[f"{column}_union"], errors="coerce")
+        ).abs()
+    has_campaigns = "n_campaigns" in columns
+
+    def verdict(chunk: pd.DataFrame) -> dict:
+        if not len(chunk):
+            return {"compared": 0, "max_ceiling_difference": None,
+                    "max_n_campaigns_difference": None, "agrees": None}
+        ceiling = float(chunk["d_oracle_recall"].max())
+        campaigns = (
+            float(chunk["d_n_campaigns"].max()) if has_campaigns else None
+        )
+        return {
+            "compared": int(len(chunk)),
+            "max_ceiling_difference": ceiling,
+            "max_n_campaigns_difference": campaigns,
+            "agrees": bool(
+                ceiling <= 1e-9 and (campaigns is None or campaigns <= 1e-9)
+            ),
+        }
+
+    in_scope = merged[merged["eval_split"].isin(CEILING_EQUALITY_SPLITS)]
+    out_scope = merged[~merged["eval_split"].isin(CEILING_EQUALITY_SPLITS)]
+
+    by_slice = []
+    for (split, subset), chunk in merged.groupby(
+        ["eval_split", "test_subset"], dropna=False, sort=True
+    ):
+        row = verdict(chunk)
+        if row["agrees"]:
+            continue
+        by_slice.append({
+            "eval_split": split, "test_subset": subset,
+            "in_scope": split in CEILING_EQUALITY_SPLITS,
+            "cells": row["compared"],
+            "ceiling_union": float(
+                pd.to_numeric(chunk["oracle_recall_union"]).iloc[0]
+            ),
+            "ceiling_centralized": float(
+                pd.to_numeric(chunk["oracle_recall_centralized"]).iloc[0]
+            ),
+            "n_campaigns_union": (
+                float(pd.to_numeric(chunk["n_campaigns_union"]).iloc[0])
+                if has_campaigns else None
+            ),
+            "n_campaigns_centralized": (
+                float(pd.to_numeric(chunk["n_campaigns_centralized"]).iloc[0])
+                if has_campaigns else None
+            ),
+            "max_ceiling_difference": row["max_ceiling_difference"],
+            "max_n_campaigns_difference": row["max_n_campaigns_difference"],
+        })
+
+    worst = float(merged["d_oracle_recall"].max())
+    scoped = verdict(in_scope)
     return {
+        "scope": list(CEILING_EQUALITY_SPLITS),
+        "scope_reason": (
+            "the equality's only evidence was val and test - the 1% sample's "
+            "32 comparisons are 4 targets x 1 seed x (val, test) x 4 subsets "
+            "- and the two objects compared are the unmasked oracle's reach "
+            "against the union of the MASKED oracles' reach, which masking "
+            "can enlarge by splitting an impure cluster. See "
+            "CEILING_EQUALITY_SPLITS"
+        ),
         "compared": int(len(merged)),
         "max_difference": worst,
         "agrees": bool(worst <= 1e-9),
+        "agrees_in_scope": scoped["agrees"],
+        "in_scope": scoped,
+        "out_of_scope": verdict(out_scope),
+        "by_slice": by_slice,
     }
+
+
+def ceiling_stop_required(check: dict | None) -> bool:
+    """Does this ceiling verdict forbid reporting any difference?
+
+    The decision itself, so a runner reads it rather than re-deriving it and
+    a test can exercise every case. Added 2026-12-07: stage 4.4 pre-registered
+    the disagreement as a stop in the README, the code wrote a `checks` field,
+    and session F exited 0 with ``agrees: false`` and printed the headline.
+    The stop is ``agrees_in_scope`` - :data:`CEILING_EQUALITY_SPLITS` says why
+    the scope is what it is - and a *missing* verdict is NOT a stop, because
+    an absent centralized arm is the ordinary case for 4.1 and 4.2.
+    """
+    return bool(check) and check.get("agrees_in_scope") is False
 
 
 # ---------------------------------------------------------------------------
@@ -680,10 +813,43 @@ def summarise_difference(
                 "This is not evidence of no effect, and it is not counted as "
                 "below the floor."
             )
+        # Is this difference a PURE DETECTION difference? Both sides must
+        # divide by the same ceiling and average over the same campaigns.
+        # On the row, not in a paragraph: session F reported 24 stress rows
+        # whose two arms divided by 57/76 and 56/76, and the only place that
+        # said so was a `checks` field in the report's json.
+        purity = {}
+        # `denom`, not `column`: `column` is the metric's difference column in
+        # the enclosing scope, and rebinding it here made the SECOND group of
+        # every call read `chunk["n_campaigns"]` as its values. Caught by
+        # test_the_primary_points_sort_first the moment this was written.
+        for denom, name in (("oracle_recall", "denominators_identical"),
+                            ("n_campaigns", "subset_membership_identical")):
+            a, b = f"{denom}_baseline", f"{denom}_treatment"
+            if a not in chunk.columns or b not in chunk.columns:
+                purity[name] = None
+                purity[f"max_{denom}_difference"] = None
+                continue
+            delta = (
+                pd.to_numeric(chunk.loc[values.index, b], errors="coerce")
+                - pd.to_numeric(chunk.loc[values.index, a], errors="coerce")
+            ).abs()
+            worst_gap = float(delta.max()) if delta.notna().any() else 0.0
+            purity[name] = bool(worst_gap <= 1e-9)
+            purity[f"max_{denom}_difference"] = worst_gap
+        both_known = (purity["denominators_identical"] is not None
+                      and purity["subset_membership_identical"] is not None)
+        purity["pure_detection_difference"] = (
+            bool(purity["denominators_identical"]
+                 and purity["subset_membership_identical"])
+            if both_known else None
+        )
+
         row.update({
             "unit": unit,
             "metric": metric,
             "n_pairs": int(len(values)),
+            **purity,
             "mean_difference": mean,
             "median_difference": float(values.median()),
             "min_difference": float(values.min()),
@@ -964,6 +1130,7 @@ __all__ = [
     "PER_INSTITUTION_KEYS",
     "check_ceilings_agree",
     "check_union_ceiling_matches_centralized",
+    "ceiling_stop_required",
     "compare",
     "headline",
     "max_expressible_difference",

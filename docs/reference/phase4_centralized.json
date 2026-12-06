@@ -1,0 +1,81 @@
+{
+  "policy": "matched_seed0",
+  "model_seeds": [
+    0
+  ],
+  "targets": [
+    1.0,
+    0.75,
+    0.5,
+    0.25
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "lookback_h": 48,
+  "retrained": {
+    "0": true
+  },
+  "any_retrained": true,
+  "booster_sources": {
+    "0": "RETRAINED in this session: phase 3's booster was not available"
+  },
+  "reproduction": {
+    "per_seed": [
+      {
+        "model_seed": 0,
+        "measured": {
+          "campaign_recall": 0.6964285714285714,
+          "relative": 0.7799999999999999,
+          "oracle_recall": 0.8928571428571429,
+          "tau": 0.99
+        },
+        "phase3_recorded": {
+          "campaign_recall": 0.6964285714285714,
+          "relative": 0.78,
+          "n_detected": 39
+        },
+        "recall_matches": true,
+        "ceiling_matches": true
+      }
+    ],
+    "measured_mean_recall": 0.6964285714285714,
+    "phase3_mean_over_these_seeds": {
+      "model_seeds": [
+        0
+      ],
+      "campaign_recall": 0.6964285714285714,
+      "relative": 0.78,
+      "oracle_recall": 0.8928571428571429
+    },
+    "phase3_headline": {
+      "campaign_recall": 0.6785714285714286,
+      "relative": 0.76
+    },
+    "headline_is_five_seed_mean": true
+  },
+  "pairing_key_audit": {
+    "cell_key": [
+      "visibility_target",
+      "seed",
+      "operating_point",
+      "eval_split",
+      "test_subset"
+    ],
+    "n_rows": 1008,
+    "n_distinct_keys": 1008,
+    "n_expected_keys": 1008,
+    "max_multiplicity": 1,
+    "duplicated": [],
+    "missing": [],
+    "unexpected": [],
+    "n_tau_rows": 84,
+    "n_distinct_tau_keys": 84,
+    "tau_summary": "84 rows on 84 of 84 expected (target, seed, point) keys",
+    "summary": "1008 rows on 1008 distinct keys, 1008 expected, max multiplicity 1, 0 duplicated, 0 missing, 0 unexpected",
+    "ok": true
+  },
+  "seconds": 489.9
+}

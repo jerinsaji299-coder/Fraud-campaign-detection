@@ -542,13 +542,18 @@ ceiling cells checked per arm
 max ceiling disagreement across the arms
 columns that agreement was checked on
 comparison rows
-per_institution: raw-recall difference rows
-per_institution: relative-recall difference rows
-union: raw-recall difference rows
-union: relative-recall difference rows
+fedavg - isolated [per_institution]: raw-recall difference rows
+fedavg - isolated [per_institution]: relative-recall difference rows
+fedavg - isolated [union]: raw-recall difference rows
+fedavg - isolated [union]: relative-recall difference rows
+centralized - isolated [union_vs_centralized]: raw-recall difference rows
+centralized - isolated [union_vs_centralized]: relative-recall difference rows
+centralized - fedavg [union_vs_centralized]: raw-recall difference rows
+centralized - fedavg [union_vs_centralized]: relative-recall difference rows
 headline rows
 floor_campaigns in the report
 UNDECIDABLE rows, raw recall
+UNDECIDABLE rows, raw recall, STAGE 4.2's OWN
 and which slice they are
 UNDECIDABLE rows, relative recall
 campaign_recall: below_floor + at_or_above_floor equals DECIDABLE
@@ -556,6 +561,10 @@ campaign_recall: rows carrying a floor
 recall_relative_to_ceiling: below_floor + at_or_above_floor equals DECIDABLE
 recall_relative_to_ceiling: rows carrying a floor
 rows with a floor verdict of neither kind
+fedavg - isolated [per_institution]: undecidable rows
+fedavg - isolated [union]: undecidable rows
+centralized - isolated [union_vs_centralized]: undecidable rows
+centralized - fedavg [union_vs_centralized]: undecidable rows
 THE PRIMARY POINT: per-institution total_10, mean difference
 the same, raw campaign recall
 cells where the primary difference is POSITIVE
@@ -587,6 +596,63 @@ correlation between 4.1's tau level and 4.2's gain
 the smallest floor in the report
 the largest raw floor
 the largest RELATIVE floor
+
+## centralized
+the model-seed policy
+model seeds evaluated
+this report is a RETRAIN's
+and every row says which
+the refit's f1 / test / all recall
+and its distance from Phase 3's, in campaigns
+the refit's ceiling
+the gate's own two thresholds
+the selected f1 tau
+xgboost, this session against Phase 3's record
+the version verdict the gate read
+the realised thread count
+memory headroom against the matrix peak
+the report carries a pairing-key audit
+summary rows
+distinct pairing keys
+the worst key multiplicity
+cell seeds present in the rows
+and the run's own seed, under the name it cannot be confused with
+n_independent_runs on every row
+distinct values per (point, split, subset) over the twelve cells
+groups that invariance was taken over
+total_10 against per_inst_10: pairs
+total_10 against per_inst_10: rows differing
+total_50 against per_inst_50: pairs
+total_50 against per_inst_50: rows differing
+total_100 against per_inst_100: pairs
+total_100 against per_inst_100: rows differing
+ceiling comparisons available
+IN SCOPE (val, test): comparisons
+IN SCOPE: largest ceiling difference
+IN SCOPE: largest subset-membership difference
+OUT OF SCOPE (stress): largest ceiling difference
+OUT OF SCOPE: largest subset-membership difference
+the union's stress reach exceeds the unmasked oracle's
+the slices that disagree, and only those
+stress / all / total_10: the denominator's share of the difference
+stress / all / f1: the denominator's share of the difference
+centralized - isolated: cells at total_10, test / all
+centralized - isolated: mean difference
+centralized - isolated: cells positive
+centralized - isolated: cells clearing the floor
+centralized - isolated: range across the twelve cells
+centralized - fedavg: cells at total_10, test / all
+centralized - fedavg: mean difference
+centralized - fedavg: cells positive
+centralized - fedavg: cells clearing the floor
+centralized - fedavg: range across the twelve cells
+centralized - isolated: mean difference at f1
+centralized - fedavg: mean difference at f1
+run 1's rows
+run 1's distinct pairing keys
+the two runs' column sets agree
+groups the comparison is over
+columns that moved between the two refits
 
 ## centralized_proposal
 the centralized F1 point's chosen tau

@@ -2694,14 +2694,14 @@ one in either observed case — which is why the reason is
 |---|---|
 | `federation/isolated.py` | the condition: the masking scorer, per-institution training, the per-institution oracle ceiling, the union (outcomes, and the deduplicating cluster pass), the two pooled means, the seven operating points, and `run_cell`, which both runners call so the local and Kaggle reports come from one code path |
 | `constants.PHASE4_SEEDS`, `constants.PHASE4_LOOKBACK_H` | the frozen scope **in code** — `[0, 1, 2]` and `48` — so a runner cannot drift from this README. `evaluate-isolated` refuses more than one lookback outright |
-| `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **554 passed, 25 skipped** |
+| `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **560 passed, 25 skipped** |
 | `tests/test_session_facts.py` | **16 tests** that pin a session's FACTS across the two documents that state them, rather than a list of strings: for every run-sheet section with a settings table, the notebook title, the Add Input rows, the cell order and the pre-registered exit codes are **parsed out of the sheet** and the README is required to carry them. Two checks are internal to the sheet and need no second document - the order line against the cells actually present, which is what the 2026-11-30 slip would have failed, and the settings table against the rows-to-tick table. Adding a session extends the suite with no edit |
 | `tests/test_session_cells.py` | **42 tests** over the two sessions whose cells are committed files, `d2/` (2026-11-30) and `f/` (2026-12-04): each notebook cell is **one** `subprocess.run([...], check=True)` of one file and nothing more, no cell uses IPython's `!python` (which does not raise on a nonzero exit), the files and the cells agree one-to-one, every file opens with the cell id it came from, `a` / `b` / `b2` / `j` are still pasted on purpose — and the cells whose every input is committed are **executed against this checkout**, which is the thing a pasted cell could never offer |
 | `tests/test_crosscheck_injections.py` | **10 tests** that verify the two cross-check sections which **read committed artifacts instead of recomputing them**, `twelve_cell_fedavg` and `comparison`. Editing the code proves nothing about those two, so each case builds a hard-linked shadow of `docs/reference`, replaces **exactly one** file with a perturbed copy, points the cross-check at the shadow and runs the one section — asserting that the **named** check goes red, because a suite that fails for the wrong reason is not evidence. A scratchpad harness on 2026-12-04, a test since: verification that lives in a scratchpad is unverified the moment the machine is cleaned |
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **621 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README and in the stage 4.1 report** from its source file and prints PASS/FAIL. **685 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -4225,6 +4225,9 @@ rather than the run.
 | 2026-11-30 | **The OTHER cross-scale borrow from the same dry run HELD, and the 1.08-factor section's “nothing in the repository can quantify it” is retired.** D1 is the first session to record full-data per-cell **wall clocks** beside its own `eval_seconds`, so wall / eval is now measured at full scale: **1.0626-1.0651, aggregate 1.0636**, inside the **1.058-1.074** the sample's four committed pairs give | The two borrows differ in kind, and that is the lesson to carry: a ratio between **two clocks on the same code path** scaled, while a ratio between **two different amounts of work** did not. Every per-cell wall figure derived from `eval_seconds` rests on the one that held | [the 1.08 factor's section](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `docs/reference/phase4_chain_sample_wall_calibration.csv` |
 | 2026-11-30 | **The fallback's full-data cost is UNQUANTIFIED, the hours derived from it are retired, and the stop is KEPT.** The sample measured the fallback at 1.49-1.64x a cell; D1 then measured the **fast path** on full data at 1.302-1.528x - *inside that range* - so neither the sample's ratios nor the gap between its two paths transfers, and `D1d2` / `D2d2` no longer quote 1.49-1.64x as a full-data cost | **Ground two is untouched**: a firing is a finding about fragmentation, not a scheduling event, which is the reason the stop exists. What the 2026-11-29 measurement still establishes is what it was taken for - the fallback is **not ~8x**, so the contingency is not three cells a session. The only indication left is the sample's own fast -> fallback multiplier, ~1.45x, which on D1's measured 6.39 h puts six fallback cells near **9.3 h** and leaves **~2.2 h** inside the limit rather than the ~4.5 h recorded on 2026-11-29 - an indication, not a budget, since it is the same kind of borrow that has just failed | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `run_on_kaggle.md` D1d2 / D2d2 |
 | 2026-12-04 | **SESSION F IS WRITTEN and not run: twelve cells, eight of them committed files under `scripts/kaggle/f/`, and `d2`'s slot does a different job.** D2's `d2` asked whether eight specs inside a cell agree on their vocabularies; the centralized arm is `K = 1` - one booster, one spec, nothing to disagree with - so F's `d2` is the **environment gate** instead: xgboost's version against Phase 3's recorded **3.4.1** printed **before anything is fit**, the thread count recorded for the first time in this project, and a **stop** if less than 18,000 MB is available against the matrix's measured 15,907 MB peak | The gate is only worth something before the fit. A version match **excludes** a library change as the cause of a reproduction deviation; a mismatch makes one **attributable**, and Kaggle runs the latest container image so a mismatch is likely rather than alarming - what matters is that it is in the log before the number exists rather than argued about after. Memory is the only thing here that stops, because a session dying inside a 234-second fit leaves no artifact and no traceback. And `evaluate-centralized` returns **0 only** - no exit-3 path for a tau at a grid edge, unlike the other evaluate commands - so `Fg` checks the tau itself rather than reading it off the exit code | `run_on_kaggle.md` §5q; `scripts/kaggle/f/`; `tests/test_session_cells.py` |
+| 2026-12-07 | **THE STAGE 4.4 RESULT: fragmentation costs recall, and federation does not close the gap.** `centralized - union(isolated)` at `total_10`, test / subset `all`, relative: mean **+0.308**, **12 of 12** cells positive and **12 of 12** clearing the floor, range **+0.22 to +0.42** - exactly the interval pre-registered on 2026-12-01, and 8.6x the floor at the mean. `centralized - union(fedavg)` is **+0.350**, also 12 of 12: the gap to fedavg is **wider** than the gap to isolated, so FEDERATION CLOSES THE GAP is **not** met. FRAGMENTATION IS FREE and CENTRALIZED IS WORSE THAN THE UNION are both excluded at 12 of 12 | The denominators are **measured equal** on this slice (0 of 96 val/test comparisons differ), so it is a pure detection difference. **The f1-versus-budget asymmetry recurs and still has no mechanism**: at `f1` the gaps shrink to **+0.150** and **+0.105** and the order reverses - fedavg closes more of the gap there - which is the same asymmetry 4.2 found and whose threshold-stability explanation was tested and dropped on 2026-12-04. Recorded as a description across two independent contrasts, not as a finding. One model seed against twelve fragmentations, `n_independent_runs = 1`, so all the spread is the union side's | `docs/reference/phase4_centralized.*`; `docs/reference/phase4_compare*`; `scripts/verify_phase4_crosscheck.py` (section `centralized`) |
+| 2026-12-07 | **A PRE-REGISTERED STOP FIRED AND NOTHING STOPPED, and the condition it fired on was written too broadly.** `union_ceiling_equals_centralized` came back `agrees: false`; `compare-conditions` exited **0** and the headline printed. The stop lived in the README's prose while the code wrote a `checks` field. Both halves fixed: the decision is now `compare.ceiling_stop_required`, `compare-conditions` returns **5** on it, and the scope is `compare.CEILING_EQUALITY_SPLITS = ("val", "test")` - **narrowed from “anywhere”**, because the equality's only evidence was the 1% sample's 32 comparisons, which are 4 targets x 1 seed x (val, test) x 4 subsets and never ran `stress` | **The two objects compared are not the same object.** Centralized is the **unmasked** oracle's reach; the union is the union of the **masked** oracles' reach. Masking removes rows, the oracle's clusters are components of laundering transactions only, and the frozen rule needs purity >= 0.5 **and** >= 3 accounts - so a component too impure to match in the whole graph can split into one that matches in a restricted view. Measured: **0 of 96** in-scope comparisons differ; on `stress` the union reaches **57 of 76** against **56 of 76**, and `stress/oracle_reachable` carries the same campaign as a membership difference of 1. **57 > 56 forces the direction** but the counts cannot say whether the sets are nested - no artifact records oracle reach per campaign, and that is not claimed. The denominator's share of the stress difference is **+0.0054** at `total_10` and **+0.0080** at `f1`, below that slice's 0.0357 floor but of the same order, so every row now carries `denominators_identical`, `subset_membership_identical` and `pure_detection_difference` | `federation/compare.py`; `kaggle_runner.py`; `tests/test_federation_compare.py` |
+| 2026-12-07 | **THE REFIT IS DETERMINISTIC ON THIS MACHINE - measured, and it is the evidence the thread-count question never had.** Two refits of the same configuration, **1.52x apart on the clock** (231.9 s against 351.4 s), produced **byte-identical boosters** (`xgb_model.json` sha256 `99940294c10d063d…`, 2,089,958 bytes both times) and **0 columns moved** over 336 groups of the summary rows, plus identical taus, ceilings and all **13,272** per-campaign outcome rows | Compared on **values**, as a multiset per (target, point, split, subset), because run 1's seed labels were the defect under repair. `f_environment.json` records **4 CPUs, affinity 4, OMP unset, nthread unset** on both runs, so this bounds **run-to-run** non-determinism at that thread count to **zero** and does **not** settle sensitivity to a different count - which is what Phase 3's unrecorded count would have been. With the exact reproduction, what is left is: Phase 3 fit at four threads too, or the fit is insensitive over the range that matters. Run 1's rows are **committed** as `phase4_centralized_run1_*` so the measurement is re-derivable rather than resting on a download folder | `docs/reference/phase4_centralized_run1_*`; `docs/reference/f_environment_run1.json` |
 | 2026-12-06 | **SESSION F's FIRST RUN: every pre-registered risk came back clean, and it stopped at exit 4 on a cell LABEL that nothing was checking.** The reproduction gate was **exact** - recall 0.6964285714 against 0.6964285714, delta 0.0000000, ceiling and tau exact, xgboost **3.4.1 on both sides** - and then `compare-conditions` found **336 duplicated pairing keys**, each appearing 3 times. Cause, confirmed from the written rows: `summarize` and `outcome_records` report the **detection run's** seed, which for every other condition *is* the cell's seed because the run happens once per cell; this arm runs once per **model** seed and replicates, so the last splat stamped model seed 0 into all twelve cells. Fixed at the **write site** - `_cell_identity(target, seed)` re-applied last at all three - plus a library guard that raises before `run()` returns, `Fg` section 5 on the written CSV, and a pre-registered **144** in section 6. The taus were right throughout, so two of the four files disagreed about which cell a row belonged to and nothing compared them | **Three checks touched the defective rows and each looked just past it** - the same family as the session-facts regex that went quiet on an unanticipated input and the presence check that could not see a contradiction. Invariance counts distinct **values** and is blind to the label; the row count was right, because 1,008 rows on 336 keys is still 1,008 rows; and the budget identity printed *“0 of 432 differing”* when **432 was itself the cross product** (48 keys at 3 × 3) and 144 is the right denominator - a sign count over an unregistered denominator, in a phase whose own rule is that every count states its denominator. **Not deduplicated**: 1,008 rows is the right number of rows and dropping two thirds of a correctly sized output would have hidden the defect. `centralized.py` is outside `Fb2`'s 17 hashed files, verified byte-identical, so the 4.1 and 4.2 arms are untouched. The re-run also **measures** the refit's determinism instead of inferring it from one exact match | `federation/centralized.py`; `scripts/kaggle/f/fg_soundness.py`; `tests/test_federation_phase4.py` |
 | 2026-12-04 | **A gap in the session-facts mechanism, found by using it: its regex assumed a session is named like `D1` and session **F** - one letter - was invisible to it.** The check passed by finding no row to compare rather than by comparing | **A mechanism that goes quiet on an input it did not anticipate is exactly the failure that file exists to prevent**, so this is logged rather than quietly fixed: the regex is now `\w+`, and the reason is in a comment beside it. It was caught the first time a new session was added, which is the cheapest moment, and by the test itself refusing to pass - it demanded F's facts in the README before F had any | `tests/test_session_facts.py` |
 | 2026-12-04 | **THE STAGE 4.2 RESULT: score averaging does not clear the floor at the primary point, and the mechanism proposed for the pattern around it DID NOT SURVIVE testing.** Per-institution `total_10`, test / subset `all`: mean **−0.0145** relative and **−0.0050** raw, 4 positive and 8 negative, **inside its own floor in all twelve cells** — and **0 of 132** cells clear it across every split and subset. The pre-registered *does not work*, declared 2026-11-14. The union at the same point is **worse than null**: mean **−0.0417**, past the −0.0357 harm line, with **51 of the 67** floor-clearing cells negative | A threshold-stability mechanism was proposed from the 24 headline rows and **tested against the full comparison before publication**. It failed on both premises. (1) A budget does not remove selection: the arms choose different taus in **96 of 96** institution-cells at `per_inst_50` and 92 of 96 at `total_10`, with median |Δtau| as large as f1's. (2) The gain does not sit where 4.1 was pathological but in the **opposite** place — **−0.2436** mean gain in the 3 cells where 4.1's tau was ≤0.2, **+0.0833** in the 60 where it was >0.9, correlation with 4.1's tau level **+0.376**. And the asymmetry is not f1-versus-budget at all: **`per_inst_50`, a budget point, beats f1 in 11 of 11 slices** and is the only per-institution point where any cell clears the floor. **Dropped.** What is published instead is the budget gradient as a description, the universal tau compression (4.2's cut lower in 88-96 of 96 cells at every point) as the one solid fact, and **no mechanism** | §[4.2's result](#9-the-result--run-2026-12-04); `verify_phase4_crosscheck.py` section `comparison` |
@@ -5838,15 +5841,22 @@ named. **`matched_seed0` was chosen.** 0.679 / 0.760 stays what it already is
 — the Phase 3 headline and the reproduction reference — and is never the
 comparator.
 
-#### Stage 4.4's full-data run — PROPOSED 2026-12-01 · RUN 2026-12-06, **stopped at exit 4 before any difference was reported** · re-run pending
+#### Stage 4.4's full-data run — PROPOSED 2026-12-01 · **DONE 2026-12-06**, on the second attempt
 
-Nothing here is implemented or started: the code has existed since
-2026-11-15 and `federation/centralized.py` is untouched by this proposal.
-What was missing is a written answer to six questions about what the run
-measures. **Nothing in this specification depends on what D2 produces** — a
-centralized model cannot depend on a visibility assignment — which is why it
-is settled now rather than after. O1 is **not reopened**: the comparator is
-`matched_seed0`, decided 2026-11-15.
+**The specification below is the one the run was made against**, written on
+2026-12-01 when nothing had started: the code had existed since 2026-11-15,
+and what was missing was a written answer to six questions about what the run
+measures. It is kept as it was approved, with its two later amendments dated
+in place — the reproduction gate's revision (§6) and the ceiling
+condition's narrowing (§3) — so what was pre-registered can be told
+apart from what the run taught. **Nothing in this specification depended on
+what D2 produced** — a centralized model cannot depend on a visibility
+assignment — which is why it was settled before rather than after. O1 was
+**not reopened**: the comparator is `matched_seed0`, decided 2026-11-15.
+[§7](#7-the-two-runs--2026-12-06-and-the-one-label-the-first-got-wrong)
+is what the two runs did and
+[§8](#8-the-result--fragmentation-costs-recall-and-federation-does-not-close-the-gap)
+is the result.
 
 > **REVISED 2026-12-01, before approval: 4.4 is a TRAIN plus an evaluate.**
 > The first version of this proposal assumed Phase 3's centralized booster
@@ -6017,22 +6027,75 @@ the unmasked oracle: **0.8928571 — 50 of 56 campaigns — at L = 48 on test,
 subset `all`, identical at all five model seeds** in
 [`evaluate_baseline.csv`](docs/reference/evaluate_baseline.csv).
 
-**That number is also the union ceiling, and the equality is the point.** The
-oracle's reach is a property of *which accounts exist*, not of who holds them;
-the union is the same accounts under a partition. So the union of eight
-institutions' ceilings equals the centralized ceiling **exactly** — stage
-4.1's own prediction, measured at difference **0.0** on the full data and
-**0.0 over 32 comparisons** on the sample. Both readings of the question are
-therefore the same reading: the denominator is the centralized ceiling, and
-because it equals the union's, `centralized − union` divides both sides by the
-same number and is a **pure detection difference**, not a visibility one.
-There is no structural headroom in the comparison — only scoring headroom.
+**That number is also the union ceiling on `val` and `test`, and the
+equality there is the point.** The denominator is the centralized ceiling,
+and because it equals the union's on those two splits,
+`centralized − union` divides both sides by the same number and is a
+**pure detection difference**, not a visibility one. That covers the whole of
+the headline slice — `test`, subset `all` — and it is **measured**:
+**0 of 96** comparisons differ at full scale, on the ceiling or on the
+subset membership, at three seeds and all four subsets.
 
-`compare.check_union_ceiling_matches_centralized` **reports** this rather than
-raising, unlike the per-institution ceiling check. §6 pre-registers a non-zero
-difference as a mis-specification stop; the reason it reports is that the
-4.4 path has never run at full scale, and a hard stop on an unverified path
-would be a guess about which side is wrong.
+> **NARROWED 2026-12-07, after session F measured the exception. Dated
+> deviation from "anywhere".** The claim as first written — *the oracle's
+> reach is a property of which accounts exist, not of who holds them* — is
+> not a theorem about the two objects this check actually compares. The
+> centralized side is the reach of the **unmasked** oracle. The union side is
+> the union over institutions of each **masked** oracle's reach
+> (`isolated.union_outcomes` over `ev.oracle_results`), which is a different
+> object. Masking removes rows; the oracle's clusters are connected
+> components of **laundering transactions only**, since it scores everything
+> else 0; and the frozen rule needs purity **≥ 0.5** *and* **≥ 3** of
+> the campaign's accounts. So a component too impure to match in the whole
+> graph can **split** into one that matches inside a restricted view, and the
+> union can reach a campaign the centralized oracle cannot. It is the
+> oracle's own version of *a model can detect a campaign the oracle
+> declines*, which §6 already names as not a defect.
+>
+> **What the equality had ever been evidenced on**: the 1% sample's **32**
+> comparisons are 4 targets × 1 seed × **`val` and `test`** × 4
+> subsets — the sample never evaluated `stress`. So "anywhere" swept in a
+> split that had **no evidence at all**, not merely no proof. The scope is now
+> `compare.CEILING_EQUALITY_SPLITS = ("val", "test")`, frozen in code beside
+> its reason, and a disagreement inside it is still an exact-equality stop.
+
+**Where it fails, and by how much.** On `stress`, three of twelve slices
+disagree, and the other nine agree to the digit:
+
+| Slice | Union | Centralized | Difference |
+|---|---:|---:|---|
+| `stress` / `all` | **57 of 76** = 0.75 | **56 of 76** = 0.7368421 | ceiling, **1/76 = 0.0131579** |
+| `stress` / `no_shared_accounts` | 57 of 76 | 56 of 76 | the same |
+| `stress` / `oracle_reachable` | ceiling 1.0, **57** campaigns | ceiling 1.0, **56** campaigns | **subset membership**, not the ceiling |
+| `stress` / `fully_observed` | ceiling 0.0, 2 campaigns | ceiling 0.0, 2 campaigns | none — and it is the undecidable slice |
+| `val` and `test`, all 4 subsets each | — | — | **0.0**, both columns, 96 of 96 |
+
+`stress/oracle_reachable` is the one `n_campaigns` disagreement in the
+comparison's provenance, and it is the same campaign seen from the other
+side: that subset's membership **is** the arm's own reach set, so 57 against
+56 is the definition moving with the ceiling rather than a second fault.
+**57 > 56 forces the direction** — at least one campaign is reachable in
+some institution's masked view and not in the unmasked one, whatever the two
+sets' overlap. What the counts cannot say is whether the symmetric difference
+is exactly one campaign: **no artifact records oracle reach per campaign**,
+only the counts, so the nesting is not established and is not claimed.
+
+**Which contrasts are pure detection differences, and which are not.** Every
+`val` and `test` slice is pure — including the primary `test` / `all`,
+which is what the result rests on. The two `stress` ceiling slices are **not**:
+the arms divide by 57/76 and 56/76. Re-deriving the same difference over one
+denominator puts the denominator's share at **+0.0054** at `total_10` and
+**+0.0080** at `f1`, against that slice's floor of **0.0357** — so the
+stress reading does not rest on it, but it is of the same order, which is why
+those rows are **marked** rather than quietly reported. Every difference now
+carries `denominators_identical`, `subset_membership_identical` and
+`pure_detection_difference` **on the row**.
+
+**The condition is in the code, not only here.**
+`compare.ceiling_stop_required` is the decision, `compare-conditions` returns
+**5** on it, and the scope is `CEILING_EQUALITY_SPLITS`. Before 2026-12-07 the
+stop lived in §6's prose while the code wrote a `checks` field and
+carried on — which is exactly what happened on 2026-12-06.
 
 ##### 4. The comparison it enters, and whether it is paired
 
@@ -6183,6 +6246,12 @@ them committed files under
 |---|---|---|---:|
 | **F** | `4-4-f-centralized` — `evaluate-centralized 0, compare-conditions 0` | one booster refit, one detection run replicated over twelve cells, then `compare-conditions` with the centralized arm present | **~15 min – 1 h** |
 
+**DONE 2026-12-06, on the second attempt.** Run 1 returned 0 and **4** —
+the replicated rows carried the model seed where the cell's seed belongs, so
+`compare-conditions` stopped on a duplicated pairing key. Run 2 returned 0 and
+0, with the train leg at **351.4 s** against run 1's **231.9 s** and every row
+identical between the two.
+
 `evaluate-centralized` returns **0 only** — it has no exit-3 path for a tau at
 a grid edge, unlike the other evaluate commands — so `Fg` checks the tau
 itself rather than reading it off the exit code.
@@ -6245,9 +6314,15 @@ OR of eight under-spent budgets can beat one.
 **THE CONDITION IS MIS-SPECIFIED rather than informative** if any of these
 holds, and then no difference of any sign is reported until it is resolved:
 
-* **the union ceiling differs from the centralized ceiling anywhere.** Then
-  the two arms are not over the same accounts and the denominators are not the
-  same number — `check_union_ceiling_matches_centralized` reports it;
+* **the union ceiling differs from the centralized ceiling on `val` or
+  `test`**, on the ceiling or on the subset membership. Then the two arms are
+  not over the same accounts and the denominators are not the same number.
+  **Narrowed from "anywhere" on 2026-12-07** with its reason and its
+  measurement in [§3](#3-the-ceiling-it-is-measured-against-and-why-it-is-both-ceilings-at-once);
+  `stress` is recorded per slice instead, and those rows carry
+  `pure_detection_difference = False`. The condition is now **in the code**:
+  `compare.ceiling_stop_required` on `agrees_in_scope`, and
+  `compare-conditions` returns **5**;
 * **the twelve centralized cells are not identical** at the same point, split
   and subset. A centralized model cannot depend on a visibility assignment, so
   a difference means an assignment has leaked into an arm that must be
@@ -6331,7 +6406,7 @@ exactly the laundering edges and a model keeps whatever scores above tau, so a
 model can detect a campaign the oracle declines — measured in Phase 3 at
 L = 48 on stress. The ratio is bounded by 1 only on `oracle_reachable`.
 
-##### 7. The first run — 2026-12-06, and the one label it got wrong
+##### 7. The two runs — 2026-12-06, and the one label the first got wrong
 
 **Everything the proposal pre-registered as a risk came back clean, and the
 run stopped anyway, on something it had not pre-registered.** That is the
@@ -6426,12 +6501,106 @@ on the **values** per (point, split, subset), not row for row, because run
 kept**: it is the only copy of the first refit's numbers, and discarding it
 would make the determinism measurement impossible rather than negative.
 
-**Every figure in this section is from the session log, not from a committed
-artifact**, and the cross-check cannot re-derive any of it: run 1 produced no
-file worth committing, since its labels were wrong, and §4.4's `centralized`
-cross-check section is still to be written against the run that succeeds.
-Marked here for the same reason the byte-identity measurement was — a
-number whose provenance is a transcript should say so where it is quoted.
+**Run 2, clean on everything the fix touched.** `pairing_key_audit` reports
+**1,008 rows on 1,008 distinct keys**, max multiplicity 1, nothing duplicated,
+missing or unexpected; all four contrasts pair **1,008 for 1,008** with 0
+dropped; `Fg`'s new section 6 measured the **144** it pre-registers. The
+reproduction gate came back **exact again** — 0.6964285714, 0.8928571,
+tau 0.99 — with the train leg at **351.4 s** against run 1's **231.9 s**.
+Both runs' artifacts are committed: run 2's under the plain
+`phase4_centralized.*` names, run 1's under `phase4_centralized_run1_*`, for
+the reason the next paragraph gives.
+
+**THE REFIT IS DETERMINISTIC ON THIS MACHINE — measured, not inferred.**
+Two refits of the same configuration, **1.52× apart on the clock**,
+produced:
+
+* **byte-identical boosters.** `xgb_model.json`, `feature_spec.json` and
+  `model_meta.json` all match on sha256 — the model itself is
+  `99940294c10d063d…`, 2,089,958 bytes both times;
+* **identical numbers everywhere.** **0** columns moved over **336** groups of
+  the summary rows — every value of all 38 columns, compared as a
+  **multiset** per `(target, point, split, subset)` so no seed label is needed,
+  which matters because run 1's seed labels were the defect. The taus (28
+  groups), the ceilings (12) and the **13,272 per-campaign outcome rows**
+  (4,424 groups) are identical too.
+
+**What that does and does not settle.** `f_environment.json` records
+**4 CPUs, affinity 4, `OMP_NUM_THREADS` unset, `nthread` unset** —
+identical on both runs. So this bounds **run-to-run** non-determinism at that
+thread count to **zero**, and the 1.52× clock difference shows the bound
+does not depend on the machine being equally loaded. It does **not** settle
+sensitivity to a *different* thread count, which is what Phase 3's unrecorded
+count would have been. Together with the exact reproduction, what is left is:
+either Phase 3 fit at four threads too, or this fit is insensitive over the
+range that matters. That is strictly more than the gate had, and it is the
+evidence the thread-count question never had.
+
+Run 1's rows are committed **because of this measurement**: a comparison
+whose second half lives in a download folder is not re-derivable, and the
+`centralized` cross-check section now re-derives all of it, the 0-columns-moved
+included, from committed files. Those rows carry the mislabelled `seed`
+column on purpose — 336 keys, not 1,008 — so the defect stays
+inspectable.
+
+##### 8. THE RESULT — fragmentation costs recall, and federation does not
+close the gap
+
+All at `total_10`, test, subset `all`, relative recall, per target and seed,
+against the floor of **two campaigns** (0.0357 on that slice). Every figure
+re-derived in the `centralized` cross-check section **before** it was quoted
+here.
+
+| Contrast | Mean | Cells positive | Clearing the floor | Range |
+|---|---:|---:|---:|---|
+| `centralized − union(isolated)` | **+0.308** | **12 of 12** | **12 of 12** | +0.22 to +0.42 |
+| `centralized − union(fedavg)` | **+0.350** | **12 of 12** | **12 of 12** | +0.26 to +0.44 |
+
+**FRAGMENTATION COSTS RECALL is met**, and met in the pre-registered
+interval: **+0.22 to +0.42** was declared on 2026-12-01, and the measured
+range is exactly that, 8.6× the floor at the mean. One model over every
+transaction detects about **three campaigns in ten more** of what its oracle
+can reach than eight institutions' pooled alerts do, at the same 10
+false alarms a day across the panel and against the same ceiling — a
+**pure detection difference**, since the denominators are measured equal on
+this slice.
+
+**FEDERATION CLOSES THE GAP is NOT met, and it fails in the direction that
+matters.** The gap to fedavg (**+0.350**) is **wider** than the gap to
+isolated (**+0.308**), so score averaging leaves the panel further from the
+centralized model, not closer. Read with
+[stage 4.2's result](#9-the-result--run-2026-12-04) — where fedavg's own
+difference from isolated was **−0.0145** at this point, inside its floor
+in all twelve cells — the two readings agree: averaging does not help, and
+at the union it costs a little.
+
+**FRAGMENTATION IS FREE and CENTRALIZED IS WORSE THAN THE UNION are both
+excluded**, each by 12 of 12 floor-clearing cells of one sign.
+
+**The f1-versus-budget asymmetry recurs, and still has no mechanism.** At
+`f1` both gaps shrink — **+0.150** against isolated and **+0.105**
+against fedavg — and the order **reverses**: fedavg closes *more* of the
+gap at `f1` than at `total_10`. That is the same asymmetry stage 4.2 found and
+[could not explain](#9-the-result--run-2026-12-04), where a threshold-stability
+reading was tested against the full comparison and dropped. It appears again
+here, in a different pair of arms, and nothing in this run explains it either.
+It is **recorded as a description, not a finding**: an f1-chosen threshold and
+a budget-chosen threshold are different detectors, the asymmetry is consistent
+across two independent contrasts, and no mechanism survives the rows.
+
+**What this result does not say.** It is one centralized model at **model
+seed 0** — O1's comparator, chosen because every federated booster is
+model seed 0 — against twelve fragmentations. The centralized side carries
+`n_independent_runs = 1`, so its spread across the twelve cells is **zero by
+construction** and every bit of variation in a difference is the union side's.
+Twelve cells are twelve readings of one centralized measurement, not twelve
+measurements, and `n_pairs = 1` on every row makes the median, min, max and
+sign columns degenerate by construction rather than dispersion.
+
+**The two `stress` slices are excluded from this reading** and reported
+separately in [§3](#3-the-ceiling-it-is-measured-against-and-why-it-is-both-ceilings-at-once):
+their arms divide by different ceilings, and those rows carry
+`pure_detection_difference = False`.
 
 ### The Phase 4 dry run on the 1% sample — done 2026-11-15
 
@@ -6868,14 +7037,38 @@ project-root/
       phase4_fedavg_outcomes.csv      23 MB: which campaign each institution detected at each tau, the per-campaign
                                         evidence for 4.2 as phase4_isolated_outcomes.csv is for 4.1
       phase4_fedavg_{institutions,ceilings}.csv  the rest of the twelve cells, as written
-      --- phase 4 stage 4.2, session D2: THE COMPARISON, 4.2 against 4.1 ---
-      phase4_compare.csv              every paired difference: per-institution and union, seven points, three splits,
-                                        four subsets, each row with its resolution floor and its floor verdict
-      phase4_compare_headline.csv     the primary-point view: f1 and total_10, test, subset all, relative recall
+      --- phase 4 THE COMPARISON: 4.2 against 4.1, and 4.4 against both (re-written by session F) ---
+      phase4_compare.csv              7,728 paired differences over four (contrast, unit) families: 4.2 - 4.1 per
+                                        institution and at the union, and centralized against each arm's union.
+                                        Seven points, three splits, four subsets, each row with its resolution
+                                        floor, its floor verdict and (since 2026-12-07) whether its two sides
+                                        divided by the same ceiling and averaged over the same campaigns
+      phase4_compare_headline.csv     96 rows, the primary-point view: f1 and total_10, test, subset all, relative
       phase4_compare.{json,md}        the checks that had to hold before any difference was read, the provenance
-                                        counts, and the contrasts listed as skipped (4.3's four, and centralized)
+                                        counts, and the contrasts listed as skipped (4.3's four)
       (the plain names, which is why D1's are session-scoped. Only phase4_fedavg_d2.tar.gz is gitignored,
-       and only because it bundles the thirteen files above)
+       and only because it bundles D2's thirteen files)
+      --- phase 4 stage 4.4, session F (2026-12-06): the centralized arm, DONE on the second attempt ---
+      phase4_centralized.{md,json}    the stage 4.4 result: one booster REFIT in session, one detection run
+                                        replicated over twelve cells, the reproduction check against Phase 3, and
+                                        the pairing-key audit the first attempt stopped for the want of
+      phase4_centralized_summary.csv  1,008 rows on 1,008 distinct pairing keys, every one carrying
+                                        replicated_from_model_seed and n_independent_runs = 1
+      phase4_centralized_taus.csv     84 rows: the f1 tau is 0.99 at every cell, interior to the grid
+      phase4_centralized_ceilings.csv the 12 (split, subset) ceilings - equal to 4.1's union on val and test, and
+                                        56 of 76 against the union's 57 on stress (see 4.4 section 3)
+      phase4_centralized_outcomes.csv 13,272 rows: which campaign the centralized model detected at each tau
+      f_environment.json              what the REFIT ran under: xgboost 3.4.1 against Phase 3's recorded 3.4.1,
+                                        numpy and pandas (which Phase 3 did not record), 4 CPUs and the realised
+                                        thread count, and the memory headroom against the 15,907 MB matrix peak.
+                                        The reproduction gate is only interpretable beside it
+      phase4_centralized_run1_*.csv, phase4_centralized_run1.json, f_environment_run1.json
+                                      run 1's own rows and environment. Committed for ONE reason: the refit's
+                                        determinism is a comparison between two runs, and a measurement whose
+                                        second half lives in a download folder is not re-derivable. They carry
+                                        the mislabelled seed column run 1 stopped on - 336 keys, not 1,008 - so
+                                        the defect stays inspectable. Superseded by the plain names above
+      (only phase4_centralized_f.tar.gz is gitignored, and only because it bundles the files above)
   backend/
     requirements.txt               Python dependencies: pandas, numpy, pyarrow, pyyaml, pytest, fastapi, uvicorn, pydantic
     pyproject.toml                 setuptools packaging for `fraudcamp` (src/ layout) + pytest `fulldata` marker
@@ -6966,7 +7159,7 @@ project-root/
           d2g_soundness.py        1,152 ceiling rows, the exclusion set, degeneracy
           d2h_compare.py          compare-conditions - the only 4.2 - 4.1 difference
           d2i_headline.py         the headline table and its provenance
-        f/                        session F's cells, same shape (2026-12-04, written not run)
+        f/                        session F's cells, same shape (2026-12-04; RUN twice, 2026-12-06)
           paths.py                a deliberate copy of d2/paths.py: d2/'s files are the record of a
                                     run that happened and are not edited to share a module
           fc_inputs.py            D2's twelve-cell report, and the 4.1 arm pinned by sha256
@@ -8855,6 +9048,51 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-07 (stage 4.4 is DONE: the result, a narrowed stop, and a
+  determinism measurement)** — session F's second run is clean on
+  everything the 2026-12-06 fix touched: `pairing_key_audit` reports **1,008
+  rows on 1,008 distinct keys**, all four contrasts pair **1,008 for 1,008**,
+  and `Fg`'s new section 6 measured the **144** it pre-registers. The
+  reproduction gate is **exact again**.
+
+  **THE RESULT.** `centralized − union(isolated)` at `total_10`, test /
+  subset `all`, relative: **+0.308**, **12 of 12** cells positive and clearing
+  the floor, range **+0.22 to +0.42** — exactly the interval
+  pre-registered on 2026-12-01. **FRAGMENTATION COSTS RECALL is met.**
+  `centralized − union(fedavg)` is **+0.350**, *wider*, so **FEDERATION
+  CLOSES THE GAP is not met**. At `f1` the gaps shrink to **+0.150** and
+  **+0.105** and the order reverses — the same f1-versus-budget asymmetry
+  stage 4.2 found, recurring in a different pair of arms and **still without
+  a mechanism**.
+
+  **A pre-registered stop fired and nothing stopped.**
+  `union_ceiling_equals_centralized` returned `agrees: false` and
+  `compare-conditions` exited 0. The stop was in the prose and the code wrote
+  a field. Now: `compare.ceiling_stop_required`, exit **5**, and the scope
+  narrowed to `CEILING_EQUALITY_SPLITS = ("val", "test")` — the splits the
+  equality was ever evidenced on, since the 1% sample's 32 comparisons never
+  ran `stress`. The exception is explained rather than excused: the union side
+  is the union of the **masked** oracles' reach and masking can split an
+  impure cluster into a matching one. **0 of 96** in-scope comparisons differ;
+  on `stress` it is **57 of 76 against 56 of 76**, and the denominator's share
+  of that slice's difference is **+0.0054** / **+0.0080**, below its floor.
+  Every difference now carries `pure_detection_difference` on the row.
+
+  **The refit is deterministic on this machine**, measured: two refits
+  **1.52× apart on the clock** gave byte-identical boosters and **0
+  columns moved** over 336 groups, taus, ceilings and 13,272 outcome rows
+  included. At **four threads both times**, so it bounds run-to-run variation
+  and not thread sensitivity.
+
+  **Filed and pinned.** Run 2's artifacts under the plain
+  `phase4_centralized.*` names with `f_environment.json` beside them, the four
+  `phase4_compare*` re-written with the centralized contrasts, run 1's rows
+  under `phase4_centralized_run1_*`, and `phase4_centralized_f.tar.gz`
+  gitignored. The cross-check gained a **`centralized`** section and grew
+  **621 → 685** checks; the manifest records the four renamed names and
+  the 70 new ones. The four echoed input files came back **byte-identical** to
+  the committed 4.1 and 4.2 arms and were discarded rather than re-committed.
 
 - **2026-12-06 (session F ran, stopped at exit 4, and is fixed for the
   re-run)** — every pre-registered risk came back clean and the run
