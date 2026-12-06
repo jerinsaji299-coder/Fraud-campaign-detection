@@ -1092,14 +1092,15 @@ circular, and `j` archives the session's own output.
 #       a clone that scores differently would make centralized - union a
 #       difference between two versions of the scoring code as much as
 #       between two conditions. It matters here exactly as much as in D2.
-#        Hashes are sha256 of the file with CRLF normalised to LF; no file in
-#        the set contains CRLF in git, so this equals the blob hash.
 #
-#        Recorded at dad9afc (2026-11-30). The last commit to touch any of
-#        these 17 files was 531c9d1 (2026-11-18), and all 15 commits from
-#        there to dad9afc leave them byte-identical - so this manifest holds
-#        for any clone at 531c9d1 or later, which is every commit D1 could
-#        have cloned.
+#       Hashes are sha256 of the file with CRLF normalised to LF; no file in
+#       the set contains CRLF in git, so this equals the blob hash.
+#
+#       Recorded at dad9afc (2026-11-30). The last commit to touch any of
+#       these 17 files was 531c9d1 (2026-11-18), and all 15 commits from
+#       there to dad9afc leave them byte-identical - so this manifest holds
+#       for any clone at 531c9d1 or later, which is every commit D1 could
+#       have cloned.
 import hashlib, pathlib, subprocess, sys
 
 SRC = pathlib.Path("/kaggle/temp/repo/backend/src/fraudcamp")
