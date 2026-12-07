@@ -1415,6 +1415,322 @@ def session_d1(checker: Checker) -> None:
 
 
 
+def project_document(checker: Checker) -> None:
+    """Every figure `docs/project_overview.md` quotes, re-derived.
+
+    The document is a standalone project description, written for a reader
+    rather than for the working record, so it restates figures that live in
+    many different artifacts. This section is what stops it drifting from
+    them: each claim is **parsed out of the document** and compared against a
+    value recomputed from the file it came from, so editing the document
+    without the artifact agreeing fails here.
+
+    Added 2026-12-07, when the document's Phase 3 figures were confirmed for
+    the first time. Three did not survive: the L = 48 GNN deficit was quoted
+    as 0.044 and is 0.043, the median lead time was quoted as a single 67 h
+    and spans 67-68 h across the two horizons, and the feature count was
+    quoted as 66 at L = 48 and 58 at L = 24 when it is 66 at both and 58 is
+    the `no_format` ablation.
+    """
+    doc_path = ROOT / "docs" / "project_overview.md"
+    if not doc_path.exists():
+        checker.skip("the project document", "all",
+                     "docs/project_overview.md", "file missing")
+        return
+    doc = doc_path.read_text(encoding="utf-8")
+    DOC = "docs/project_overview.md"
+
+    def claimed(pattern, group=1, cast=float):
+        """What the DOCUMENT says, so the check is driven by the document."""
+        found = re.search(pattern, doc)
+        if not found:
+            return None
+        return cast(found.group(group).replace(",", "").replace("\u2212", "-"))
+
+    def figure(name, pattern, recomputed, source, how, group=1, cast=float,
+               tol=5e-4):
+        value = claimed(pattern, group, cast)
+        if value is None:
+            checker.skip(name, f"pattern {pattern!r}", DOC,
+                         "the document no longer states this figure in the "
+                         "form the check reads; update both or neither")
+            return
+        checker.check(name, value, recomputed, source, how, tol=tol)
+
+    # --- the dataset, from the read-only verification notebook ----------
+    nb_path = REFERENCE / "01_data_verification.ipynb"
+    if nb_path.exists():
+        cells = json.loads(nb_path.read_text(encoding="utf-8"))["cells"]
+        blob = "\n".join(
+            "".join(cell.get("source", []))
+            + "\n".join("".join(out.get("text", []))
+                        for out in cell.get("outputs", []))
+            for cell in cells
+        )
+        nb = "docs/reference/01_data_verification.ipynb (read-only evidence)"
+        banks = re.search(r"Unique banks:\s*(\d+)", blob)
+        figure("the document's bank count", r"\| Banks \| ([\d,]+) \|",
+               int(banks.group(1)) if banks else None, nb,
+               "the notebook's own printed output, never re-run", cast=int)
+
+    train = REFERENCE / "train_baseline.csv"
+    if train.exists():
+        t = pd.read_csv(train)
+        src = "docs/reference/train_baseline.csv"
+        full = t[t.variant == "xgboost_centralized"]
+        figure("features, both lookbacks", r"\*\*(\d+) at both lookbacks\*\*",
+               int(full.n_features.max()), src,
+               "n_features for xgboost_centralized at L=24 and L=48 alike; "
+               "the 58-column matrix is the no_format ablation, 8 payment-"
+               "format columns dropped", cast=int)
+        checker.check(
+            "and the two lookbacks really do agree", 1,
+            full.n_features.nunique(), src,
+            "one distinct value over both horizons and all five seeds - the "
+            "figure the document quoted as 66/58 before 2026-12-07")
+        ablation = t[t.variant == "xgboost_centralized_no_format"]
+        figure("the ablation's width", r"the (\d+)-column variant",
+               int(ablation.n_features.max()), src,
+               "n_features for the no_format ablation", cast=int)
+        figure("columns the ablation drops", r"(\d+) payment-format columns",
+               int(ablation.n_dropped_columns.max()), src,
+               "n_dropped_columns for the no_format ablation", cast=int)
+
+    # --- the splits table, and the ceilings -----------------------------
+    base_path = REFERENCE / "evaluate_baseline.csv"
+    if not base_path.exists():
+        checker.skip("the document's Phase 3 figures", "all",
+                     "docs/reference/evaluate_baseline.csv", "file missing")
+        return
+    base = pd.read_csv(base_path)
+    gnn_path = REFERENCE / "evaluate_gnn.csv"
+    gnn = pd.read_csv(gnn_path) if gnn_path.exists() else None
+    bsrc = "docs/reference/evaluate_baseline.csv"
+
+    def centralized(frame, variant, lookback, split="test", subset="all"):
+        return frame[(frame.variant == variant)
+                     & (frame.lookback_h == lookback)
+                     & (frame.split == split)
+                     & (frame.test_subset == subset)]
+
+    for split, label in (("val", "validation"), ("test", "test"),
+                         ("stress", "stress")):
+        rows = centralized(base, "xgboost_centralized", 48, split)
+        if not len(rows):
+            continue
+        figure(f"the splits table, {label}: campaigns",
+               r"\| \*?\*?" + label + r"\*?\*? \| \*?\*?([\d,]+)\*?\*? \|",
+               int(rows.n_campaigns.iloc[0]), bsrc,
+               f"n_campaigns on {split} at L=48", cast=int)
+
+    figure("the L=24 ceiling", r"\*\*(0\.\d+)\*\* at L = 24",
+           float(centralized(base, "xgboost_centralized", 24).oracle_recall.iloc[0]),
+           bsrc, "oracle_recall on test / all at L=24")
+    figure("the L=48 ceiling", r"\*\*(0\.\d+)\*\* at L = 48",
+           float(centralized(base, "xgboost_centralized", 48).oracle_recall.iloc[0]),
+           bsrc, "oracle_recall on test / all at L=48")
+    figure("structurally undetectable at L=24",
+           r"(\d+\.\d+) % of campaigns structurally undetectable",
+           100 * (1 - float(centralized(base, "xgboost_centralized", 24)
+                            .oracle_recall.iloc[0])), bsrc,
+           "1 - the L=24 ceiling, as a percentage", tol=5e-3)
+    figure("structurally undetectable at L=48",
+           r"(\d+\.\d+) % structurally undetectable",
+           100 * (1 - float(centralized(base, "xgboost_centralized", 48)
+                            .oracle_recall.iloc[0])), bsrc,
+           "1 - the L=48 ceiling, as a percentage", tol=5e-3)
+
+    # --- THE GNN COMPARISON, the document's Phase 3 claim ---------------
+    if gnn is not None:
+        gsrc = ("docs/reference/evaluate_gnn.csv against "
+                "docs/reference/evaluate_baseline.csv")
+        x24 = centralized(base, "xgboost_centralized", 24).campaign_recall.mean()
+        g24 = centralized(gnn, "gnn_centralized", 24).campaign_recall.mean()
+        x48 = centralized(base, "xgboost_centralized", 48).campaign_recall.mean()
+        g48 = centralized(gnn, "gnn_centralized", 48).campaign_recall.mean()
+        figure("the GNN's L=24 margin", r"ahead by \*\*(0\.\d+)\*\*",
+               g24 - x24, gsrc,
+               "five-seed mean campaign_recall, gnn minus xgboost, test / all")
+        figure("the GNN's L=48 deficit", r"it is behind by \*\*(0\.\d+)\*\*",
+               x48 - g48, gsrc,
+               "five-seed mean campaign_recall, xgboost minus gnn, test / "
+               "all. The document said 0.044 until 2026-12-07")
+        figure("the GNN's own L=24 recall", r"\((0\.\d+) against 0\.\d+\) ",
+               g24, gsrc, "five-seed mean, gnn_centralized L=24")
+        figure("the baseline's L=24 recall", r"\(0\.\d+ against (0\.\d+)\) ",
+               x24, gsrc, "five-seed mean, xgboost_centralized L=24")
+        figure("the GNN's alert volume at L=24",
+               r"\*\*(\d+\.\d+) false-alert clusters a day",
+               centralized(gnn, "gnn_centralized", 24)
+               .false_alarms_per_day.mean(), gsrc,
+               "five-seed mean false_alarms_per_day - the cost the +0.007 is "
+               "bought at, which the document omitted until 2026-12-07",
+               tol=5e-3)
+        figure("the GNN's seed noise at L=24", r"sd (0\.\d+)\n?against",
+               centralized(gnn, "gnn_centralized", 24)
+               .campaign_recall.std(ddof=1), gsrc,
+               "sample sd of campaign_recall over the five seeds", tol=5e-3)
+
+    # --- the baseline's own operating level -----------------------------
+    for lookback, pattern in ((24, r"\((0\.\d+) at L = 24"),
+                              (48, r"(0\.\d+) at L = 48\)")):
+        rows = centralized(base, "xgboost_centralized", lookback)
+        figure(f"relative recall at L={lookback}", pattern,
+               rows.recall_relative_to_ceiling.mean(), bsrc,
+               "five-seed mean recall_relative_to_ceiling, test / all")
+        figure(f"median lead time at L={lookback}",
+               r"\((\d+\.\d+) h and \d+\.\d+ h" if lookback == 24
+               else r"\(\d+\.\d+ h and (\d+\.\d+) h",
+               rows.median_lead_time_h.mean(), bsrc,
+               "five-seed mean of that row's own median lead time", tol=5e-3)
+    budgets = REFERENCE / "evaluate_baseline_budgets.csv"
+    if budgets.exists() and gnn is not None:
+        bud = pd.read_csv(budgets)
+        gbud_path = REFERENCE / "evaluate_gnn_budgets.csv"
+        gbud = pd.read_csv(gbud_path) if gbud_path.exists() else None
+        bsrc2 = "docs/reference/evaluate_baseline_budgets.csv"
+        column = ("campaign_recall" if "campaign_recall" in bud.columns
+                  else None)
+        if column and gbud is not None:
+            # The budget files carry no `test_subset` and name the budget
+            # `budget_per_day`, unlike the headline files - so they get their
+            # own filter rather than the headline one, which is what made
+            # this section raise the first time it ran.
+            def at_budget(frame, variant, lookback):
+                k = frame[(frame.variant == variant)
+                          & (frame.lookback_h == lookback)
+                          & (frame.split == "test")
+                          & (frame.budget_per_day == 10)]
+                return k[column].mean() if len(k) else None
+            figure("matched budget, xgboost at L=24",
+                   r"\*\*(0\.\d+) against 0\.\d+\*\* at\nL = 24",
+                   at_budget(bud, "xgboost_centralized", 24), bsrc2,
+                   "recall at 10 false alarms a day, five-seed mean")
+            figure("matched budget, gnn at L=24",
+                   r"\*\*0\.\d+ against (0\.\d+)\*\* at\nL = 24",
+                   at_budget(gbud, "gnn_centralized", 24), bsrc2,
+                   "recall at 10 false alarms a day, five-seed mean")
+
+    # --- PHASE 4: the ladder, from each arm's own committed file --------
+    pooled_path = REFERENCE / "phase4_isolated_pooled.csv"
+    LADDER = (
+        ("One institution, alone", pooled_path, "pooled"),
+        ("The eight, separately (union)", REFERENCE / "phase4_isolated_union.csv", "rows"),
+        ("The eight, score-averaged (union)", REFERENCE / "phase4_fedavg_union.csv", "rows"),
+        ("Centralized (pooled ledger)", REFERENCE / "phase4_centralized_summary.csv", "rows"),
+    )
+    for label, path, kind in LADDER:
+        if not path.exists():
+            continue
+        frame = pd.read_csv(path)
+        src = f"docs/reference/{path.name}"
+        for point, column in (("total_10", 2), ("f1", 3)):
+            if kind == "pooled":
+                k = frame[(frame.operating_point == point)
+                          & (frame.eval_split == "test")
+                          & (frame.test_subset == "all")
+                          & (frame.metric == "recall_relative_to_own_ceiling")]
+                value = k.mean_over_all_institutions.mean()
+                how = ("the arm's OWN pooled statistic: the mean over "
+                       "institutions per cell, averaged over the twelve "
+                       "cells - not a flat mean over rows, which differs")
+            else:
+                k = frame[(frame.operating_point == point)
+                          & (frame.eval_split == "test")
+                          & (frame.test_subset == "all")]
+                if "defined" in k.columns:
+                    k = k[k.defined.astype(str).str.lower() == "true"]
+                value = k.recall_relative_to_ceiling.mean()
+                how = "mean relative recall over the twelve cells, test / all"
+            escaped = re.escape(label)
+            pattern = (r"\| \*?\*?" + escaped + r"\*?\*? \| \*?\*?(0\.\d+)\*?\*?"
+                       if column == 2 else
+                       r"\| \*?\*?" + escaped + r"\*?\*? \| \*?\*?0\.\d+\*?\*? \| (0\.\d+)")
+            figure(f"the ladder, {label} at {point}", pattern, value, src, how)
+
+    # --- 4.2's four contrasts, and 4.4's headline -----------------------
+    compare_path = REFERENCE / "phase4_compare.csv"
+    if compare_path.exists():
+        rows = pd.read_csv(compare_path)
+        csrc = "docs/reference/phase4_compare.csv"
+        rel = rows[(rows.metric == "recall_relative_to_ceiling")
+                   & (rows.eval_split == "test") & (rows.test_subset == "all")]
+        for unit, point, pattern in (
+            ("per_institution", "total_10",
+             r"\| per-institution, `total_10` \| (\u2212?-?0\.\d+) \|"),
+            ("per_institution", "f1",
+             r"\| per-institution, `f1` \| \+?(\u2212?-?0\.\d+) \|"),
+            ("union", "total_10", r"\| union, `total_10` \| (\u2212?-?0\.\d+) \|"),
+            ("union", "f1", r"\| union, `f1` \| \+?(\u2212?-?0\.\d+) \|"),
+        ):
+            k = rel[(rel.contrast == "fedavg - isolated") & (rel.unit == unit)
+                    & (rel.operating_point == point)]
+            figure(f"4.2's difference, {unit} at {point}", pattern,
+                   k.mean_difference.mean(), csrc,
+                   "mean paired difference over the twelve cells",
+                   tol=1e-3)
+        for contrast, pattern in (
+            ("centralized - isolated",
+             r"\*\*centralized \u2212 isolated\*\* \| \*\*\+(0\.\d+)\*\*"),
+            ("centralized - fedavg",
+             r"\*\*centralized \u2212 fedavg\*\* \| \*\*\+(0\.\d+)\*\*"),
+        ):
+            k = rel[(rel.contrast == contrast)
+                    & (rel.operating_point == "total_10")]
+            figure(f"the headline, {contrast}", pattern,
+                   k.mean_difference.mean(), csrc,
+                   "THE stage 4.4 result at the primary budget point",
+                   tol=1e-3)
+            checker.check(
+                f"{contrast}: the document's twelve of twelve", 12,
+                int((k.mean_difference > 0).sum()), csrc,
+                "every cell positive, which is what the document claims")
+        f1gaps = {
+            c: rel[(rel.contrast == c) & (rel.operating_point == "f1")]
+            .mean_difference.mean()
+            for c in ("centralized - isolated", "centralized - fedavg")
+        }
+        figure("the f1 gaps: against isolated", r"\(\+(0\.\d+) and \+0\.\d+\)",
+               f1gaps["centralized - isolated"], csrc,
+               "both gaps shrink at f1, and the order reverses", tol=1e-3)
+        figure("the f1 gaps: against fedavg", r"\(\+0\.\d+ and \+(0\.\d+)\)",
+               f1gaps["centralized - fedavg"], csrc,
+               "the asymmetry 4.2 found, recurring here", tol=1e-3)
+
+    # --- the sentences that are claims, not numbers ---------------------
+    for name, needle in (
+        ("the document calls total_10 primary",
+         "`total_10` \u2014\nten a day across the whole federation \u2014 is "
+         "the primary operating point,\ndesignated in advance"),
+        ("the document states the matching rule",
+         "purity \u2265 0.5\nand coverage \u2265 3 accounts"),
+        ("the document states the floor as two campaigns",
+         "The floor is **two campaigns**"),
+        ("the document keeps undecidable separate from no effect",
+         '"no effect of the required\nsize is expressible here" is a different '
+         'statement from "no effect"'),
+        ("the theorem is stated as a lower bound, not an equality",
+         "reaches **at least** what the centralized\n> oracle reaches"),
+        ("and equality is marked empirical",
+         "**Equality is a stronger claim than the theorem, and it is "
+         "empirical.**"),
+        ("the stress exception is in the permitted direction",
+         "the union reaches *more*, not less, so nothing is hidden and the "
+         "theorem is\nuntouched"),
+        ("the document refuses the per-institution LEVEL",
+         "the *level* of a per-institution mean is not\n  interpretable on "
+         "its own"),
+        ("the document says the union is not a bank's number",
+         "It is a supervisory number"),
+        ("no mechanism is claimed for the asymmetry",
+         "it still has no mechanism"),
+    ):
+        checker.text(name, needle, DOC,
+                     "a claim the document makes in words; pinned so it "
+                     "cannot be softened or dropped without this failing",
+                     haystack=doc)
+
+
 def centralized(checker: Checker) -> None:
     """Stage 4.4's own artifacts, session F, 2026-12-06.
 
@@ -4193,7 +4509,7 @@ SECTIONS = (
     "dry_run", "session_c1", "session_c2", "assembly_path",
     "twelve_cell_report", "relative_floor_and_weighting", "session_d1",
     "twelve_cell_fedavg", "comparison", "centralized", "centralized_proposal",
-    "uncommitted_session_b",
+    "project_document", "uncommitted_session_b",
 )
 
 MANIFEST = BACKEND / "scripts" / "verify_phase4_crosscheck_manifest.txt"
@@ -4383,6 +4699,17 @@ def main() -> int:
     executed.extend(
         ("manifest_audit", row["figure"]) for row in checker.rows[before:]
     )
+
+    # A reporter that cannot print a claim is a reporter that cannot report.
+    # Windows consoles default to cp1252 and this suite pins sentences that
+    # contain the characters the project writes them with - ">=", the minus
+    # sign, the em dash. Added 2026-12-07, when a text pin containing U+2265
+    # killed the run AFTER every check had already passed.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
 
     frame = pd.DataFrame(checker.rows)
     if args.json:

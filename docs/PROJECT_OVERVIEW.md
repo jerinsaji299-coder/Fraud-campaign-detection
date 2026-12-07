@@ -1,595 +1,577 @@
 # Early Discovery of Emerging Fraud Campaigns from Fragmented Cross-Institution Evidence
 
-**A complete overview of the project, and where it should go next.**
-
-Final-year B.Tech (AI & Data Science) major project · journal paper planned
-Repository: https://github.com/jerinsaji299-coder/Fraud-campaign-detection
-
-> This document is a readable account of the whole project for someone
-> coming to it fresh — a supervisor, a reviewer, a collaborator, or the
-> author of the paper six months from now. It is a **summary**, not the
-> specification. [`README.md`](../README.md) at the repository root is the
-> authoritative living document: every frozen definition, decision, verified
-> number and API contract lives there, and where the two ever disagree, the
-> README is right.
+**Jerin Saji** · URK23AI1099 · B.Tech Artificial Intelligence and Data Science
+Karunya Institute of Technology and Sciences
 
 ---
 
-## Table of contents
+## 1. What the project asks
 
-1. [The problem in one page](#1-the-problem-in-one-page)
-2. [Research question and contribution](#2-research-question-and-contribution)
-3. [The data](#3-the-data)
-4. [The research design](#4-the-research-design)
-5. [What has been built](#5-what-has-been-built)
-6. [Where the project stands](#6-where-the-project-stands)
-7. [What is verified vs. what is assumed](#7-what-is-verified-vs-what-is-assumed)
-8. [How the engineering protects the research](#8-how-the-engineering-protects-the-research)
-9. [Four bugs worth writing about](#9-four-bugs-worth-writing-about)
-10. [Improvements and roadmap](#10-improvements-and-roadmap)
-11. [Known weaknesses and open questions](#11-known-weaknesses-and-open-questions)
-12. [Reproducing everything](#12-reproducing-everything)
-13. [Glossary](#13-glossary)
+Money-laundering campaigns are not single transactions. They are groups of
+accounts moving value together, and the evidence for any one campaign is
+split across the banks that hold those accounts. No bank sees the whole of
+it.
 
----
+Two questions follow, and this project answers both as measurements rather
+than as claims:
 
-## 1. The problem in one page
-
-Money laundering is deliberately spread across institutions. A scheme that
-looks obvious when you can see all of it — money cycling through a ring of
-accounts, or fanning out from one account to twenty — looks like ordinary
-business from inside any single bank, because each bank only sees the
-transactions that touch its own customers.
-
-Banks could, in principle, collaborate: share what their models have
-learned, or share evidence about the accounts sitting on the boundary
-between them. Both are being actively researched. But two questions have
-not been answered:
-
-1. **Does collaboration help most exactly when it is needed most?** If each
-   bank can see 90% of a scheme, collaboration is nearly pointless. If each
-   can see 20%, it may be the only thing that works. The *shape* of that
-   relationship — the dose-response curve — is unknown.
-2. **Does it depend on the shape of the scheme?** Some topologies cannot be
-   hidden at all. In a fan-out, every transaction touches the central
-   account, so that account's own bank always sees 100% of the scheme no
-   matter how the other accounts are distributed. Other topologies — cycles,
-   chains, bipartite structures — *can* be split so that nobody sees much.
-
-This project measures both, and it measures them in the units that matter
-operationally: not "did the model label this transaction correctly", but
-**did it discover the campaign, and how early**.
+1. **How early can a campaign be discovered**, when detection is scored at
+   the level of the campaign rather than the transaction?
+2. **How much is lost to the split**, and can federation — sharing models
+   rather than data — recover it?
 
 ---
 
-## 2. Research question and contribution
+## 2. Dataset
 
-> **How does the benefit of collaboration between banks for early
-> laundering-campaign discovery change as each bank's visibility of a
-> campaign decreases, and does this depend on campaign topology?**
+IBM *Transactions for Anti-Money Laundering* (HI-Small).
 
-Four conditions are compared:
-
-| Condition | What is shared | What it measures |
-|---|---|---|
-| **Isolated** | nothing | each bank alone |
-| **FedAvg-only** | model weights | the *knowledge* advantage |
-| **FedAvg + boundary embedding exchange** | weights, plus embeddings of boundary accounts at detection time | the *evidence* advantage |
-| **Centralized** | everything (one pooled view) | the full-visibility upper bound |
-
-### Positioning against related work
-
-| Work | What it does | What this project adds |
-|---|---|---|
-| Ceydeli et al. 2026 | federated cross-client subgraph pattern detection with embedding exchange | campaign-level evaluation and lead time, rather than pattern/transaction accuracy |
-| Zheng et al. 2025, *Networked Markets, Fragmented Data* | federated GNN on bank-partitioned IBM AML | a **graded** visibility dose-response, not a single partitioning |
-| FedGraph-VASP 2026 | federated graph learning for VASPs | topology split: fragmentable campaigns vs. a hub control group |
-
-**The distinct contribution, stated plainly:** campaign-level evaluation,
-discovery lead time as a first-class metric, and a graded visibility
-dose-response curve split by campaign topology, with a control group that
-*cannot* be fragmented and therefore should show no effect. That control is
-the part most easily skipped and the part that makes the result credible: if
-the hub campaigns show the same curve as the fragmentable ones, the effect
-is not about visibility at all.
-
----
-
-## 3. The data
-
-**Source:** IBM's synthetic anti-money-laundering transaction set
-(`ealtman2019/ibm-transactions-for-anti-money-laundering-aml` on Kaggle),
-`HI-Small` variant. It ships a ground-truth file naming every transaction
-that belongs to a laundering scheme — which is what makes campaign-level
-evaluation possible at all.
-
-| Quantity | Value |
+| | |
 |---|---|
 | Transactions | 5,078,345 |
-| Date range used | Sept 1–10, 2022 (cutoff `2022-09-11 00:00`) |
 | Banks | 30,470 |
-| Laundering transactions | 5,177 (~0.1%) |
-| Campaigns (ground truth) | 370 |
-| Campaign transactions | 3,209 — all matched back to the main table |
-| Laundering with no campaign | 1,968 — used as training labels, excluded from campaign scoring |
-| Evaluable campaigns (`eval_ok`) | 258 |
+| Labelled campaigns | 370 |
+| Lookback horizons | L = 24 h and L = 48 h |
 
-**Why Sept 11 onward is excluded.** Only 1,108 rows fall on or after the
-cutoff, and **59.1%** of them are laundering, against ~0.1% overall. A model
-trained through that tail could score well by learning "late in the file
-means laundering" and nothing about behaviour. The excluded data is still
-used for exactly one thing: knowing when a campaign *truly* finished, so
-lead time is measured against reality rather than against a truncated view.
+Campaigns are split chronologically into three evaluation sets. The
+counts below are the denominators every score in this document is taken
+over, and they differ per split — which is why no single constant is used
+as a decision threshold anywhere in the project.
+
+| Split | Campaigns | Oracle reaches | Ceiling (L = 48) |
+|---|---:|---:|---:|
+| validation | 26 | 20 | 0.769 |
+| **test** | **56** | **50** | **0.893** |
+| stress | 76 | 56 | 0.737 |
 
 ---
 
-## 4. The research design
+## 3. How detection is measured
 
-Every definition below is **frozen** — changeable only by explicit decision,
-with the reason recorded. This is the discipline that makes the eventual
-numbers mean something; the full text and the reason for each lives in the
-README.
+Three decisions define the measurement, and all three were frozen before
+any model was fitted.
 
-### Campaigns
+**Campaign-level scoring.** A transaction-level AUC answers the wrong
+question. Here the unit is the campaign: a detection counts only if a
+cluster of alerted accounts matches a labelled campaign at **purity ≥ 0.5
+and coverage ≥ 3 accounts**, on a connected component of at least three
+accounts.
 
-A campaign is one `BEGIN … END LAUNDERING ATTEMPT` block of the pattern
-file. Its `base_type` is one of FAN-OUT, FAN-IN, CYCLE, SCATTER-GATHER,
-GATHER-SCATTER, BIPARTITE, STACK, RANDOM. A campaign is **evaluable**
-(`eval_ok`) with at least 3 transactions and 3 accounts — below that, "how
-early was it discovered" has no meaningful answer, and about a quarter of
-campaigns are that small.
+**Causal windows.** Every window scores only `[t − L, t)`. Nothing after
+the decision point is visible to the model, so the lead time the system
+reports is lead time it actually had.
 
-### Splits, by campaign start date
+**An oracle ceiling, never clamped.** The oracle is the same clustering
+and matching rule applied to the true laundering edges. It is the most any
+scorer could achieve under this pipeline:
 
-| Split | Dates | Evaluable campaigns |
+- **0.821** at L = 24 — 17.9 % of campaigns structurally undetectable
+- **0.893** at L = 48 — 10.7 % structurally undetectable
+
+Every recall figure in this project is reported both raw and **relative to
+the ceiling of its own arm**, because an arm that can see less has a lower
+ceiling and must not be judged against someone else's.
+
+**Alert budgets.** Recall at an unconstrained threshold is not a usable
+number for a compliance team, so detection is also reported at fixed alert
+volumes: **10, 50 and 100 false-alert clusters per day**. `total_10` —
+ten a day across the whole federation — is the primary operating point,
+designated in advance.
+
+**The resolution floor.** Campaign recall moves in steps of
+`1 / n_campaigns`, so the smallest difference it can express is one
+campaign. The floor is **two campaigns**, rendered per row from that row's
+own denominator (which runs 2 to 76 across the twelve
+split × subset slices). A difference below its floor is not written up as
+an effect. Where a slice's floor equals its whole range, rows are marked
+**undecidable** and carry no verdict at all — "no effect of the required
+size is expressible here" is a different statement from "no effect".
+
+---
+
+## 4. System architecture
+
+```
+                 IBM AML HI-Small  (5.08 M transactions)
+                              │
+                    ┌─────────▼─────────┐
+                    │   pipeline.build  │  load → campaigns → splits
+                    └─────────┬─────────┘  → causal windows (L = 24/48)
+                              │
+         ┌────────────────────┼────────────────────┐
+         │                    │                    │
+   ┌─────▼─────┐      ┌───────▼───────┐    ┌───────▼───────┐
+   │ features  │      │  institutions │    │    oracle     │
+   │    66     │      │  K = 8 views  │    │ true-edge     │
+   │ per edge  │      │  visibility   │    │ clustering    │
+   └─────┬─────┘      │  targets      │    └───────┬───────┘
+         │            └───────┬───────┘            │
+   ┌─────▼─────┐              │                    │
+   │  scorer   │◄─── mask ────┘                    │
+   │ XGBoost   │                                   │
+   │ or GNN    │                                   │
+   └─────┬─────┘                                   │
+         │ per-edge score                          │
+   ┌─────▼─────┐                                   │
+   │ threshold │  tau chosen on VALIDATION only    │
+   └─────┬─────┘  (F1 rule, or the alert budget)   │
+         │                                         │
+   ┌─────▼─────┐                                   │
+   │ connected │  components, ≥ 3 accounts         │
+   │components │                                   │
+   └─────┬─────┘                                   │
+         │                                         │
+   ┌─────▼─────────────────────────────────────────▼───┐
+   │  campaign match: purity ≥ 0.5 AND coverage ≥ 3    │
+   │  → recall, precision, lead time, false alarms/day │
+   │  → recall relative to THAT arm's own ceiling      │
+   └───────────────────────────────────────────────────┘
+```
+
+**The mask is applied before the scorer**, not after. An institution
+scores and clusters only inside its own view, against its own ceiling.
+Visibility restricts what can be scored; it never changes what is true.
+
+### Repository layout
+
+```
+backend/
+  src/fraudcamp/
+    pipeline.py            build the whole chain from one config
+    load_data.py           IBM AML ingestion
+    campaigns.py           campaign labels and membership
+    splits.py              chronological train / val / test / stress
+    windows.py             causal window construction
+    features.py            54 edge + 6 node features -> a 66-column matrix
+    visibility.py          what an institution can see
+    institutions.py        the K = 8 assignment
+    models/
+      xgb_baseline.py      the gradient-boosted scorer
+      gnn.py               the GINEConv graph scorer
+    evaluation/
+      evaluate.py          windows → scores → clusters → campaigns
+      clusters.py          connected components
+      scorers.py           scorer protocol, masked and oracle scorers
+    federation/
+      isolated.py          4.1  each institution alone
+      fedavg.py            4.2  score averaging over K boosters
+      evidence.py          4.3  boundary-account evidence (not run)
+      centralized.py       4.4  the K = 1 case
+      views.py             assignment → per-institution masks
+      compare.py           the paired contrasts
+  scripts/kaggle/          one runnable file per notebook cell
+  tests/                   560 unit tests (25 skipped off Kaggle: they need the full data)
+docs/reference/            every committed result artifact
+frontend/                  FastAPI + Vite demonstration dashboard
+```
+
+### The demonstration dashboard
+
+A FastAPI backend and a Vite front end that load the committed artifacts
+and show, side by side, what one institution sees and what the federation
+sees for the same detection window — including the campaigns that are
+missed by one mode and found by the other. It reads committed results; it
+does not recompute them.
+
+---
+
+## 5. Models
+
+### XGBoost baseline — the production-shaped scorer
+
+| Parameter | Value |
+|---|---|
+| Trees | 300 |
+| Max depth | 6 |
+| Learning rate | 0.1 |
+| Subsample / colsample | 0.8 / 0.8 |
+| Tree method | `hist`, 256 bins |
+| Features | **66 at both lookbacks** (54 edge + 6 node × 2 endpoints); the 58-column variant is the `no_format` **ablation**, 8 payment-format columns dropped |
+| Class weighting | balanced, per fit |
+
+Chosen because it is what an AML team would actually deploy: fast to fit,
+fast to score 5 M rows, and interpretable at the feature level.
+
+### GINEConv graph neural network — the structural scorer
+
+| Parameter | Value |
+|---|---|
+| Layers | 3 × GINEConv |
+| Hidden width | 64 |
+| Normalisation | LayerNorm |
+| Edges | bidirectional, with a direction flag |
+| Readout | MLP over the edge representation |
+| Loss | balanced mean |
+| Optimiser | Adam, lr 1e-3, early stopping patience 10 |
+
+Chosen because campaigns *are* graph structure, so a model that reads the
+graph should in principle beat one that reads engineered edge features.
+
+### What happened — Phase 3
+
+> **Confirmed against `docs/reference/` on 2026-12-07**, and three figures
+> were corrected in the process: the L = 48 GNN deficit is **0.043** and not
+> 0.044, the median lead time spans **67–68 h** across the two horizons
+> rather than sitting at 67, and the feature count is **66 at both
+> lookbacks** — the 58-column matrix is the `no_format` ablation, not
+> L = 24. Every figure in this document, Phase 3 and Phase 4 alike, is
+> re-derived by the `project_document` section of
+> `backend/scripts/verify_phase4_crosscheck.py`.
+
+The graph model did **not** win. At L = 24 the GNN is ahead by **0.007**
+(0.6607 against 0.6536) — but at **20.3 false-alert clusters a day
+against the baseline's 3.8**, and well inside its own seed spread (sd 0.046
+against 0.009). At L = 48 it is behind by **0.043** (0.6357 against 0.6786)
+*and* three times more expensive. At a matched budget of ten alert clusters a
+day the gap is unambiguous at both horizons: **0.654 against 0.525** at
+L = 24, **0.479 against 0.475** at L = 48. Recall at an unconstrained
+threshold is the number §3 says not to read, and this is why.
+
+The reason is not ranking — it is grouping. The GNN's scores are
+correlated across neighbouring edges, which is exactly what a graph model
+is for. But correlated errors turn scattered false positives into
+*connected* false positives, and connected false positives survive the
+clustering step and become false alert clusters. Scattered ones do not.
+
+That is the project's first real finding: **at the campaign level, the
+property that makes a graph model attractive is the property that costs
+it.** It is recorded as a finding about *this* extraction rule, not as a
+defect in the GNN: the shortfall was located at cluster extraction rather
+than at edge ranking, and neither model nor rule was retuned afterwards.
+
+The gradient-boosted baseline recovers **76–80 % of what is reachable**
+(0.796 at L = 24, 0.760 at L = 48) at **3.8–10.5 dead-end alert clusters
+a day**, with a median lead time of **67–68 hours** (67.2 h and 68.2 h,
+each the five-seed mean of that row's own median).
+
+---
+
+## 6. Phase 4 — fragmentation
+
+### Design
+
+Accounts are divided over **K = 8 institutions**. Banks are walked into
+institutions largest-volume-first, into the least loaded, ties to the lowest
+index — so each institution carries **12.50 %** of pre-cutoff volume,
+equal to within **one endpoint-slot in 106,602**, and **institution 0
+deterministically holds the dataset's single largest bank**. It held the most
+training positives in **12 of 12** cells, **44.2 %** above the
+cross-institution mean, on **2.0 %** more rows.
+
+Equal volume is not equal shape: on the sample, bank 70 alone is **4.20 %**
+of all pre-cutoff volume, **3.4×** the next largest, so institution 0 is
+one hub bank plus 462 small ones while institutions 1–7 are many small
+ones.
+
+That is why **no standard error is ever taken across the eight
+institutions**: they are a construction, not a sample of banks. Every
+pooled mean carries its median, range, and the institutions that produced
+the extremes.
+
+A seeded local search produces assignments at four **visibility targets** —
+the fraction of a campaign's edges a single institution can see:
+**1.00, 0.75, 0.50, 0.25** — at three assignment seeds each. Twelve cells,
+L = 48, model seed 0 throughout, so no contrast carries a model-seed
+difference inside it.
+
+### The four conditions
+
+| Stage | Condition | What is shared |
 |---|---|---|
-| train | Sept 1–4 | 100 |
-| val | Sept 5 | 26 |
-| test | Sept 6–7 | 56 |
-| stress | Sept 8–10 | 76 |
+| 4.1 | **isolated** | nothing — each institution alone |
+| 4.2 | **fedavg** | models travel, data does not: all 8 boosters score every edge in a view, averaged before thresholding |
+| 4.3 | **+evidence** | boundary-account evidence *(not run — sequenced last, droppable)* |
+| 4.4 | **centralized** | everything — the K = 1 case, one booster on the whole graph |
 
-Test was moved from Sept 8–10 to Sept 6–7 because under the old split **74
-of 76** test campaigns were still unfinished at the cutoff. Sept 8–10 became
-a deliberate "stress" split of heavily censored campaigns instead of being
-quietly dropped.
+A **union** reading is also reported: a regulator or FIU receiving all
+eight alert streams, deduplicated. No bank can compute it; it is a
+supervisory number, not a bank's number.
 
-### Topology groups
+### A result that can be proved, not only measured
 
-`hub = {FAN-IN, FAN-OUT, GATHER-SCATTER}` — always fully visible to one bank
-by construction, so they form a **control group** rather than a treatment
-group. Everything else is `fragmentable`. A fragmentable campaign that in
-practice still cannot be pushed below 90% visibility is relabelled
-`unfragmentable` and joins the control group; on the full data there are
-exactly **2** such campaigns.
+> **Theorem.** Any connected component of three or more accounts contains
+> an account of degree ≥ 2 whose own institution sees both of its campaign
+> edges.
+>
+> **Consequence.** No campaign that the centralized oracle reaches is hidden
+> from **every** institution at once. Splitting accounts between banks
+> cannot make a group invisible to all of them — so the union of the
+> eight institutions' oracles reaches **at least** what the centralized
+> oracle reaches.
 
-### Institutions and visibility
+**Equality is a stronger claim than the theorem, and it is empirical.** On
+`val` and `test` the two are equal exactly: the union ceiling is
+**0.8928571 (50 of 56)** on test, identical to the centralized ceiling, with
+**0 of 96** comparisons differing at full scale — three seeds, four
+subsets, on the ceiling and on the subset membership alike.
 
-The 30,470 banks are grouped into **K = 8** institutions, balanced by
-pre-cutoff transaction volume, deterministically. An institution *sees* a
-transaction if either endpoint's bank belongs to it.
+That is what makes the headline contrast interpretable. Both sides of
+`centralized − union` divide by the same number, so the difference is a
+**pure detection difference** — no structural headroom in it, only
+scoring headroom.
 
-> **Campaign visibility** = the largest fraction of a campaign's
-> transactions that any single institution can see.
+**On the stress split equality fails, in the direction the theorem permits.**
+The union's oracle reaches **57 of 76** and the centralized oracle **56**:
+the union reaches *more*, not less, so nothing is hidden and the theorem is
+untouched. The mechanism is the matching rule. The oracle's clusters are
+connected components of **laundering transactions only**, and a match needs
+purity ≥ 0.5 **and** ≥ 3 of the campaign's accounts — so a
+component too impure to match in the whole graph can **split** into one that
+matches inside a restricted view. It is the oracle's own version of *a model
+can detect a campaign the oracle declines*.
 
-Visibility is the independent variable. For each (seed, target) with targets
-`{1.0, 0.75, 0.5, 0.25}` and seeds `{0,1,2,3,4}`, the accounts of
-fragmentable campaigns are reassigned to institutions by local search toward
-the target. Because achieved visibility often misses its target — the
-median at target 0.25 is about 0.33 — **analysis is by achieved bin, not by
-requested target**. Reporting by the target you asked for rather than what
-you got would be dishonest.
+Three of twelve stress slices disagree and the other nine agree to the digit.
+`stress`/`oracle_reachable` carries the same campaign as a **membership**
+difference — 57 against 56 campaigns at a ceiling of 1.0 on both sides
+— because that subset *is* the arm's own reach set. The counts force the
+direction but cannot say whether the two reach sets are nested: nothing
+records oracle reach per campaign, and that is not claimed.
 
-Why K = 8 and not 3: every transaction is visible to *both* endpoint banks,
-so the structural visibility floor is about `2/K`. With K = 3 that floor is
-~67%, far above the lowest target.
+**What it costs the reading: 0.0054 at `total_10` and 0.0080 at `f1`**, which
+is the denominator's share of those slices' difference, re-derived over one
+ceiling. Both are below that slice's own floor of 0.0357, so the stress
+numbers do not rest on it — but they are of the same order, so those
+rows carry `pure_detection_difference = False` rather than being quietly
+reported. The equality is required on `val` and `test` only, in code, and a
+disagreement there stops the comparison at exit 5.
 
-### Phase 3: detection, evaluation, and lead time
+---
 
-Detection runs on a **causal** 6-hourly grid. At detection time `t` a model
-sees only transactions with `t − L ≤ timestamp < t` — the upper bound
-strict, so a transaction stamped exactly `t` is already the future. Lookback
-`L ∈ {24, 48}` hours, chosen on validation.
+## 7. Results
 
-**Extraction and matching** are fixed and non-learned, identical for every
-model and condition, so differences in results come from the scores alone:
-edges scoring ≥ τ form an undirected graph; connected components with ≥ 3
-accounts are clusters; a cluster **hits** a campaign if ≥ 50% of the
-cluster's accounts belong to it *and* it covers ≥ 3 of the campaign's
-accounts. τ is chosen on validation only, by campaign-level F1, and frozen
-for test.
+All figures: **test split, subset `all`, recall relative to each arm's own
+ceiling**, twelve cells (4 targets × 3 seeds).
 
-**Four outcomes**, and the two in the middle are what make the metric
-honest:
+### The ladder
 
-| Outcome | Meaning | Counted as |
+| Arm | `total_10` | `f1` | alerts/day at `f1` |
+|---|---:|---:|---|
+| **One institution, alone** | **0.172** | 0.322 | — |
+| **The eight, separately (union)** | **0.412** | 0.630 | 39 – 2,119 |
+| The eight, score-averaged (union) | 0.370 | 0.675 | 29 – 335 |
+| **Centralized (pooled ledger)** | **0.720** | 0.780 | 10.5 |
+
+At ten false-alert clusters a day, a single bank recovers about **17 %** of
+what it could reach. Eight banks' streams pooled by a regulator reach
+**41 %**. One pooled ledger reaches **72 %**.
+
+### 4.1 — isolated: what fragmentation costs
+
+Every pathology in the whole stage sits at visibility target 1.0 and
+nowhere else:
+
+| Target | Degenerate F1 curves | Undefined F1 points |
 |---|---|---|
-| `hit` | matched a campaign of the split being scored | success |
-| `other_split_hit` | matched a real campaign from a *different* split | neither — reported separately |
-| `ambiguous` | mostly accounts doing laundering that belongs to no campaign | neither — reported separately |
-| `false_alarm` | everything else | failure |
+| 1.00 | 2 / 1 / 2 of 8 | **2** |
+| 0.75 | 0 | 0 |
+| 0.50 | 0 | 0 |
+| 0.25 | 0 | 0 |
 
-**Lead time**, measured against true completion, in three forms: absolute
-hours, normalized by campaign duration, and the fraction of the campaign's
-transactions observed at detection. A campaign not detected by its deadline
-is **missed**, full stop.
+The mechanism: pushing the assignment toward full campaign visibility
+*concentrates* each campaign in one institution and starves the other
+seven. Their validation F1 curves go flat, the threshold rule has nothing
+to choose on, and it slides to the floor of the grid. The union inherits
+the flood — at `t100_s2`, institution 1 alone raises 1,956 of the 2,119
+summed false alarms a day.
+
+**Worth stating plainly: the hardest condition for an isolated institution
+is not the one where it sees least, it is the one where its neighbours see
+everything.**
+
+Two institutions were excluded from the F1 mean because their validation
+oracle reaches no campaign at all, so no threshold is selectable. One of
+them is institution 0 — the hub, with the most training positives in every
+cell. The exclusion is not a data-poverty story. It raises the isolated
+arm's F1 mean by 12.5 % relative, and that direction is reported rather
+than left implicit.
+
+### 4.2 — score averaging: no effect at the primary point
+
+Paired per `(target, seed, institution)`, 8,040 pairs, 0 dropped,
+denominators agreeing to 0.0.
+
+| Unit, point | mean Δ | sign | cells clearing the floor |
+|---|---:|---|---|
+| per-institution, `total_10` | −0.015 | 4 + / 8 − | **0 of 12** |
+| per-institution, `f1` | +0.040 | 10 + / 2 − | 0 of 12 |
+| union, `total_10` | −0.042 | 3 + / 7 − / 2 = 0 | 6 (four negative) |
+| union, `f1` | +0.045 | 9 + / 2 − / 1 = 0 | 8 (six positive) |
+
+**Score averaging does not clear the resolution floor at `total_10` in any
+of the twelve cells.** This was pre-registered on 2026-11-14 as an expected
+outcome, with its reason: the union's ceiling already equals the
+centralized ceiling, so there was never structural headroom here.
+
+One real change: averaging eliminated the floor thresholds. Across all 96
+institution-cells **no selected tau falls below 0.4**, against three
+near-floor selections in 4.1, and the union's F1-point cost drops from
+1,321–2,119 alerts a day to 29–335.
+
+A mechanism was proposed for the gap between the F1 point and `total_10` —
+that averaging bought threshold stability rather than detection — tested
+against the full comparison, and **discarded** because the rows did not
+support it. The pieces a future explanation must account for are on the
+record: the budget gradient, the universal tau compression, the union's
+negative at the tightest budget, and one reversing slice
+(`test`/`no_shared_accounts`).
+
+### 4.4 — centralized: the level everything is measured against
+
+The booster was **refit**, because Phase 3's was written inside its session
+and never saved. Seven independent records in the repository establish
+that, and the report says so in its first paragraph and in every row.
+
+The refit reproduces Phase 3 **exactly**:
+
+| | measured | Phase 3 | Δ |
+|---|---|---|---|
+| campaign recall | 0.6964285714 | 0.6964285714 | **0.0000000** |
+| ceiling | 0.8928571 | 0.8928571 | 0 |
+| selected tau | 0.99 | 0.99 | — |
+
+Confirmed twice, on two runs with different wall clocks (231.9 s and
+351.4 s) and identical numbers — so the refit is deterministic, measured
+rather than assumed. xgboost 3.4.1 on both sides.
+
+### The headline: what fragmentation costs
+
+`centralized − union`, `total_10`, test/`all`, relative to ceiling.
+
+| Contrast | mean Δ | cells positive | range | above floor |
+|---|---:|---|---|---|
+| **centralized − isolated** | **+0.308** | **12 of 12** | 0.22 – 0.42 | all |
+| **centralized − fedavg** | **+0.350** | **12 of 12** | 0.26 – 0.44 | all |
+
+The pre-registered expectation, written before the measurement, was
+**+0.22 to +0.42**. The observed range is exactly 0.22 to 0.42.
+
+**Fragmentation costs about 31 points of relative recall — roughly 15
+campaigns of 50 — at a matched alert budget, in every cell.**
+
+**Federation does not close it.** The gap to the score-averaged federation
+is slightly *wider* than the gap to no federation at all. At the F1 point
+both gaps narrow (+0.15 and +0.105) and averaging closes more of it — the
+same F1-versus-budget asymmetry 4.2 found and could not explain. It recurs
+here, and it still has no mechanism.
 
 ---
 
-## 5. What has been built
+## 8. What the project claims, and what it does not
 
-Roughly **10,500 lines** across 65 source files, with **256 tests**.
+**Claims**
 
-```
-          Kaggle (full data, 5M rows)
-                    │
-                    ▼
-  ┌─────────────────────────────────────────┐
-  │  research pipeline  (fraudcamp/)        │   ← single source of truth
-  │  load → campaigns → splits → groups     │
-  │       → institutions → visibility       │
-  │  + windows, features, evaluation        │
-  └──────────────┬──────────────────────────┘
-                 │ export.py
-                 ▼
-      small artifacts (~400 KB, not the raw data)
-      summary.json · campaigns.parquet
-      campaign_transactions.parquet
-      institutions.json · visibility/seed_{0..4}.parquet
-                 │
-                 ▼
-  ┌─────────────────────────────┐      ┌──────────────────────────┐
-  │  FastAPI  (read-only)       │─────▶│  React frontend          │
-  │  reads artifacts at startup │      │  7 pages, never computes │
-  │  never touches raw data     │      │  research metrics        │
-  └─────────────────────────────┘      └──────────────────────────┘
-```
+- Campaign-level evaluation with a ceiling and an alert budget changes
+  which method looks better than transaction-level AUC does.
+- The graph model loses for a nameable reason: correlated scores produce
+  connected false positives, and those survive clustering.
+- Fragmentation does not hide campaigns — the union ceiling equals the
+  centralized ceiling, proved and measured at all four targets. What it
+  costs is **scoring**, not structure.
+- At a matched alert budget that cost is about 0.31 of relative recall,
+  and score averaging does not recover it.
 
-### The backend pipeline
+**Does not claim**
 
-| Module | Responsibility |
+- That any number here is what a real bank would achieve. K = 8 is a
+  construction, not a sample; the *level* of a per-institution mean is not
+  interpretable on its own, only paired differences against the same panel
+  are.
+- That the union is achievable by a bank. It is a supervisory number — a
+  regulator receiving all K streams — and no bank can compute it.
+- That score averaging is useless in general. It did not clear the floor
+  **in this setting**, where the ceiling was already shared.
+- Any mechanism for the F1-versus-budget asymmetry. One was proposed,
+  tested, and dropped.
+
+---
+
+## 9. How the results are kept honest
+
+This is the part the project spent the most effort on.
+
+| Practice | What it prevents |
 |---|---|
-| `constants.py` | every frozen definition, in one place |
-| `load_data.py` | CSV loading, global account IDs, the cutoff |
-| `campaigns.py` | pattern parsing, matching to the transaction table, the campaign table |
-| `splits.py` | splits, topology groups, shared-account flags |
-| `institutions.py` | deterministic volume-balanced bank → institution assignment |
-| `visibility.py` | targets, local search, conflict resolution, bins |
-| `windows.py` | the detection grid and the **only** place a causal window is ever sliced |
-| `features.py` | 54 edge + 6 node features, training-only vocabularies and scaler |
-| `evaluation/` | extraction, matching, outcomes, lead time, metrics, bootstrap CIs, sanity scorers |
-| `pipeline.py` | end-to-end orchestration, shared by the runner and the exporter |
-| `regression.py` | the 24 expected full-data numbers, in one place |
+| **Pre-registration** — every outcome, including "it doesn't work" and "it's mis-specified", declared with a date before the run | choosing the framing after seeing the number |
+| **Resolution floors per row** | reading a sub-campaign difference as an effect |
+| **Undecidable marking** | reading "no effect expressible here" as "no effect" |
+| **Named denominators** | a count that looks clean because nobody asked what it was out of |
+| **Compute-path hash pinning** (17 files, sha256) | two arms produced by different versions of the scoring code |
+| **Behaviour-based clone checks** | a session running older code than the result claims |
+| **Hard stops in the pre-flight** | discovering in hour five what could be known in minute one |
+| **A check-name manifest** | coverage falling while the pass count rises |
+| **A cross-check suite** (737 checks, 52 of them this document's) that re-derives every published figure from a committed file | a figure asserted on trust |
+| **Bug reinstatement** — every new check verified by putting the defect back and confirming it goes red | a check that passes because it tests nothing |
 
-### The API and frontend
+A recurring defect class was identified and logged by name: **an intention
+written as a fact** — prose asserting a behaviour that was never
+implemented. Found **four times**, the last of them in stage 4.4, where a
+pre-registered mis-specification stop lived in the prose while the code
+wrote a report field and carried on. The countermeasure is the distinction
+itself: a sentence is pinned by `checker.text`, but only a value check or a
+test pins the behaviour.
 
-A read-only FastAPI server serves the artifacts (never the raw data) with
-pydantic models for every response, and a React + TypeScript frontend
-presents the dataset, a campaign explorer, an interactive campaign graph
-(Cytoscape, with deterministic layouts so a FAN-OUT always looks like a star
-and a CYCLE always looks like a ring), a time replay, a "bank's-eye view"
-that fades everything a chosen institution cannot see, a visibility
-sandbox, a methodology page rendered from the same constants the pipeline
-uses, and a results page that shows **labelled empty outlines** rather than
-invented numbers.
+A second class was named beside it: **two checks passing on the same rows
+that hold the defect, each looking just past it.** Stage 4.4's first run
+collapsed twelve cells onto four, and an invariance check passed because it
+counts distinct *values* and not labels, a row count passed because the
+count was never wrong, and a budget identity printed a clean *"0 of 432
+differing"* when 432 was itself the cross product of the collapsed key. The
+countermeasure is that a count states its denominator **before** it is
+taken.
 
-One rule governs the frontend: **it never computes a research metric**. The
-single exception is the visibility sandbox, where the user invents a
-scenario the backend has never seen; that number is computed by a direct
-mirror of the backend function, tested against the same cases.
+### Reproduction
 
-### The Kaggle runner
+Every result was produced in a Kaggle commit-mode session that clones this
+repository at a named SHA. The run sheet carries each session verbatim.
 
-The full data only exists on Kaggle, so the heavy steps run there through
-one entry point with five subcommands: `verify` (reproduce all 24 regression
-numbers), `pipeline` (export and zip the artifacts), `features-smoke`
-(window sizes, build cost, GPU feasibility), `evaluate-scorers` (validate
-the evaluation module), and `make-sample` (build the 1% development sample).
-
----
-
-## 6. Where the project stands
-
-**Phase 2 — pipeline, artifacts, API, frontend: complete and verified.**
-
-| Stage | Status |
-|---|---|
-| 0 · repo, docs, plan | done |
-| 1 · research pipeline + unit tests | done |
-| 2 · artifact export | done |
-| 3 · FastAPI server + API tests | done |
-| 4 · frontend scaffold, Home / Dataset / Explorer | done |
-| 5 · Campaign Detail, Visibility Lab, Results, Methodology | done |
-
-**Phase 3 — centralized baselines. Gate question: can a full-visibility
-model discover campaigns early at all, and does a graph model beat a
-non-graph one?**
-
-| Stage | Status |
-|---|---|
-| 3.0 · Kaggle runner + full-data verification | **done** — all 24 numbers reproduced |
-| 3.1 · windows, features, leakage tests | **done** |
-| 3.2 · evaluation module, oracle/random scorers | **done** (code); full-data validation pending |
-| 3.3 · XGBoost baseline | not started |
-| 3.4 · centralized GNN (GINEConv) | not started |
-| 3.5 · gate report + frontend results | not started |
-
-**Phases 4–7** (federated conditions, the core experiment, extensions,
-analysis and paper) have not begun.
-
-### There are no results yet
-
-This is worth stating as flatly as possible, because a reader skimming a
-repository this size will assume otherwise: **no model has been trained and
-the project has no findings.** What exists is the measurement apparatus, and
-evidence that the apparatus is correct. The numbers that appear anywhere in
-this repository are dataset properties, code checks, or sanity-scorer
-behaviour — never results.
-
----
-
-## 7. What is verified vs. what is assumed
-
-Being precise about this is the difference between a project that can be
-defended and one that cannot.
-
-### Verified on the full data
-
-| Claim | Evidence |
-|---|---|
-| All 24 regression numbers match the reference notebook | Kaggle run, 2026-10-08, `docs/reference/verify_report.md` |
-| The visibility search is reproducible across processes and sessions | 2 independent Kaggle sessions × 3 processes, byte-identical files, 2026-10-09 |
-| The unfragmentable count is 2 | same, pinned in the regression table |
-| 13 / 9 / 5 usable training detection times for L = 24 / 48 / 72 | time-grid arithmetic, confirmed on the full-data run |
-| 54 edge feature dimensions (15 payment currencies, 15 receiving, 7 formats) | full-data `features-smoke` |
-
-### Verified on synthetic or fixture data only
-
-| Claim | Status |
-|---|---|
-| Features contain no leakage from the future, labels, or identity | property tests — strong, but the properties are checked on small data |
-| Extraction, matching, lead time and the four outcome kinds behave correctly | hand-built cases with answers computable on paper |
-| Oracle finds nearly everything; random finds nothing | synthetic data; **full-data check pending** |
-
-### Assumed
-
-- That the matching rule's 50% / 3-account threshold is appropriate on the
-  real data. The `evaluate-scorers` run tests this: if random scores well,
-  the rule is too generous.
-- That a centralized model can detect anything at all. That is Phase 3's
-  gate question and nobody knows the answer yet.
-
----
-
-## 8. How the engineering protects the research
-
-These practices are not incidental; several of them have already caught
-errors that would have invalidated results.
-
-**One source of truth per fact.** The frozen definitions live in one
-constants module used by the pipeline *and* by the API's methodology
-endpoint, so the published methodology cannot drift from what the code did.
-The 24 expected numbers live in one module read by both the test suite and
-the Kaggle report.
-
-**Leakage as invariance, not inspection.** Rather than reading the feature
-code and declaring it clean, the tests assert that the feature matrices are
-*bit-identical* when the future is deleted, when the future is replaced with
-absurd values, when every label is flipped, when every account is relabelled
-and when every bank is renumbered. A leak cannot survive those.
-
-**Deliberate violation.** Every protective test has been proven able to
-fail, by breaking the thing it protects and checking that it breaks: a label
-added to the features, an off-by-one `≤ t` window bound, a bank ID used as a
-feature, the determinism fix reverted, the stress horizon moved, the
-full-lookback filter removed. A test that has never failed is a test nobody
-has reason to trust.
-
-**Seeded and reproducible.** Every stochastic step takes an explicit seed,
-and reproducibility is verified *across processes* — which is how the one
-genuine reproducibility defect was found (§9).
-
-**Honest empty states.** The frontend's results page shows labelled outlines
-of the planned figures and refuses to display a number it does not have.
-Artifacts, data and credentials are gitignored and verified so.
-
-**A decision log.** Every design choice carries a date, a reason, and the
-evidence behind it. When a reviewer asks "why K = 8?", the answer is a row
-in a table, not a memory.
-
----
-
-## 9. Four bugs worth writing about
-
-Each of these is a candidate paragraph in the paper's methods or
-threats-to-validity section, because each is a mistake that would have
-produced plausible-looking wrong numbers.
-
-**1 · The visibility search was not reproducible.** Every random step was
-seeded, yet two Kaggle runs of the same commit disagreed on how many
-campaigns were unfragmentable (3 vs 2). Cause: a campaign's accounts were
-held in a Python `set`, and string hashing is randomised per process, so the
-seeded draws followed a different trajectory in every process. The fix was
-to sort before drawing. *The lesson: a seed only reproduces a run if the RNG
-is asked for things in the same order, and in-process tests cannot detect
-this — one process has one hash seed.* The test suite now runs the build in
-subprocesses under differing `PYTHONHASHSEED`.
-
-**2 · A window was silently clamped.** The feature smoke test reported a
-1.5M-edge window as the largest, at a detection time whose 48-hour lookback
-began before the data did. The slice clamped at the data start, so a "48-hour
-window" was really shorter — and the 48- and 72-hour rows came out
-identical, which is what gave it away. *The lesson: a window that runs off
-the edge of the data fails silently unless something checks.* Hence the rule
-that training uses only detection times with a full lookback, and a full
-enumeration of every window rather than sampling five.
-
-**3 · The random scorer scored too well.** On the first synthetic dataset,
-the random baseline reached 0.57–0.71 campaign recall. The frozen design
-anticipated exactly this symptom and says it means the matching rule is too
-generous. It did not: that generator gave campaign accounts no background
-traffic at all, so randomly keeping half the edges left a small *pure*
-fragment of each campaign, which the matching rule correctly called a hit.
-*The lesson: when a sanity check fails, the test data is a suspect too.* The
-generator was fixed — never the frozen rule — and random recall went to
-0.00. The real check is still the full-data run.
-
-**4 · Performance defects that only bite at scale.** An `O(campaigns)`
-dataframe filter per detection, and a pure-Python union-find over
-million-edge graphs. Both invisible on fixtures, both material on 5M rows.
-*The lesson: profile against the real shape before the real run, not during
-it.*
-
----
-
-## 10. Improvements and roadmap
-
-### Immediate (unblocks everything else)
-
-| # | Action | Why |
+| Session | Notebook | Produces |
 |---|---|---|
-| 1 | Run `evaluate-scorers` on the full data | The evaluation module has never met real data. If random scores well, the matching rule needs revisiting *before* any model is trained on top of it. |
-| 2 | Run `make-sample`, download to `backend/data/sample/` | Local development is currently on synthetic data. The real 1% sample makes local iteration meaningful. |
-| 3 | Re-run `features-smoke` | The corrected version supersedes the first run's largest-window figure. |
-| 4 | Record the oracle ceiling | The oracle's median lead time is the best achievable under the matching rule. Every later result should be read as a fraction of it, not of a theoretical 100%. |
+| A | `4-1-a-train-isolated` | 96 isolated boosters |
+| B, C1, C2, C3 | the stage 4.1 cells and their assembly | the twelve isolated cells + report |
+| D1 | `4-2-d1-fedavg-t100-t075` | six fedavg cells |
+| D2 | `4-2-d2-fedavg-t050-t025` | the other six, the twelve-cell report, and the 4.2 − 4.1 comparison |
+| F | `4-4-f-centralized` | the centralized arm, refit, and the full comparison |
 
-### Phase 3 proper
-
-| # | Action | Notes |
-|---|---|---|
-| 5 | XGBoost baseline (3.3) | Decide the negative-sampling strategy explicitly: all training windows concatenated at full scale is ~3 GB, and the class weight is ~1,000. |
-| 6 | Centralized GNN (3.4) | Regime already frozen: neighbour sampling at **both** lookbacks, so the L comparison is not confounded by training method. Fanouts and batch size to be reported before training. |
-| 7 | Gate report (3.5) | A written, honest answer to "can this detect anything early?" — including the option that the answer is no. |
-
-### Phases 4–5
-
-| # | Action | Notes |
-|---|---|---|
-| 8 | FedAvg-only, then embedding exchange | Separating the knowledge advantage from the evidence advantage is the contribution; keep them separately measurable. |
-| 9 | The visibility sweep | 4 conditions × 4 bins × 5 seeds × 2 groups. Budget the compute *before* starting; this is where the project could run out of time. |
-| 10 | Wire real results into the frontend | The results page is built and waiting; the schema is fixed. |
-
-### Research improvements worth considering
-
-These are suggestions, not decisions.
-
-1. **A learned-extraction ablation.** Clustering is currently fixed and
-   non-learned — the right choice, because it keeps the comparison clean.
-   But a reviewer will ask whether a learned clustering changes the
-   conclusion. Even one ablation at a single visibility bin would answer it.
-2. **Report the per-campaign curve, not only the aggregate.** With 56 test
-   campaigns, medians hide a lot. A per-campaign scatter of lead time
-   against achieved visibility would show whether collaboration helps *every*
-   campaign a little or *a few* campaigns enormously — a materially
-   different claim.
-3. **Sensitivity of the matching rule.** The 50% / 3-account rule is
-   defensible but arbitrary at the margin. Recomputing the headline result
-   at 40% and 60% would convert "we chose a threshold" into "the result does
-   not depend on the threshold" — cheap, and worth a paragraph.
-4. **A second dataset.** `HI-Medium` is already noted as an optional
-   replication. One replication, even partial, moves the paper from "an
-   effect on HI-Small" to "an effect".
-5. **An operational cost axis.** False alarms per day is already recorded.
-   Framing results as "lead time gained per false alarm per day" would speak
-   to practitioners far more directly than recall at a fixed threshold.
-6. **State the privacy claim precisely.** The federated conditions share
-   weights and boundary embeddings. What an adversary could reconstruct from
-   those is a known research question, and Phase 6's differential-privacy
-   noise extension is the place to address it. Say what is and is not
-   claimed.
-
-### Engineering improvements worth considering
-
-1. **A results-schema validator.** The results schema is documented but
-   nothing enforces it. A small validator run at write time would stop a
-   malformed results file from reaching the API or the frontend.
-2. **Dependency pinning.** `pandas>=2.2` is pinned for a known reason;
-   nothing else is. A lockfile would make "the environment the digests were
-   produced in" reproducible rather than described.
-3. **Frontend visual verification.** No page has been opened in a browser
-   from the development environment; the Cytoscape graph in particular is
-   covered only by stubbed tests. One pass with a real browser before the
-   demo is overdue.
-4. **Artifact size budget as a test.** Artifacts are small by design. A test
-   asserting they stay small would prevent the raw data creeping in by
-   accident.
-5. **Clustering performance headroom.** A scipy fast path exists, but the
-   visibility sweep multiplies every cost by 4 conditions × 4 bins × 5
-   seeds. Measure before Phase 5, not during.
+Session F is the one that ran **twice**: the first attempt stopped at exit 4
+on a cell label, which is also why the refit's determinism could be measured
+rather than assumed.
 
 ---
 
-## 11. Known weaknesses and open questions
+## 10. Status
 
-Stated plainly, because a project that lists its own weaknesses is easier to
-trust than one that does not.
-
-| Weakness | Status |
+| Stage | State |
 |---|---|
-| No model, no results | expected at this stage; Phase 3 |
-| The evaluation module has never seen full data | next action |
-| The 1% sample has never been generated | next action |
-| Visibility digests are only comparable within one environment (a different pyarrow could change parquet bytes without changing data) | documented; compare the unfragmentable count and achieved visibilities instead |
-| Institution assignment is volume-balanced but otherwise unrealistic — no geography, no real bank behaviour | inherent to the design; worth naming in the paper |
-| The local search for visibility is a heuristic, not an optimiser | why analysis is by achieved bin, not target |
-| Only one dataset | `HI-Medium` replication is optional and unstarted |
-| L = 72 was dropped | 5 training windows, ~18.6 GB full-batch memory, and a 3-day window on a 10-day dataset |
-| Frontend never visually inspected | needs a browser pass |
+| Phase 3 — centralized baselines, XGBoost and GNN | complete |
+| Phase 4.1 — isolated | complete, 12 cells |
+| Phase 4.2 — score-averaged federation | complete, 12 cells |
+| Phase 4.4 — centralized inside the Phase 4 grid | complete |
+| Phase 4.3 — boundary-account evidence | not run; sequenced last and droppable |
+| Documents — paper §VI-K, report §4.4, deck status slide | regeneration pending against the final numbers |
 
 ---
 
-## 12. Reproducing everything
+## Provenance of the figures in this document
 
-```bash
-git clone https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git
-cd Fraud-campaign-detection
-```
+Every number in this document is re-derived from a committed artifact by the
+**`project_document`** section of
+[`backend/scripts/verify_phase4_crosscheck.py`](../backend/scripts/verify_phase4_crosscheck.py),
+which runs with the rest of the suite and fails on any figure that no longer
+follows from its file. The sources are `docs/reference/evaluate_baseline.csv`
+and `evaluate_gnn.csv` for Phase 3, `phase4_isolated_*`, `phase4_fedavg_*`,
+`phase4_centralized_*` and `phase4_compare*` for Phase 4,
+`train_baseline.csv` for the training geometry, and the read-only
+`01_data_verification.ipynb` for the dataset counts.
 
-**Backend** (Python 3.11+):
-```bash
-pip install -r backend/requirements.txt
-cd backend && python -m pytest tests/        # 208 pass, 25 skip without full data
-```
+**Where this document sits.** It is a standalone project document, not a
+replacement for the repository's own `README.md`. That file is the working
+record — the frozen research definitions, the decision log, the
+changelog and the run sheets — and the project's rule is that every
+change updates it in the same step. This document is written for a reader who
+wants the result and the reasoning, and it quotes the same figures from the
+same files rather than restating them from memory: the cross-check is what
+keeps the two from drifting.
 
-**Frontend** (Node LTS):
-```bash
-cd frontend && npm install && npm run test && npm run dev
-```
-
-**Full data** runs on Kaggle in this order — see
-[`backend/scripts/kaggle/run_on_kaggle.md`](../backend/scripts/kaggle/run_on_kaggle.md):
-
-```
-verify → pipeline → features-smoke → evaluate-scorers → make-sample
-```
-
-All five are CPU-only. Training (3.3–3.4) is the first step needing a GPU.
-
----
-
-## 13. Glossary
-
-| Term | Meaning |
-|---|---|
-| **Campaign** | One laundering attempt from the dataset's ground truth: a set of transactions belonging to the same scheme. |
-| **Visibility** | The largest share of a campaign's transactions that any single institution can see. The study's independent variable. |
-| **Lead time** | How far ahead of a campaign's true completion it was discovered — in hours, as a share of its duration, and as the share of its transactions seen. |
-| **Hub pattern** | A campaign built around one central account (fan-in, fan-out, gather-scatter). Always fully visible to one bank, so it acts as a control. |
-| **Fragmentable** | A campaign whose accounts can be spread so no single institution sees most of it. |
-| **Unfragmentable** | Fragmentable in shape, but in practice never below 90% visibility — usually too small. Joins the control group. |
-| **eval_ok** | A campaign large enough to evaluate: ≥ 3 transactions and ≥ 3 accounts. |
-| **Detection time (t)** | A 6-hourly moment at which a model is asked whether a campaign is forming. |
-| **Lookback (L)** | How far back from `t` a model may look: 24 or 48 hours. |
-| **τ (tau)** | The score threshold above which an edge enters the clustering. Chosen on validation only. |
-| **Other-split hit** | A cluster that correctly found a real campaign from a different split than the one being scored. Neither success nor false alarm. |
-| **Ambiguous cluster** | A cluster made mostly of accounts doing laundering that belongs to no campaign. Neither success nor false alarm. |
-| **Oracle ceiling** | The oracle scorer's lead time: the best achievable under the matching rule, since no cluster can hit a campaign before 3 of its accounts are visible. |
-| **FedAvg** | Federated averaging: institutions train locally and share only model weights. |
-| **Embedding exchange** | Sharing compact numeric summaries of boundary accounts at detection time, on top of shared weights. |
-
----
-
-*This overview summarises the state of the project as of 2026-10-11, at
-commit `0aa5a27` (15 commits, tags `v0.1-data-pipeline` and
-`v0.2-verified`). For anything authoritative — frozen definitions, the
-decision log, verified numbers, API contracts — see
-[`README.md`](../README.md).*
+**The stress-split ceiling exception, open when this document was first
+drafted, is closed**: the condition it fired is narrowed to `val` and `test`
+with its reason and its measurement, in code and in §6.

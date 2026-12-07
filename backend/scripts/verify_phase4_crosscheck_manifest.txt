@@ -708,6 +708,60 @@ the reproduction gate is TWO CAMPAIGNS, not a sub-campaign tolerance
 it says plainly that the thread count cannot be pre-excluded
 it pre-excludes the benign explanation for a failed reproduction
 
+## project_document
+the document's bank count
+features, both lookbacks
+and the two lookbacks really do agree
+the ablation's width
+columns the ablation drops
+the splits table, validation: campaigns
+the splits table, test: campaigns
+the splits table, stress: campaigns
+the L=24 ceiling
+the L=48 ceiling
+structurally undetectable at L=24
+structurally undetectable at L=48
+the GNN's L=24 margin
+the GNN's L=48 deficit
+the GNN's own L=24 recall
+the baseline's L=24 recall
+the GNN's alert volume at L=24
+the GNN's seed noise at L=24
+relative recall at L=24
+median lead time at L=24
+relative recall at L=48
+median lead time at L=48
+matched budget, xgboost at L=24
+matched budget, gnn at L=24
+the ladder, One institution, alone at total_10
+the ladder, One institution, alone at f1
+the ladder, The eight, separately (union) at total_10
+the ladder, The eight, separately (union) at f1
+the ladder, The eight, score-averaged (union) at total_10
+the ladder, The eight, score-averaged (union) at f1
+the ladder, Centralized (pooled ledger) at total_10
+the ladder, Centralized (pooled ledger) at f1
+4.2's difference, per_institution at total_10
+4.2's difference, per_institution at f1
+4.2's difference, union at total_10
+4.2's difference, union at f1
+the headline, centralized - isolated
+centralized - isolated: the document's twelve of twelve
+the headline, centralized - fedavg
+centralized - fedavg: the document's twelve of twelve
+the f1 gaps: against isolated
+the f1 gaps: against fedavg
+the document calls total_10 primary
+the document states the matching rule
+the document states the floor as two campaigns
+the document keeps undecidable separate from no effect
+the theorem is stated as a lower bound, not an equality
+and equality is marked empirical
+the stress exception is in the permitted direction
+the document refuses the per-institution LEVEL
+the document says the union is not a bank's number
+no mechanism is claimed for the asymmetry
+
 ## uncommitted_session_b
 union test oracle recall (session B)
 lone institution relative, seed 0
