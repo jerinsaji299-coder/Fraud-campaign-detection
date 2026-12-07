@@ -3,6 +3,19 @@
 **Jerin Saji** · URK23AI1099 · B.Tech Artificial Intelligence and Data Science
 Karunya Institute of Technology and Sciences
 
+> A readable account of the whole project for someone coming to it fresh.
+> It is a **summary**, not the specification: [`README.md`](../README.md) at
+> the repository root is the authoritative living document — every frozen
+> definition, decision, verified number and API contract lives there, and
+> where the two ever disagree, **the README is right**. Every figure here is
+> re-derived from a committed artifact by the `project_document` section of
+> the cross-check, which is what keeps that disagreement from happening
+> silently.
+>
+> This file replaces the overview written on **2026-10-11** (commit
+> `127cf90`), which predates every result. What is still true was carried
+> forward; the roadmap it carried has been executed and is not restored.
+
 ---
 
 ## 1. What the project asks
@@ -19,6 +32,28 @@ than as claims:
    the level of the campaign rather than the transaction?
 2. **How much is lost to the split**, and can federation — sharing models
    rather than data — recover it?
+
+### Positioning against related work
+
+| Work | What it does | What this project adds |
+|---|---|---|
+| Ceydeli et al. 2026 | federated cross-client subgraph pattern detection with embedding exchange | campaign-level evaluation and lead time, rather than pattern or transaction accuracy |
+| Zheng et al. 2025, *Networked Markets, Fragmented Data* | federated GNN on bank-partitioned IBM AML | a **graded** visibility dose-response, not a single partitioning |
+| FedGraph-VASP 2026 | federated graph learning for VASPs | a topology split: fragmentable campaigns against a hub control group |
+
+**The contribution, stated plainly:** campaign-level evaluation, discovery
+lead time as a first-class metric, and a graded visibility dose-response
+measured at four targets — with a control group of campaigns that
+*cannot* be fragmented and should therefore show no effect.
+
+> **The control group is designed and available, and has not yet been
+> computed.** The `group` label — `hub`, `fragmentable`,
+> `unfragmentable` — is carried on every per-campaign row of every
+> committed outcomes file, but none of stage 4.1–4.4's reported contrasts
+> is split by it. The four reported subsets are `all`, `fully_observed`,
+> `no_shared_accounts` and `oracle_reachable`. So this document does not
+> claim the topology result, and neither should any paper drawn from it until
+> the split is computed and pre-registered like every other contrast.
 
 ---
 
@@ -268,6 +303,19 @@ institutions**: they are a construction, not a sample of banks. Every
 pooled mean carries its median, range, and the institutions that produced
 the extremes.
 
+**Not every campaign can be fragmented, and that is the point.** The hub
+patterns — `FAN-IN`, `FAN-OUT`, `GATHER-SCATTER` — have one central
+account, so the institution holding it necessarily sees the whole campaign:
+they are a **control group**, not a treatment group. Everything else is
+`fragmentable`, and a fragmentable campaign the search cannot push below 90 %
+visibility is relabelled `unfragmentable` and joins the control. On the test
+split that is **36 fragmentable, 19 hub and 1 unfragmentable** of the 56.
+
+If the control group showed the same dose-response as the fragmentable one,
+the effect would not be about visibility at all — which is why the split
+is the part of the design most worth not skipping, and why its absence from
+the measured contrasts is stated above rather than left to be noticed.
+
 A seeded local search produces assignments at four **visibility targets** —
 the fraction of a campaign's edges a single institution can see:
 **1.00, 0.75, 0.50, 0.25** — at three assignment seeds each. Twelve cells,
@@ -499,7 +547,7 @@ This is the part the project spent the most effort on.
 | **Behaviour-based clone checks** | a session running older code than the result claims |
 | **Hard stops in the pre-flight** | discovering in hour five what could be known in minute one |
 | **A check-name manifest** | coverage falling while the pass count rises |
-| **A cross-check suite** (737 checks, 52 of them this document's) that re-derives every published figure from a committed file | a figure asserted on trust |
+| **A cross-check suite** (746 checks, 61 of them this document's) that re-derives every published figure from a committed file | a figure asserted on trust |
 | **Bug reinstatement** — every new check verified by putting the defect back and confirming it goes red | a check that passes because it tests nothing |
 
 A recurring defect class was identified and logged by name: **an intention
@@ -538,7 +586,50 @@ rather than assumed.
 
 ---
 
-## 10. Status
+## 10. Known weaknesses and open questions
+
+Stated plainly, because a project that lists its own weaknesses is easier to
+trust than one that does not. Carried forward from the October overview and
+brought up to date.
+
+| Weakness | Status |
+|---|---|
+| **The topology control group has not been computed** — the contribution statement names it and no reported contrast splits by it | the label is on every committed per-campaign row; the split is a reading of existing artifacts, not a new run |
+| Institution assignment is volume-balanced but otherwise unrealistic — no geography, no correspondent-banking structure, no real bank behaviour | inherent to the design, and named rather than hidden: `K = 8` is a construction, not a sample |
+| The visibility search is a heuristic, not an optimiser | why every analysis is per achieved target, and why targets are reported rather than assumed met |
+| Only one dataset | `HI-Medium` replication is optional and unstarted |
+| `L = 72` was dropped | 5 training windows, ~18.6 GB full-batch memory, and a 3-day window on a 10-day dataset |
+| Stage 4.3 (boundary-account evidence) is implemented and never run | sequenced last and droppable; the two arms it would add are listed as skipped in every comparison rather than silently absent |
+| No mechanism for the F1-versus-budget asymmetry | one was proposed, tested against the full comparison, and dropped |
+| The union is not a bank's number | a supervisory reading, stated as such wherever it appears |
+| The frontend has never had a visual inspection pass | needs a browser pass |
+
+---
+
+## 11. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Campaign** | One laundering attempt from the dataset's ground truth: a set of transactions belonging to the same scheme. |
+| **Visibility** | The largest share of a campaign's transactions any single institution can see. The study's independent variable. |
+| **Lead time** | How far ahead of a campaign's completion it was discovered — in hours, as a share of its duration, and as the share of its transactions seen. |
+| **Hub pattern** | A campaign built around one central account (fan-in, fan-out, gather-scatter). Always fully visible to one bank, so it acts as a control. |
+| **Fragmentable** | A campaign whose accounts can be spread so that no single institution sees most of it. |
+| **Unfragmentable** | Fragmentable in shape but never pushed below 90 % visibility in practice — usually too small. Joins the control group. |
+| **eval_ok** | A campaign large enough to evaluate: at least 3 transactions and 3 accounts. |
+| **Detection time (t)** | A 6-hourly moment at which a model is asked whether a campaign is forming. |
+| **Lookback (L)** | How far back from `t` a model may look: 24 or 48 hours. |
+| **τ (tau)** | The score threshold above which an edge enters the clustering. Chosen on validation only. |
+| **Other-split hit** | A cluster that correctly found a real campaign from a different split than the one being scored. Neither success nor false alarm. |
+| **Ambiguous cluster** | A cluster made mostly of accounts doing laundering that belongs to no campaign. Neither success nor false alarm. |
+| **Oracle ceiling** | The most any scorer could achieve under this pipeline: the same clustering and matching rule applied to the true laundering edges. |
+| **FedAvg** | Federated averaging. Here it is **score** averaging: the eight boosters each score every edge of a view and the scores are averaged before thresholding. Nothing is retrained. |
+| **Union** | A regulator or FIU receiving all eight alert streams, deduplicated. No bank can compute it. |
+| **Resolution floor** | Two campaigns, rendered in each row's own units. A difference below it is not written up as an effect. |
+
+---
+
+## 12. Status
 
 | Stage | State |
 |---|---|

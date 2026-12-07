@@ -1697,6 +1697,44 @@ def project_document(checker: Checker) -> None:
                f1gaps["centralized - fedavg"], csrc,
                "the asymmetry 4.2 found, recurring here", tol=1e-3)
 
+    # --- the topology control group, carried forward 2026-12-07 --------
+    out_path = REFERENCE / "phase4_centralized_outcomes.csv"
+    if out_path.exists():
+        outs = pd.read_csv(out_path, usecols=["group", "eval_split",
+                                              "campaign_id"])
+        test = outs[outs.eval_split == "test"]
+        counts = test.groupby("group").campaign_id.nunique().to_dict()
+        osrc = "docs/reference/phase4_centralized_outcomes.csv"
+        figure("the test split's fragmentable campaigns",
+               r"\*\*(\d+) fragmentable, \d+ hub",
+               counts.get("fragmentable"), osrc,
+               "distinct campaign_id per group on test - the `group` label "
+               "is on every per-campaign row, which is why the split is "
+               "available and why its absence from the contrasts is stated",
+               cast=int)
+        figure("the test split's hub campaigns",
+               r"\*\*\d+ fragmentable, (\d+) hub",
+               counts.get("hub"), osrc, "the control group, per campaign",
+               cast=int)
+        figure("the test split's unfragmentable campaigns",
+               r"hub and (\d+) unfragmentable",
+               counts.get("unfragmentable"), osrc,
+               "fragmentable in shape, never below 90% visibility in "
+               "practice, so it joins the control group", cast=int)
+        checker.check(
+            "the groups are exactly the three the design names",
+            ["fragmentable", "hub", "unfragmentable"],
+            sorted(outs.group.dropna().unique()), osrc,
+            "a fourth would mean the control group is not what the "
+            "contribution statement describes")
+        checker.check(
+            "no reported contrast is split by topology group", True,
+            "group" not in pd.read_csv(
+                REFERENCE / "phase4_compare.csv", nrows=1).columns, osrc,
+            "the claim the document makes about its own gap: the label "
+            "exists per campaign and the comparison does not carry it, so "
+            "the topology result is not claimed anywhere")
+
     # --- the sentences that are claims, not numbers ---------------------
     for name, needle in (
         ("the document calls total_10 primary",
@@ -1724,6 +1762,16 @@ def project_document(checker: Checker) -> None:
          "It is a supervisory number"),
         ("no mechanism is claimed for the asymmetry",
          "it still has no mechanism"),
+        ("the document says the topology split is NOT computed",
+         "**The control group is designed and available, and has not yet "
+         "been\n> computed.**"),
+        ("and names the four subsets that are reported instead",
+         "`all`, `fully_observed`,\n> `no_shared_accounts` and "
+         "`oracle_reachable`"),
+        ("the document defers to the README",
+         "where the two ever disagree, **the README is right**"),
+        ("and records which overview it replaces",
+         "overview written on **2026-10-11** (commit\n> `127cf90`)"),
     ):
         checker.text(name, needle, DOC,
                      "a claim the document makes in words; pinned so it "

@@ -751,6 +751,11 @@ the headline, centralized - fedavg
 centralized - fedavg: the document's twelve of twelve
 the f1 gaps: against isolated
 the f1 gaps: against fedavg
+the test split's fragmentable campaigns
+the test split's hub campaigns
+the test split's unfragmentable campaigns
+the groups are exactly the three the design names
+no reported contrast is split by topology group
 the document calls total_10 primary
 the document states the matching rule
 the document states the floor as two campaigns
@@ -761,6 +766,10 @@ the stress exception is in the permitted direction
 the document refuses the per-institution LEVEL
 the document says the union is not a bank's number
 no mechanism is claimed for the asymmetry
+the document says the topology split is NOT computed
+and names the four subsets that are reported instead
+the document defers to the README
+and records which overview it replaces
 
 ## uncommitted_session_b
 union test oracle recall (session B)
