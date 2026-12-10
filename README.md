@@ -9375,7 +9375,7 @@ Tagged points in the repository, newest first. Check one out with
 
 - **2026-12-10 (the paper is in the repository, as one self-contained file)**
   — `Jerin_Saji_Conference_Paper.tex` at the repository root, byte-identical
-  to the working copy, sha256 `3846fd9f…f18b`, 2,265 lines, 118,466 bytes.
+  to the working copy, sha256 `87ac01ff…6ba4`, 2,265 lines, 118,574 bytes.
 
   **It is the entire submission.** Verified rather than assumed: **0**
   `\includegraphics`, `\input`, `\include`, `\bibliography`,
@@ -9392,10 +9392,24 @@ Tagged points in the repository, newest first. Check one out with
 
   Structural checks pass — all environments balanced (16 tables, 18
   tabulars, 4 `tikzpicture`, 1 theorem, 1 remark, 3 algorithms), braces
-  balanced, **no undefined `
-ef`**. **It has not been compiled**: no TeX
-  distribution on this machine. That is the one claim here that rests on
-  inspection rather than on a run.
+  balanced, **no undefined `\ref`**.
+
+  **IT COMPILES — confirmed by the user, 2026-12-10.** Two `pdflatex`
+  passes, **19 pages**, no undefined references or citations, and
+  self-containment confirmed in practice as well as by inspection. That
+  retires the one claim here that had rested on inspection rather than on
+  a run.
+
+  **Four tables overran the column and are fixed.**
+  `\setlength{\tabcolsep}{3pt}` inside the four offending `table`
+  environments — `tab:control` (9.26pt over, 5 columns, frees 30pt),
+  `tab:fedres` (7.38pt, 4 columns, 24pt), `tab:splits` (6.80pt, 3 columns,
+  18pt) and `tab:budget` (4.05pt, 3 columns, 18pt). Chosen over dropping
+  them to `\footnotesize` so that all sixteen tables keep one type size,
+  and appended to each table's existing `\centering\small` line, so
+  **every line number in the file is unchanged**. The remaining 0.56pt
+  overfull `\bibitem` and the sixteen underfull boxes in the case-study
+  table's `p{}` columns are left alone — half a point, and cosmetic.
 
 - **2026-12-10 (the three documents, and a corrected theorem)** — the
   paper, the report and the deck are regenerated against the final numbers.
