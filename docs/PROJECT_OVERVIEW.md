@@ -46,14 +46,15 @@ lead time as a first-class metric, and a graded visibility dose-response
 measured at four targets — with a control group of campaigns that
 *cannot* be fragmented and should therefore show no effect.
 
-> **The control group is designed and available, and has not yet been
-> computed.** The `group` label — `hub`, `fragmentable`,
-> `unfragmentable` — is carried on every per-campaign row of every
-> committed outcomes file, but none of stage 4.1–4.4's reported contrasts
-> is split by it. The four reported subsets are `all`, `fully_observed`,
-> `no_shared_accounts` and `oracle_reachable`. So this document does not
-> claim the topology result, and neither should any paper drawn from it until
-> the split is computed and pre-registered like every other contrast.
+> **The control group was computed on 2026-12-10, and it withdrew the
+> attribution of the headline.** The gap between one pooled model and eight
+> pooled detectors is **larger** on hub campaigns — where one
+> institution sees everything by construction — than on fragmentable
+> ones: **+0.3792 against +0.2176** at the primary point, against a floor of
+> 0.1000. So the cost measured in §7 is **not** attributable to
+> visibility. What it is attributable to is training volume and
+> per-institution threshold choice, which the design separates from
+> visibility but not from each other. See §7's closing subsection.
 
 ---
 
@@ -493,14 +494,53 @@ rather than assumed. xgboost 3.4.1 on both sides.
 The pre-registered expectation, written before the measurement, was
 **+0.22 to +0.42**. The observed range is exactly 0.22 to 0.42.
 
-**Fragmentation costs about 31 points of relative recall — roughly 15
-campaigns of 50 — at a matched alert budget, in every cell.**
+**The pooled panel recovers about 31 points of relative recall less than
+one pooled model — roughly 15 campaigns of 50 — at a matched alert
+budget, in every cell. It is NOT established that fragmentation is the
+reason**, and the next subsection is why.
 
 **Federation does not close it.** The gap to the score-averaged federation
 is slightly *wider* than the gap to no federation at all. At the F1 point
 both gaps narrow (+0.15 and +0.105) and averaging closes more of it — the
 same F1-versus-budget asymmetry 4.2 found and could not explain. It recurs
 here, and it still has no mechanism.
+
+### The control group withdraws the attribution
+
+Stage 4.5, pre-registered and computed on 2026-12-10 from committed
+artifacts. Hub campaigns — `FAN-IN`, `FAN-OUT`, `GATHER-SCATTER` —
+have one central account that every edge touches, and the frozen visibility
+rule is *sender's institution **or** receiver's*, so the institution holding
+the hub sees **100 %** of that campaign at every visibility target while
+training on an eighth of the data. Visibility is held at zero deficit by
+construction; training volume is not. The difference of the two groups' gaps
+therefore isolates what is specific to visibility.
+
+| test split, raw recall | centralized | pooled panel | gap | floor |
+|---|---:|---:|---:|---:|
+| `total_10`, fragmentable (36 campaigns) | 0.5000 | 0.2824 | **+0.2176** | 0.0556 |
+| `total_10`, control (20) | 0.9000 | 0.5208 | **+0.3792** | 0.1000 |
+| **difference of differences** | | | **−0.1616** | 0.1000 |
+
+**The gap is larger where visibility is complete.** That is pre-registered
+outcome **(D) REVERSED**, it reproduces at `per_inst_10`, it falls inside the
+floor only at `f1`, and the ceiling-normalised metric agrees on every slice.
+**(A) — the cost is visibility-specific — is not met at any point,
+on any split, in either metric.**
+
+**What survives is the half that does not need the attribution.** On the
+control group the panel still falls from **0.9000 to 0.5208** at `total_10`
+and **0.9500 to 0.7625** at `f1`, 12 of 12 cells, above the floor, on both
+test and stress. With visibility at zero deficit that leaves **training
+volume** — 9,111,385 rows and 7,070 positives against 1,003–2,526
+positives per institution — and **each institution choosing its own
+threshold on its own validation curve**. The design separates both from
+visibility; it does not separate them from each other.
+
+So the project's claim is **not** that fragmentation costs 31 points. It is
+that **eight separate detectors recover far less than one pooled model, at
+every operating point and in every cell, and that the reason is not that
+they see less.**
 
 ---
 
@@ -512,11 +552,15 @@ here, and it still has no mechanism.
   which method looks better than transaction-level AUC does.
 - The graph model loses for a nameable reason: correlated scores produce
   connected false positives, and those survive clustering.
-- Fragmentation does not hide campaigns — the union ceiling equals the
-  centralized ceiling, proved and measured at all four targets. What it
-  costs is **scoring**, not structure.
-- At a matched alert budget that cost is about 0.31 of relative recall,
-  and score averaging does not recover it.
+- Fragmentation does not hide campaigns — the theorem gives the union
+  **at least** what centralized reaches, and on `val` and `test` the two are
+  measured **equal**, at all four targets and three seeds. What it costs is
+  **scoring**, not structure. On `stress` the union reaches **more**
+  (57 of 76 against 56), which is the direction the theorem permits and the
+  reason equality is stated as a measurement rather than as a consequence.
+- At a matched alert budget, eight separate detectors recover about 0.31 of
+  relative recall less than one pooled model, and score averaging does not
+  recover any of it.
 
 **Does not claim**
 
@@ -530,6 +574,11 @@ here, and it still has no mechanism.
   **in this setting**, where the ceiling was already shared.
 - Any mechanism for the F1-versus-budget asymmetry. One was proposed,
   tested, and dropped.
+- **That the 0.31 is the cost of fragmentation.** Its own control group
+  withdrew that attribution on 2026-12-10: the gap is **larger** where
+  visibility is complete. Training volume and per-institution threshold
+  choice are the live explanations, and this design cannot separate them
+  from each other.
 
 ---
 
@@ -547,7 +596,7 @@ This is the part the project spent the most effort on.
 | **Behaviour-based clone checks** | a session running older code than the result claims |
 | **Hard stops in the pre-flight** | discovering in hour five what could be known in minute one |
 | **A check-name manifest** | coverage falling while the pass count rises |
-| **A cross-check suite** (746 checks, 61 of them this document's) that re-derives every published figure from a committed file | a figure asserted on trust |
+| **A cross-check suite** (815 checks, 64 of them this document's) that re-derives every published figure from a committed file | a figure asserted on trust |
 | **Bug reinstatement** — every new check verified by putting the defect back and confirming it goes red | a check that passes because it tests nothing |
 
 A recurring defect class was identified and logged by name: **an intention
@@ -594,7 +643,7 @@ brought up to date.
 
 | Weakness | Status |
 |---|---|
-| **The topology control group has not been computed** — the contribution statement names it and no reported contrast splits by it | the label is on every committed per-campaign row; the split is a reading of existing artifacts, not a new run |
+| **Training volume is confounded with visibility in the headline contrast** — centralized trains on 9,111,385 rows, each institution on its own view | stage 4.5 established the confound is **live**: its control group withdrew the attribution rather than confirming it. Separating training volume from threshold choice needs a run this project has not done |
 | Institution assignment is volume-balanced but otherwise unrealistic — no geography, no correspondent-banking structure, no real bank behaviour | inherent to the design, and named rather than hidden: `K = 8` is a construction, not a sample |
 | The visibility search is a heuristic, not an optimiser | why every analysis is per achieved target, and why targets are reported rather than assumed met |
 | Only one dataset | `HI-Medium` replication is optional and unstarted |

@@ -708,6 +708,76 @@ the reproduction gate is TWO CAMPAIGNS, not a sub-campaign tolerance
 it says plainly that the thread count cannot be pre-excluded
 it pre-excludes the benign explanation for a failed reproduction
 
+## control_group
+stage 4.5 declares no seed, with its reason
+test: the treatment group's oracle ceiling
+test: the control group's oracle ceiling
+test: the control group is MORE reachable than the treatment
+test: the per-group counts reconcile with the overall ceiling
+stress: the treatment group's oracle ceiling
+stress: the control group's oracle ceiling
+stress: the control group is MORE reachable than the treatment
+stress: the per-group counts reconcile with the overall ceiling
+val: the treatment group's oracle ceiling
+val: the control group's oracle ceiling
+val: the control group is MORE reachable than the treatment
+val: the per-group counts reconcile with the overall ceiling
+test/total_10: the treatment group's raw gap
+test/total_10: treatment cells agreeing with the mean's sign
+test/total_10: the committed treatment row agrees
+test/total_10: the control group's raw gap
+test/total_10: control cells agreeing with the mean's sign
+test/total_10: the committed control row agrees
+test/f1: the treatment group's raw gap
+test/f1: treatment cells agreeing with the mean's sign
+test/f1: the committed treatment row agrees
+test/f1: the control group's raw gap
+test/f1: control cells agreeing with the mean's sign
+test/f1: the committed control row agrees
+test/per_inst_10: the treatment group's raw gap
+test/per_inst_10: treatment cells agreeing with the mean's sign
+test/per_inst_10: the committed treatment row agrees
+test/per_inst_10: the control group's raw gap
+test/per_inst_10: control cells agreeing with the mean's sign
+test/per_inst_10: the committed control row agrees
+stress/total_10: the treatment group's raw gap
+stress/total_10: treatment cells agreeing with the mean's sign
+stress/total_10: the committed treatment row agrees
+stress/total_10: the control group's raw gap
+stress/total_10: control cells agreeing with the mean's sign
+stress/total_10: the committed control row agrees
+test/total_10: the raw difference of differences
+test/total_10: the pre-registered outcome
+test/total_10: and the normalised metric agrees
+test/per_inst_10: the raw difference of differences
+test/per_inst_10: the pre-registered outcome
+test/per_inst_10: and the normalised metric agrees
+test/f1: the raw difference of differences
+test/f1: the pre-registered outcome
+test/f1: and the normalised metric agrees
+stress/total_10: the raw difference of differences
+stress/total_10: the pre-registered outcome
+stress/total_10: and the normalised metric agrees
+stress/per_inst_10: the raw difference of differences
+stress/per_inst_10: the pre-registered outcome
+stress/per_inst_10: and the normalised metric agrees
+stress/f1: the raw difference of differences
+stress/f1: the pre-registered outcome
+stress/f1: and the normalised metric agrees
+val/total_10: the raw difference of differences
+val/total_10: the pre-registered outcome
+val/total_10: and the normalised metric agrees
+OUTCOME (A) IS NOT MET ANYWHERE
+the DiD floor is two campaigns of the CONTROL group
+test/f1: mean finders, fragmentable
+test/f1: mean finders, hub
+test/total_10: mean finders, fragmentable
+test/total_10: mean finders, hub
+the README states (A) is not met
+and that the headline cannot be attributed to visibility
+the README retracts the multiplicity asymmetry
+the proportional reading is marked as not pre-registered
+
 ## project_document
 the document's bank count
 features, both lookbacks
@@ -766,8 +836,9 @@ the stress exception is in the permitted direction
 the document refuses the per-institution LEVEL
 the document says the union is not a bank's number
 no mechanism is claimed for the asymmetry
-the document says the topology split is NOT computed
-and names the four subsets that are reported instead
+the document says the control group WITHDREW the attribution
+and that the gap is larger where visibility is complete
+and refuses the fragmentation reading in its own claims list
 the document defers to the README
 and records which overview it replaces
 

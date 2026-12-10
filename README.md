@@ -2710,7 +2710,7 @@ one in either observed case — which is why the reason is
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README, in the stage 4.1 report and in [`docs/project_overview.md`](docs/project_overview.md)** from its source file and prints PASS/FAIL. **746 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README, in the stage 4.1 report and in [`docs/project_overview.md`](docs/project_overview.md)** from its source file and prints PASS/FAIL. **815 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
 | `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
@@ -3232,8 +3232,12 @@ outcome of the grid-edge policy, not a failure.
 > `docs/reference/` after session C and these numbers are to be re-checked
 > against it then. Every other figure in this README cites a committed file.
 
-**1. The union's ceiling equals the centralized ceiling, exactly. The stage's
-structural argument survives full data.** The union's test oracle recall is
+**1. The union's ceiling equals the centralized ceiling, exactly on `val`
+and `test`. The stage's structural argument survives full data.** (Qualified
+2026-12-07: stage 4.4 measured the two **unequal on `stress`**, where the
+union reaches 57 of 76 against centralized's 56 — *more*, which is the
+direction the theorem permits. See
+[§4.4's §3](#3-the-ceiling-it-is-measured-against-and-why-it-is-both-ceilings-at-once).) The union's test oracle recall is
 **0.8928571** — 50 of 56 campaigns — at target 1.00 in both reported seeds,
 against the centralized L = 48 ceiling of **0.893**. Not close: the same
 number. This is the first confirmation on full data of the claim §5 rests on —
@@ -4234,6 +4238,7 @@ rather than the run.
 | 2026-11-30 | **The OTHER cross-scale borrow from the same dry run HELD, and the 1.08-factor section's “nothing in the repository can quantify it” is retired.** D1 is the first session to record full-data per-cell **wall clocks** beside its own `eval_seconds`, so wall / eval is now measured at full scale: **1.0626-1.0651, aggregate 1.0636**, inside the **1.058-1.074** the sample's four committed pairs give | The two borrows differ in kind, and that is the lesson to carry: a ratio between **two clocks on the same code path** scaled, while a ratio between **two different amounts of work** did not. Every per-cell wall figure derived from `eval_seconds` rests on the one that held | [the 1.08 factor's section](#the-108-factor-is-a-measurement-and-is-now-published-as-a-range); `docs/reference/phase4_chain_sample_wall_calibration.csv` |
 | 2026-11-30 | **The fallback's full-data cost is UNQUANTIFIED, the hours derived from it are retired, and the stop is KEPT.** The sample measured the fallback at 1.49-1.64x a cell; D1 then measured the **fast path** on full data at 1.302-1.528x - *inside that range* - so neither the sample's ratios nor the gap between its two paths transfers, and `D1d2` / `D2d2` no longer quote 1.49-1.64x as a full-data cost | **Ground two is untouched**: a firing is a finding about fragmentation, not a scheduling event, which is the reason the stop exists. What the 2026-11-29 measurement still establishes is what it was taken for - the fallback is **not ~8x**, so the contingency is not three cells a session. The only indication left is the sample's own fast -> fallback multiplier, ~1.45x, which on D1's measured 6.39 h puts six fallback cells near **9.3 h** and leaves **~2.2 h** inside the limit rather than the ~4.5 h recorded on 2026-11-29 - an indication, not a budget, since it is the same kind of borrow that has just failed | §[1a](#1a-confirmed-the-implementation-is-that-order-with-one-conditional); `run_on_kaggle.md` D1d2 / D2d2 |
 | 2026-12-04 | **SESSION F IS WRITTEN and not run: twelve cells, eight of them committed files under `scripts/kaggle/f/`, and `d2`'s slot does a different job.** D2's `d2` asked whether eight specs inside a cell agree on their vocabularies; the centralized arm is `K = 1` - one booster, one spec, nothing to disagree with - so F's `d2` is the **environment gate** instead: xgboost's version against Phase 3's recorded **3.4.1** printed **before anything is fit**, the thread count recorded for the first time in this project, and a **stop** if less than 18,000 MB is available against the matrix's measured 15,907 MB peak | The gate is only worth something before the fit. A version match **excludes** a library change as the cause of a reproduction deviation; a mismatch makes one **attributable**, and Kaggle runs the latest container image so a mismatch is likely rather than alarming - what matters is that it is in the log before the number exists rather than argued about after. Memory is the only thing here that stops, because a session dying inside a 234-second fit leaves no artifact and no traceback. And `evaluate-centralized` returns **0 only** - no exit-3 path for a tau at a grid edge, unlike the other evaluate commands - so `Fg` checks the tau itself rather than reading it off the exit code | `run_on_kaggle.md` §5q; `scripts/kaggle/f/`; `tests/test_session_cells.py` |
+| 2026-12-10 | **THE STAGE 4.5 RESULT: the +0.308 headline's attribution to visibility DOES NOT SURVIVE its own control group.** (A) is not met at any point, on any split, in either metric. On test at `total_10` the gap is **+0.3792** on the control group — campaigns where one institution sees everything by construction — against **+0.2176** on the fragmentable group: a reversal of **0.1616** against a DiD floor of 0.1000, reproduced at `per_inst_10` and shrinking to inside the floor only at `f1`. Raw and ceiling-normalised metrics agree on every slice. **Pre-registered outcome (D), which entails (B)'s consequence** | **What survives is the robust half**: on the control group the panel still falls from 0.9000 to 0.5208 at `total_10` and 0.9500 to 0.7625 at `f1`, 12 of 12 cells, above the floor, on both splits — with visibility at **zero deficit**. That leaves training volume (9,111,385 rows against 1,003-2,526 positives per institution) and per-institution threshold choice, which this design separates from visibility but not from each other. **One pre-registered asymmetry was wrong and is retracted**: a hub campaign does not have “exactly one possible finder” - an institution holding two spokes sees a three-account pure component - and measured finder counts are comparable (1.53 against 1.57 at `f1`), so it cannot explain the reversal away. A proportional-loss description (0.435 against 0.421) is recorded as **not pre-registered, no floor, not a mechanism** | `scripts/control_group.py`; `docs/reference/phase4_control_group.*`; `verify_phase4_crosscheck.py` (section `control_group`) |
 | 2026-12-10 | **PRE-REGISTERED, before the analysis is written: the topology control group, as the instrument that separates *sees less* from *trained on less*.** Stage 4.4's +0.308 compares a model trained on **9,111,385** rows and 7,070 positives against institutions trained on **1,003-2,526** positives each. Equal ceilings rule out structural confounding and say nothing about training volume. The hub control group separates them **by construction**: every edge of a `FAN-IN`, `FAN-OUT` or `GATHER-SCATTER` campaign has the hub as an endpoint, and the frozen rule is *sender's institution **or** receiver's*, so the hub holder sees **100 %** of that campaign at every target while training on one eighth of the data. `G_treatment - G_control` differences out everything that is not visibility | **The damaging outcome is named first**: a gap in both groups at a similar size means +0.308 cannot be attributed to fragmentation, and both the paper's framing and the contribution statement change. Three limits are recorded before any number exists - `G_control` is the *non-visibility* difference and not the volume effect specifically; the panel's 1.25-a-day budget share is **asymmetric across groups** and under-attributes to visibility, so the contrast runs at `total_10`, `per_inst_10` and `f1`; and the control's floor is **2/20 = 0.1000** against the treatment's 2/36, so the DiD is resolved no finer than two campaigns of the smaller group and a null may be a **resolution** null. The metric is **raw** recall: the per-campaign oracle reach is not committed, so no per-group ceiling exists - which costs a difference of differences nothing and is stated rather than worked around | README stage 4.5; `docs/reference/phase4_{isolated,centralized}_outcomes.csv` |
 | 2026-12-07 | **A standalone project document is added at `docs/project_overview.md`, and it SITS BESIDE this README rather than replacing it.** Its 61 figures are re-derived by a new `project_document` cross-check section, which parses each claim **out of the document** and compares it against the artifact it came from - so editing the document without the artifact agreeing fails the suite. Confirming its Phase 3 figures for the first time corrected three: the L = 48 GNN deficit is **0.043**, not 0.044; the median lead time spans **67.2-68.2 h** across the two horizons rather than sitting at 67; and the feature count is **66 at both lookbacks** - the 58-column matrix is the `no_format` ablation with 8 payment-format columns dropped, not L = 24. Two more were tightened: volume balance is **one endpoint-slot in 106,602**, not “within 3%”, and 4.2's per-institution `f1` difference is **+0.040** | **Replacing this README was rejected**: `CLAUDE.md` makes it the authoritative working document, the project's rule keys every change to it, and `tests/test_session_facts.py` parses it - so moving it would break the instruction, the rule and the test at once. The two documents have different readers and different cadences, and what makes two authoritative documents safe is the thing that caught the 2026-11-30 cell-list drift: a mechanism comparing them, not an intention to keep them in step. The document's GNN reading was corrected rather than carried - *+0.007 at L = 24* is true at **20.3 alert clusters a day against 3.8** and inside the seed spread, and at a matched budget the baseline leads at both horizons, which is what the document's own §3 says to read | `docs/project_overview.md`; `scripts/verify_phase4_crosscheck.py` (section `project_document`); the cross-check reporter |
 | 2026-12-07 | **THE STAGE 4.4 RESULT: fragmentation costs recall, and federation does not close the gap.** `centralized - union(isolated)` at `total_10`, test / subset `all`, relative: mean **+0.308**, **12 of 12** cells positive and **12 of 12** clearing the floor, range **+0.22 to +0.42** - exactly the interval pre-registered on 2026-12-01, and 8.6x the floor at the mean. `centralized - union(fedavg)` is **+0.350**, also 12 of 12: the gap to fedavg is **wider** than the gap to isolated, so FEDERATION CLOSES THE GAP is **not** met. FRAGMENTATION IS FREE and CENTRALIZED IS WORSE THAN THE UNION are both excluded at 12 of 12 | The denominators are **measured equal** on this slice (0 of 96 val/test comparisons differ), so it is a pure detection difference. **The f1-versus-budget asymmetry recurs and still has no mechanism**: at `f1` the gaps shrink to **+0.150** and **+0.105** and the order reverses - fedavg closes more of the gap there - which is the same asymmetry 4.2 found and whose threshold-stability explanation was tested and dropped on 2026-12-04. Recorded as a description across two independent contrasts, not as a finding. One model seed against twelve fragmentations, `n_independent_runs = 1`, so all the spread is the union side's | `docs/reference/phase4_centralized.*`; `docs/reference/phase4_compare*`; `scripts/verify_phase4_crosscheck.py` (section `centralized`) |
@@ -5497,9 +5502,9 @@ difference of the same sign **at a realised false-alarm rate no higher than
 cells — under two campaigns, and under or at every across-seed spread 4.1
 measured. **This is an
 expected possible outcome, declared on 2026-11-14 and not retrofitted**: the
-union's ceiling already equals the centralized ceiling exactly, so there is no
-*structural* headroom for coordination to recover, and a null here is a
-result. What makes it interesting rather than empty is 4.1's own measurement
+union's ceiling already equals the centralized ceiling on the splits the
+comparison is read on, so there is no *structural* headroom for coordination
+to recover, and a null here is a result. What makes it interesting rather than empty is 4.1's own measurement
 that a lone institution reaches only **0.306-0.369** of its own ceiling: there
 is plenty of *scoring* headroom, so a null says sharing models does not
 recover it, and only sharing evidence (4.3) might.
@@ -5544,7 +5549,7 @@ twelve**. Raw campaign recall says the same: **−0.0050**. Over **every** split
 and subset, **0 of 132** per-institution cells at that point clear their
 floor. This is the **pre-registered "does not work" outcome, declared
 2026-11-14** with the reason it was declared under: the union's ceiling
-already equals the centralized ceiling exactly, so there was never
+already equals the centralized ceiling on `val` and `test`, so there was never
 *structural* headroom for coordination to recover here — only scoring
 headroom, and sharing models does not reach it.
 
@@ -6567,6 +6572,16 @@ here.
 | `centralized − union(isolated)` | **+0.308** | **12 of 12** | **12 of 12** | +0.22 to +0.42 |
 | `centralized − union(fedavg)` | **+0.350** | **12 of 12** | **12 of 12** | +0.26 to +0.44 |
 
+> **ATTRIBUTION WITHDRAWN 2026-12-10.** The size and sign of this
+> difference stand, and are re-derived by the cross-check. What does **not**
+> stand is reading it as the cost of *fragmentation*:
+> [stage 4.5](#stage-45s-control-group-analysis--pre-registered-2026-12-10-done-2026-12-10)
+> finds the gap **larger** on the campaigns where no institution has a
+> visibility deficit at all — 0.3792 against 0.2176 at this point —
+> so the headline measures the cost of running eight separate detectors, of
+> which visibility is not the identified part. Read §6 of 4.5 before
+> quoting the sentences below.
+
 **FRAGMENTATION COSTS RECALL is met**, and met in the pre-registered
 interval: **+0.22 to +0.42** was declared on 2026-12-01, and the measured
 range is exactly that, 8.6× the floor at the mean. One model over every
@@ -6613,7 +6628,7 @@ separately in [§3](#3-the-ceiling-it-is-measured-against-and-why-it-is-both-cei
 their arms divide by different ceilings, and those rows carry
 `pure_detection_difference = False`.
 
-#### Stage 4.5's control-group analysis — PRE-REGISTERED 2026-12-10, not run
+#### Stage 4.5's control-group analysis — PRE-REGISTERED 2026-12-10, **DONE 2026-12-10**
 
 **Why it exists, and it is not the contribution statement.** Stage 4.4's
 headline is `centralized − union(isolated)` = **+0.308**. Centralized
@@ -6675,15 +6690,44 @@ the design hoped for.
   `val` the control holds **7** campaigns, floor **0.2857**: reported as **not
   resolvable**, never as zero. `stress` has 36 control and 40 treatment
   (floors 0.0556 and 0.0500) and is the robustness read.
-* **The metric is RAW campaign recall, not relative-to-ceiling.** The
-  per-campaign oracle reach is **not committed** — the outcomes files
-  carry the `normal` and `union` *model* tiers only, and
-  `phase4_centralized_ceilings.csv` has no `group` column — so a
-  per-group ceiling cannot be rendered from the artifacts. This costs nothing
-  for a **difference of differences**, which needs no ceiling: both arms are
-  measured over the same campaigns within a group. It does mean **no
-  per-group level may be quoted as a share of reachable**, and the phase's
-  own primary metric is unavailable per group without an oracle-only pass.
+* **The per-group ceiling IS available, at zero compute, and the
+  asymmetry it creates is CONSERVATIVE — amended 2026-12-10 before the
+  analysis ran.** *"A difference of differences needs no ceiling"* is true
+  within a group and false across them: `G_control` and `G_treatment` are raw
+  gaps on two groups whose ceilings are not equal, and the group with more
+  headroom can show a larger raw gap for the same proportional loss. The
+  direction had to be established rather than assumed, and it did not need
+  the oracle-only pass this proposal first budgeted for: Phase 3's
+  `evaluate_scorers.json` carries an **`oracle_breakdown` with an explicit
+  `group` attribute**, at L = 48, for all three splits.
+
+  | Split | treatment ceiling | control ceiling | reconciles to |
+  |---|---:|---:|---|
+  | `val` | 14/19 = **0.7368** | 6/7 = **0.8571** | 20/26 = 0.7692308 ✓ |
+  | **`test`** | 30/36 = **0.8333** | 20/20 = **1.0000** | 50/56 = 0.8928571 ✓ |
+  | `stress` | 26/40 = **0.6500** | 30/36 = **0.8333** | 56/76 = 0.7368421 ✓ |
+
+  Each row reconciles exactly with the committed overall ceiling in
+  `evaluate_scorers.csv`, so this is the same oracle the phase has always
+  been measured against, read per group. **The control group is more
+  oracle-reachable on every split** — every hub campaign is reachable on
+  test, which is what a star of three or more accounts being a component by
+  construction predicts. So `G_control` has **more** room to move, and the
+  DiD is biased **downward**. Known, and conservative.
+
+  These ceilings apply to **both arms** on `val` and `test`: the theorem
+  gives union ⊇ centralized, the measurement gives
+  |union| = |centralized| = 50 on test and equality on val, and a superset of
+  equal cardinality is the same set. On `stress` |union| = 57 against 56, so
+  the sets differ there and the union's per-group ceiling is **not**
+  derivable — `stress` is therefore reported raw only, with that stated.
+
+  The contrast is therefore reported **both ways**: raw, and
+  **ceiling-normalised per group** (each group's gap over its own ceiling),
+  which removes the headroom asymmetry rather than merely bounding its
+  direction. The floor renders in the same units: on test
+  **2/(36 × 0.8333) = 0.0667** for the treatment and
+  **2/(20 × 1.0000) = 0.1000** for the control.
 * **A second instrument exists and is weak.** Per-institution training
   positives vary across the twelve cells (1,003–2,526), and the mean is
   lowest at target **1.00** (1,430 against ~1,650 at the other three). If the
@@ -6691,6 +6735,25 @@ the design hoped for.
   secondary check **with its weakness named**: the variation is small and
   **confounded with the visibility target itself**, which is the one thing it
   is supposed to be independent of.
+
+##### 2b. All three asymmetries run the same way, so (A) is a LOWER BOUND
+
+Recorded **before the number**, so it is a property of the design and not a
+gloss on the result. Three distinct asymmetries between the groups all shrink
+the DiD:
+
+| Asymmetry | Mechanism | Effect on the DiD |
+|---|---|---|
+| **budget share** | at `total_10` each institution gets 1.25 clusters a day against centralized's 10; a hub campaign can only be found by **one** institution, a fragmentable one by several | inflates `G_control` → **shrinks** |
+| **union multiplicity** | a union detects if **any** member does, so a fragmented campaign gets more independent shots than a hub campaign, which has exactly one possible finder | inflates the union on the treatment group → **shrinks** `G_treatment` → **shrinks** |
+| **ceiling headroom** | the control group is more oracle-reachable on every split (test: 1.0000 against 0.8333), so the same proportional loss shows as a larger raw gap | inflates `G_control` → **shrinks** |
+
+**Therefore, if outcome (A) lands, the measured DiD is a LOWER BOUND on the
+visibility effect**, and the true effect is larger by an unquantified amount.
+The converse also holds and is the reason this matters: outcome **(B)** —
+a gap in both groups — cannot be explained away by any of the three,
+because all three push *toward* (B). A (B) result is therefore **harder** to
+dismiss than an (A) result is to believe.
 
 ##### 3. Scope
 
@@ -6754,9 +6817,109 @@ them apart.
   hub alone (19) — so the verdict cannot turn on one campaign;
 * **the two arms' campaign sets within a group differ.** Both must be over
   the same campaigns, or the DiD is a difference between populations;
+* **the two groups' ceilings differ so far that the raw DiD is
+  uninterpretable.** Added at the user's instruction and then made
+  *evaluable* by the amendment above, which is the only reason it is a stop
+  rather than a hope: a condition that cannot be measured is not a stop. The
+  ceilings **do** differ — 1.0000 against 0.8333 on test — so the
+  raw DiD is read **beside** the ceiling-normalised one, and a verdict that
+  holds in one and not the other is reported as **(C) NOT RESOLVABLE**
+  rather than resolved in favour of whichever is convenient;
+* **the per-group ceilings do not reconcile with the committed overall
+  ceiling.** 30 + 19 + 1 = 50 of 56 on test, and the same on the other two
+  splits. A mismatch would mean the breakdown is not the oracle the phase is
+  measured against;
 * **any per-group figure is quoted before the cross-check covers it.** A
   `control_group` section is added first, as `centralized` and `comparison`
   were.
+
+##### 6. THE RESULT — the headline's attribution does not survive
+
+**(A) is not met at any point, on any split, in either metric.** The
+pre-registered classification, applied by
+[`scripts/control_group.py`](backend/scripts/control_group.py) under the
+2026-12-10 rules and re-derived independently by the cross-check's
+`control_group` section:
+
+| Split | `total_10` (primary) | `per_inst_10` | `f1` |
+|---|---|---|---|
+| **test** | **(D) REVERSED** | **(D) REVERSED** | **(B) NOT SPECIFIC** |
+| `stress` | (D) REVERSED | (D) REVERSED | (B) NOT SPECIFIC |
+| `val` | (C) not resolvable | (C) not resolvable | (C) not resolvable |
+
+The raw and the ceiling-normalised metrics **agree on every slice**, so the
+mis-specification stop that would have forced (C) — a verdict holding in
+one metric and not the other — does not fire.
+
+**The numbers, test split, twelve cells, raw campaign recall:**
+
+| Point | | centralized | union | gap | floor | cells of one sign |
+|---|---|---:|---:|---:|---:|---|
+| `total_10` | treatment (36 campaigns) | 0.5000 | 0.2824 | **+0.2176** | 0.0556 | 12 of 12 |
+| | control (20) | 0.9000 | 0.5208 | **+0.3792** | 0.1000 | 12 of 12 |
+| | | | | **DiD −0.1616** | 0.1000 | |
+| `per_inst_10` | treatment | 0.5000 | 0.4375 | +0.0625 | 0.0556 | 10 of 12 |
+| | control | 0.9000 | 0.7125 | +0.1875 | 0.1000 | 12 of 12 |
+| | | | | **DiD −0.1250** | 0.1000 | |
+| `f1` | treatment | 0.5556 | 0.4514 | +0.1042 | 0.0556 | 10 of 12 |
+| | control | 0.9500 | 0.7625 | +0.1875 | 0.1000 | 12 of 12 |
+| | | | | DiD −0.0833 | 0.1000 | |
+
+**What this says, and it is the pre-registered consequence of (B) and (D):
+the +0.308 headline cannot be attributed to visibility.** The gap between the
+centralized model and the pooled panel is **larger on exactly the campaigns
+where no institution has a visibility deficit at all** — 0.3792 against
+0.2176 at the primary point, a reversal of 0.1616 against a floor of 0.1000.
+Fragmentation is not the mechanism the headline measures.
+
+**What IS established, and it is the robust half.** On the control group,
+where one institution sees the whole campaign by construction, the panel
+still fails to match the centralized model: **0.9000 → 0.5208** at
+`total_10` and **0.9500 → 0.7625** at `f1`, **12 of 12 cells**, above the
+floor in every case, on both splits. With visibility held at zero deficit,
+what is left is **training volume** — 9,111,385 rows and 7,070 positives
+against 1,003–2,526 positives per institution — and **each
+institution choosing its own threshold on its own validation curve**. The
+design cannot separate those two from each other. It can and does separate
+both from visibility.
+
+**One asymmetry the pre-registration asserted is NOT in the data, and it was
+measured rather than assumed.** §2b claimed a fragmented campaign gets
+more independent shots in a union than a hub campaign, "which has exactly one
+possible finder". It does not: an institution holding **two spokes** sees two
+edges that share the hub account, and that is a three-account pure component.
+Measured on test, the mean number of distinct institutions detecting the same
+campaign is **1.53 fragmentable against 1.57 hub** at `f1` and **1.25 against
+1.13** at `total_10` — comparable, and at `f1` slightly favouring the
+control. So **the pre-registration's second asymmetry is **not in the data**
+and cannot be used to explain the reversal away.** The other two stand: the
+budget share and the ceiling headroom both inflate `G_control`, and both were
+recorded before the number.
+
+**A description the rows support, which is NOT pre-registered and carries NO
+floor.** Expressed as the share of what the centralized model achieves that
+the panel fails to retain — `1 − union / centralized` — the two
+groups are nearly identical at the two points where no per-institution budget
+is imposed: **0.435 treatment against 0.421 control** at `total_10` on test,
+and **0.187 against 0.197** at `f1`. On stress, 0.483 against 0.525 and 0.360
+against 0.337. It **fails** at `per_inst_10`, where the treatment group
+retains more (0.125 against 0.208) — the one point at which each
+institution gets a full 10 clusters a day and the panel may spend up to 80
+against centralized's 10. Reported as a **description formed after seeing the
+rows**, in the same posture as 4.2's threshold-stability reading, which was
+tested and dropped: it is **not pre-registered**, carries **no floor**, and
+is not a mechanism. What it suggests is that the cost scales with what there
+is to lose rather than with how much any institution can see — and that
+is a hypothesis for a later stage to pre-register, not a finding.
+
+**What the project can now say about fragmentation.** That eight separate
+detectors recover far less than one pooled model, at every operating point,
+in every cell — and that **the reason is not that they see less**. The
+visibility-specific increment is negative where the budget asymmetry is
+largest and inside its floor where there is no budget at all. Stage 4.5 does
+not find that fragmentation is free; it finds that **this comparison cannot
+attribute the cost to fragmentation**, and that the training-volume confound
+an examiner would raise is the live explanation rather than a disposed-of one.
 
 ### The Phase 4 dry run on the 1% sample — done 2026-11-15
 
@@ -6776,7 +6939,7 @@ and `phase4_compare_sample{,_headline}.csv`.
 | Check | Result |
 |---|---|
 | every per-institution condition shares every oracle ceiling | **max disagreement 0.0**, over 256 ceiling cells per condition |
-| the union's ceiling equals the centralized ceiling | **difference 0.0**, over 32 comparisons |
+| the union's ceiling equals the centralized ceiling | **difference 0.0**, over 32 comparisons — 4 targets x 1 seed x (`val`, `test`) x 4 subsets, so the sample never tested `stress`, which is where the full run found the exception |
 
 The first is the measurable form of [the 4.3
 result](#result-boundary-account-evidence-cannot-raise-an-institutions-ceiling):
@@ -9205,6 +9368,47 @@ Tagged points in the repository, newest first. Check one out with
 
 ## Changelog
 
+- **2026-12-10 (stage 4.5 done: the control group, and what it does to the
+  headline)** — the analysis pre-registered the same morning was run
+  against committed artifacts only, and **outcome (A) is not met at any
+  point, on any split, in either metric**.
+
+  **The +0.308 headline cannot be attributed to visibility.** On test at
+  `total_10` the centralized-minus-union gap is **+0.3792** on the control
+  group — hub campaigns, where the institution holding the hub sees
+  100 % of the campaign by construction — against **+0.2176** on the
+  fragmentable group. The difference of differences is **−0.1616**
+  against a floor of 0.1000: pre-registered outcome **(D) REVERSED**, which
+  carries (B)'s consequence. It reproduces at `per_inst_10` and falls inside
+  the floor only at `f1`, and the ceiling-normalised metric agrees on every
+  slice.
+
+  **The robust half stands.** With visibility held at zero deficit the panel
+  still falls from **0.9000 to 0.5208** at `total_10` and **0.9500 to
+  0.7625** at `f1`, 12 of 12 cells, above the floor, on both splits. What is
+  left is training volume and per-institution threshold choice — which
+  this design separates from visibility but not from each other. So stage
+  4.5 does not find fragmentation free; it finds that **this comparison
+  cannot attribute the cost to it**, and that the training-volume confound is
+  live rather than disposed of.
+
+  **Two corrections to the pre-registration, both made before the number and
+  one after.** Before: the per-group oracle ceiling turned out to need **zero
+  compute** — Phase 3's `evaluate_scorers.json` carries an
+  `oracle_breakdown` with a `group` attribute, reconciling exactly with the
+  committed overall ceiling on all three splits — so the headroom
+  asymmetry's direction is **known and conservative** rather than unknown,
+  and the DiD is reported ceiling-normalised as well as raw. After: the
+  second asymmetry is **retracted**. A hub campaign does not have "exactly
+  one possible finder"; an institution holding two spokes sees two edges
+  sharing the hub, which is a three-account pure component. Measured finder
+  counts are comparable between groups, so that asymmetry cannot be invoked.
+
+  Stage 4.4's result section now carries an **attribution-withdrawn** notice
+  pointing at 4.5. The equality claims qualified on 2026-12-07 are followed
+  through in the project document's §8 as well. The cross-check gained a
+  `control_group` section and stands at **815 passed, 0 failed**.
+
 - **2026-12-10 (stage 4.5 pre-registered: the control group, and the
   confound it is there to answer)** — not run, nothing computed. Stage
   4.4's **+0.308** compares a model trained on **9,111,385** rows against
@@ -9257,7 +9461,7 @@ Tagged points in the repository, newest first. Check one out with
   **The drift between them is prevented by a mechanism, not by care.** A new
   `project_document` cross-check section parses **61** claims out of the
   document and compares each against the artifact it came from; the suite is
-  now **746 passed, 0 failed, 0 skipped**. Confirming the document's Phase 3
+  now **815 passed, 0 failed, 0 skipped**. Confirming the document's Phase 3
   figures corrected three of them: the L = 48 GNN deficit is **0.043** and
   not 0.044, the median lead time spans **67.2–68.2 h** rather than
   sitting at 67, and the feature count is **66 at both lookbacks** — the

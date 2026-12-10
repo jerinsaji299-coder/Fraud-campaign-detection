@@ -1,0 +1,505 @@
+{
+  "stage": "4.5",
+  "pre_registered": "2026-12-10",
+  "amended": "2026-12-10 (per-group ceilings; three conservative biases)",
+  "inputs": [
+    "docs/reference/phase4_centralized_outcomes.csv",
+    "docs/reference/phase4_isolated_outcomes.csv",
+    "docs/reference/evaluate_scorers.json (oracle_breakdown)",
+    "docs/reference/evaluate_scorers.csv"
+  ],
+  "seed": null,
+  "seed_note": "no stochastic step: every figure is a count or a mean of counts over committed per-campaign rows",
+  "floor_campaigns": 2,
+  "groups": {
+    "treatment": [
+      "fragmentable"
+    ],
+    "control": [
+      "hub",
+      "unfragmentable"
+    ],
+    "control_hub_only": [
+      "hub"
+    ]
+  },
+  "ceilings": {
+    "test/treatment": {
+      "n_campaigns": 36.0,
+      "n_reachable": 30.0,
+      "ceiling": 0.8333333333333334
+    },
+    "test/control": {
+      "n_campaigns": 20.0,
+      "n_reachable": 20.0,
+      "ceiling": 1.0
+    },
+    "test/control_hub_only": {
+      "n_campaigns": 19.0,
+      "n_reachable": 19.0,
+      "ceiling": 1.0
+    },
+    "stress/treatment": {
+      "n_campaigns": 40.0,
+      "n_reachable": 26.0,
+      "ceiling": 0.65
+    },
+    "stress/control": {
+      "n_campaigns": 36.0,
+      "n_reachable": 30.0,
+      "ceiling": 0.8333333333333334
+    },
+    "stress/control_hub_only": {
+      "n_campaigns": 35.0,
+      "n_reachable": 29.0,
+      "ceiling": 0.8285714285714286
+    },
+    "val/treatment": {
+      "n_campaigns": 19.0,
+      "n_reachable": 14.0,
+      "ceiling": 0.7368421052631579
+    },
+    "val/control": {
+      "n_campaigns": 7.0,
+      "n_reachable": 6.0,
+      "ceiling": 0.8571428571428571
+    },
+    "val/control_hub_only": {
+      "n_campaigns": 7.0,
+      "n_reachable": 6.0,
+      "ceiling": 0.8571428571428571
+    }
+  },
+  "ceiling_reconciliation": {
+    "test": {
+      "per_group": [
+        50.0,
+        56.0
+      ],
+      "committed": [
+        50.0,
+        56.0
+      ]
+    },
+    "stress": {
+      "per_group": [
+        56.0,
+        76.0
+      ],
+      "committed": [
+        56.0,
+        76.0
+      ]
+    },
+    "val": {
+      "per_group": [
+        20.0,
+        26.0
+      ],
+      "committed": [
+        20.0,
+        26.0
+      ]
+    }
+  },
+  "verdicts": [
+    {
+      "eval_split": "stress",
+      "operating_point": "f1",
+      "metric": "raw",
+      "gap_treatment": 0.1708333333333333,
+      "gap_control": 0.18750000000000003,
+      "did": -0.01666666666666672,
+      "did_floor": 0.05555555555555555,
+      "floor_treatment": 0.05,
+      "floor_control": 0.05555555555555555,
+      "did_clears_floor": false,
+      "outcome": "B_NOT_SPECIFIC_TO_VISIBILITY"
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "f1",
+      "metric": "normalised",
+      "gap_treatment": 0.2628205128205127,
+      "gap_control": 0.22499999999999998,
+      "did": 0.03782051282051274,
+      "did_floor": 0.06666666666666667,
+      "floor_treatment": 0.07692307692307693,
+      "floor_control": 0.06666666666666667,
+      "did_clears_floor": false,
+      "outcome": "B_NOT_SPECIFIC_TO_VISIBILITY"
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "per_inst_10",
+      "metric": "raw",
+      "gap_treatment": 0.07916666666666666,
+      "gap_control": 0.2083333333333334,
+      "did": -0.12916666666666674,
+      "did_floor": 0.05555555555555555,
+      "floor_treatment": 0.05,
+      "floor_control": 0.05555555555555555,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "per_inst_10",
+      "metric": "normalised",
+      "gap_treatment": 0.12179487179487179,
+      "gap_control": 0.25000000000000006,
+      "did": -0.12820512820512825,
+      "did_floor": 0.06666666666666667,
+      "floor_treatment": 0.07692307692307693,
+      "floor_control": 0.06666666666666667,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "total_10",
+      "metric": "raw",
+      "gap_treatment": 0.18125,
+      "gap_control": 0.2916666666666667,
+      "did": -0.11041666666666669,
+      "did_floor": 0.05555555555555555,
+      "floor_treatment": 0.05,
+      "floor_control": 0.05555555555555555,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "total_10",
+      "metric": "normalised",
+      "gap_treatment": 0.2788461538461538,
+      "gap_control": 0.35000000000000003,
+      "did": -0.07115384615384623,
+      "did_floor": 0.06666666666666667,
+      "floor_treatment": 0.07692307692307693,
+      "floor_control": 0.06666666666666667,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "f1",
+      "metric": "raw",
+      "gap_treatment": 0.10416666666666669,
+      "gap_control": 0.18749999999999992,
+      "did": -0.08333333333333323,
+      "did_floor": 0.1,
+      "floor_treatment": 0.05555555555555555,
+      "floor_control": 0.1,
+      "did_clears_floor": false,
+      "outcome": "B_NOT_SPECIFIC_TO_VISIBILITY"
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "f1",
+      "metric": "normalised",
+      "gap_treatment": 0.12500000000000003,
+      "gap_control": 0.18749999999999992,
+      "did": -0.06249999999999989,
+      "did_floor": 0.1,
+      "floor_treatment": 0.06666666666666667,
+      "floor_control": 0.1,
+      "did_clears_floor": false,
+      "outcome": "B_NOT_SPECIFIC_TO_VISIBILITY"
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "per_inst_10",
+      "metric": "raw",
+      "gap_treatment": 0.0625,
+      "gap_control": 0.18750000000000003,
+      "did": -0.12500000000000003,
+      "did_floor": 0.1,
+      "floor_treatment": 0.05555555555555555,
+      "floor_control": 0.1,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "per_inst_10",
+      "metric": "normalised",
+      "gap_treatment": 0.075,
+      "gap_control": 0.18750000000000003,
+      "did": -0.11250000000000003,
+      "did_floor": 0.1,
+      "floor_treatment": 0.06666666666666667,
+      "floor_control": 0.1,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "total_10",
+      "metric": "raw",
+      "gap_treatment": 0.21759259259259256,
+      "gap_control": 0.37916666666666665,
+      "did": -0.1615740740740741,
+      "did_floor": 0.1,
+      "floor_treatment": 0.05555555555555555,
+      "floor_control": 0.1,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "total_10",
+      "metric": "normalised",
+      "gap_treatment": 0.2611111111111111,
+      "gap_control": 0.37916666666666665,
+      "did": -0.11805555555555552,
+      "did_floor": 0.1,
+      "floor_treatment": 0.06666666666666667,
+      "floor_control": 0.1,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "f1",
+      "metric": "raw",
+      "gap_treatment": 0.13596491228070182,
+      "gap_control": 0.047619047619047616,
+      "did": 0.0883458646616542,
+      "did_floor": 0.2857142857142857,
+      "floor_treatment": 0.10526315789473684,
+      "floor_control": 0.2857142857142857,
+      "did_clears_floor": false,
+      "outcome": "C_NOT_RESOLVABLE"
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "f1",
+      "metric": "normalised",
+      "gap_treatment": 0.18452380952380962,
+      "gap_control": 0.05555555555555555,
+      "did": 0.12896825396825407,
+      "did_floor": 0.3333333333333333,
+      "floor_treatment": 0.14285714285714285,
+      "floor_control": 0.3333333333333333,
+      "did_clears_floor": false,
+      "outcome": "C_NOT_RESOLVABLE"
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "per_inst_10",
+      "metric": "raw",
+      "gap_treatment": -0.013157894736842105,
+      "gap_control": 0.10714285714285711,
+      "did": -0.12030075187969921,
+      "did_floor": 0.2857142857142857,
+      "floor_treatment": 0.10526315789473684,
+      "floor_control": 0.2857142857142857,
+      "did_clears_floor": false,
+      "outcome": "C_NOT_RESOLVABLE"
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "per_inst_10",
+      "metric": "normalised",
+      "gap_treatment": -0.017857142857142856,
+      "gap_control": 0.125,
+      "did": -0.14285714285714285,
+      "did_floor": 0.3333333333333333,
+      "floor_treatment": 0.14285714285714285,
+      "floor_control": 0.3333333333333333,
+      "did_clears_floor": false,
+      "outcome": "C_NOT_RESOLVABLE"
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "total_10",
+      "metric": "raw",
+      "gap_treatment": 0.10964912280701754,
+      "gap_control": 0.20238095238095236,
+      "did": -0.09273182957393482,
+      "did_floor": 0.2857142857142857,
+      "floor_treatment": 0.10526315789473684,
+      "floor_control": 0.2857142857142857,
+      "did_clears_floor": false,
+      "outcome": "C_NOT_RESOLVABLE"
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "total_10",
+      "metric": "normalised",
+      "gap_treatment": 0.14880952380952378,
+      "gap_control": 0.23611111111111108,
+      "did": -0.0873015873015873,
+      "did_floor": 0.3333333333333333,
+      "floor_treatment": 0.14285714285714285,
+      "floor_control": 0.3333333333333333,
+      "did_clears_floor": false,
+      "outcome": "C_NOT_RESOLVABLE"
+    }
+  ],
+  "multiplicity": [
+    {
+      "eval_split": "test",
+      "operating_point": "total_10",
+      "group": "fragmentable",
+      "detected_campaign_cells": 122,
+      "max_finders": 4,
+      "mean_finders": 1.2540983606557377,
+      "cells_with_more_than_one_finder": 22
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "total_10",
+      "group": "hub",
+      "detected_campaign_cells": 115,
+      "max_finders": 3,
+      "mean_finders": 1.1304347826086956,
+      "cells_with_more_than_one_finder": 12
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "per_inst_10",
+      "group": "fragmentable",
+      "detected_campaign_cells": 189,
+      "max_finders": 6,
+      "mean_finders": 1.4814814814814814,
+      "cells_with_more_than_one_finder": 55
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "per_inst_10",
+      "group": "hub",
+      "detected_campaign_cells": 159,
+      "max_finders": 4,
+      "mean_finders": 1.6352201257861636,
+      "cells_with_more_than_one_finder": 71
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "f1",
+      "group": "fragmentable",
+      "detected_campaign_cells": 195,
+      "max_finders": 6,
+      "mean_finders": 1.528205128205128,
+      "cells_with_more_than_one_finder": 62
+    },
+    {
+      "eval_split": "test",
+      "operating_point": "f1",
+      "group": "hub",
+      "detected_campaign_cells": 171,
+      "max_finders": 4,
+      "mean_finders": 1.5730994152046784,
+      "cells_with_more_than_one_finder": 72
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "total_10",
+      "group": "fragmentable",
+      "detected_campaign_cells": 93,
+      "max_finders": 2,
+      "mean_finders": 1.086021505376344,
+      "cells_with_more_than_one_finder": 8
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "total_10",
+      "group": "hub",
+      "detected_campaign_cells": 106,
+      "max_finders": 3,
+      "mean_finders": 1.179245283018868,
+      "cells_with_more_than_one_finder": 16
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "per_inst_10",
+      "group": "fragmentable",
+      "detected_campaign_cells": 142,
+      "max_finders": 4,
+      "mean_finders": 1.3591549295774648,
+      "cells_with_more_than_one_finder": 40
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "per_inst_10",
+      "group": "hub",
+      "detected_campaign_cells": 138,
+      "max_finders": 3,
+      "mean_finders": 1.4927536231884058,
+      "cells_with_more_than_one_finder": 47
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "f1",
+      "group": "fragmentable",
+      "detected_campaign_cells": 146,
+      "max_finders": 4,
+      "mean_finders": 1.4383561643835616,
+      "cells_with_more_than_one_finder": 48
+    },
+    {
+      "eval_split": "stress",
+      "operating_point": "f1",
+      "group": "hub",
+      "detected_campaign_cells": 148,
+      "max_finders": 4,
+      "mean_finders": 1.4391891891891893,
+      "cells_with_more_than_one_finder": 48
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "total_10",
+      "group": "fragmentable",
+      "detected_campaign_cells": 59,
+      "max_finders": 4,
+      "mean_finders": 1.5932203389830508,
+      "cells_with_more_than_one_finder": 26
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "total_10",
+      "group": "hub",
+      "detected_campaign_cells": 19,
+      "max_finders": 4,
+      "mean_finders": 2.1578947368421053,
+      "cells_with_more_than_one_finder": 12
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "per_inst_10",
+      "group": "fragmentable",
+      "detected_campaign_cells": 87,
+      "max_finders": 6,
+      "mean_finders": 1.6551724137931034,
+      "cells_with_more_than_one_finder": 34
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "per_inst_10",
+      "group": "hub",
+      "detected_campaign_cells": 27,
+      "max_finders": 4,
+      "mean_finders": 2.074074074074074,
+      "cells_with_more_than_one_finder": 15
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "f1",
+      "group": "fragmentable",
+      "detected_campaign_cells": 101,
+      "max_finders": 6,
+      "mean_finders": 1.7326732673267327,
+      "cells_with_more_than_one_finder": 41
+    },
+    {
+      "eval_split": "val",
+      "operating_point": "f1",
+      "group": "hub",
+      "detected_campaign_cells": 32,
+      "max_finders": 4,
+      "mean_finders": 2.1875,
+      "cells_with_more_than_one_finder": 24
+    }
+  ]
+}

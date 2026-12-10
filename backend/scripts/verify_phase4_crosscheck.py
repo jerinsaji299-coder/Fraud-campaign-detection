@@ -1415,6 +1415,231 @@ def session_d1(checker: Checker) -> None:
 
 
 
+def control_group(checker: Checker) -> None:
+    """Stage 4.5, the topology control group: every figure, re-derived.
+
+    The analysis itself is `backend/scripts/control_group.py`, which reads
+    committed per-campaign outcomes and writes
+    `phase4_control_group.{csv,json}`. This section re-derives its figures
+    from the SAME source rows independently of that script, so a bug in it
+    shows up here rather than being carried into the write-up.
+
+    The verdict is the pre-registered one and nothing else: (A) is not met at
+    any point on any split in either metric.
+    """
+    report_path = REFERENCE / "phase4_control_group.json"
+    if not report_path.exists():
+        checker.skip("stage 4.5", "all",
+                     "docs/reference/phase4_control_group.json",
+                     "file missing")
+        return
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    rows = pd.read_csv(REFERENCE / "phase4_control_group.csv")
+    source = "docs/reference/phase4_control_group.json"
+    rsrc = "docs/reference/phase4_control_group.csv"
+
+    # --- the analysis takes no seed, and says why ----------------------
+    checker.check(
+        "stage 4.5 declares no seed, with its reason", True,
+        report["seed"] is None and "no stochastic step" in report["seed_note"],
+        source,
+        "every random step in this project takes an explicit seed; this one "
+        "has none because it has no random step, which is stated rather than "
+        "left as an absence")
+
+    # --- THE PER-GROUP CEILING, re-derived from Phase 3's breakdown ----
+    breakdown = pd.DataFrame(json.loads(
+        (REFERENCE / "evaluate_scorers.json").read_text(encoding="utf-8")
+    )["oracle_breakdown"])
+    g = breakdown[(breakdown.lookback_h == 48)
+                  & (breakdown.attribute == "group")]
+    overall = pd.read_csv(REFERENCE / "evaluate_scorers.csv")
+    osrc = "docs/reference/evaluate_scorers.json (oracle_breakdown)"
+    for split, treat, ctrl in (("test", 30 / 36, 20 / 20),
+                               ("stress", 26 / 40, 30 / 36),
+                               ("val", 14 / 19, 6 / 7)):
+        table = g[g.split == split].set_index("value")
+        checker.check(
+            f"{split}: the treatment group's oracle ceiling", treat,
+            float(table.n_detected["fragmentable"]
+                  / table.n_campaigns["fragmentable"]), osrc,
+            "the oracle's reach among `fragmentable` campaigns at L=48 - "
+            "available at zero compute, which is why the DiD is reported "
+            "ceiling-normalised as well as raw")
+        # `unfragmentable` has no campaigns on val, so .get - the first
+        # version indexed it directly and the section raised on val.
+        n = float(sum(table.n_campaigns.get(m, 0)
+                      for m in ("hub", "unfragmentable")))
+        d = float(sum(table.n_detected.get(m, 0)
+                      for m in ("hub", "unfragmentable")))
+        checker.check(
+            f"{split}: the control group's oracle ceiling", ctrl, d / n, osrc,
+            "hub + unfragmentable, the frozen control group")
+        checker.check(
+            f"{split}: the control group is MORE reachable than the treatment",
+            True, d / n > float(table.n_detected["fragmentable"]
+                                / table.n_campaigns["fragmentable"]), osrc,
+            "so the control has more headroom for a raw gap and the DiD is "
+            "biased DOWNWARD - the direction recorded before the analysis ran")
+        # the reconciliation that makes this the phase's own oracle
+        committed = overall[(overall.scorer == "oracle")
+                            & (overall.lookback_h == 48)
+                            & (overall.split == split)
+                            & (overall.test_subset == "all")]
+        total_d = float(sum(table.n_detected.get(m, 0) for m in
+                            ("fragmentable", "hub", "unfragmentable")))
+        checker.check(
+            f"{split}: the per-group counts reconcile with the overall ceiling",
+            float(committed.n_detected.iloc[0]), total_d,
+            "docs/reference/evaluate_scorers.csv",
+            "a mismatch would mean the breakdown is not the oracle every "
+            "other figure in the phase is measured against")
+
+    # --- THE GAPS, re-derived from the per-campaign rows ---------------
+    cols = ["visibility_target", "seed", "operating_point", "eval_split",
+            "campaign_id", "group", "detected"]
+    cen = pd.read_csv(REFERENCE / "phase4_centralized_outcomes.csv",
+                      usecols=cols)
+    iso = pd.read_csv(REFERENCE / "phase4_isolated_outcomes.csv",
+                      low_memory=False, usecols=cols + ["tier"])
+    union = iso[iso.tier == "union"]
+    MEMBERS = {"treatment": ("fragmentable",),
+               "control": ("hub", "unfragmentable")}
+    CELL = ["visibility_target", "seed", "operating_point", "eval_split"]
+    osrc2 = ("docs/reference/phase4_{centralized,isolated}_outcomes.csv, "
+             "per campaign")
+
+    def gap(split, point, label):
+        out = []
+        for frame in (cen, union):
+            k = frame[(frame.eval_split == split)
+                      & (frame.operating_point == point)
+                      & (frame.group.isin(MEMBERS[label]))]
+            out.append(k.groupby(CELL).detected.mean())
+        paired = pd.concat(out, axis=1, join="inner")
+        return paired.iloc[:, 0] - paired.iloc[:, 1]
+
+    #: Cells agreeing with the mean's sign, of twelve, as measured.
+    SIGN_COUNTS = {
+        ("test", "total_10", "treatment"): 12,
+        ("test", "total_10", "control"): 12,
+        ("test", "f1", "treatment"): 10,
+        ("test", "f1", "control"): 12,
+        ("test", "per_inst_10", "treatment"): 10,
+        ("test", "per_inst_10", "control"): 12,
+        ("stress", "total_10", "treatment"): 12,
+        ("stress", "total_10", "control"): 12,
+    }
+    for split, point, label, claimed in (
+        ("test", "total_10", "treatment", 0.2176),
+        ("test", "total_10", "control", 0.3792),
+        ("test", "f1", "treatment", 0.1042),
+        ("test", "f1", "control", 0.1875),
+        ("test", "per_inst_10", "treatment", 0.0625),
+        ("test", "per_inst_10", "control", 0.1875),
+        ("stress", "total_10", "treatment", 0.1812),
+        ("stress", "total_10", "control", 0.2917),
+    ):
+        series = gap(split, point, label)
+        checker.check(
+            f"{split}/{point}: the {label} group's raw gap", claimed,
+            float(series.mean()), osrc2,
+            "centralized minus union(isolated), mean over the twelve cells, "
+            "on that group's campaigns only", tol=1e-3)
+        # Pinned as MEASURED, not as 12: the control group is unanimous
+        # everywhere and the treatment group is NOT at f1 or per_inst_10,
+        # which is itself part of the result.
+        agreeing = (int((series > 0).sum()) if series.mean() > 0
+                    else int((series < 0).sum()))
+        checker.check(
+            f"{split}/{point}: {label} cells agreeing with the mean's sign",
+            SIGN_COUNTS[(split, point, label)], agreeing, osrc2,
+            "of twelve. The control group is 12 of 12 at every point; the "
+            "treatment group is 10 of 12 at f1 and per_inst_10, which is the "
+            "weaker arm of the two and worth not rounding up")
+        row = rows[(rows.eval_split == split)
+                   & (rows.operating_point == point)
+                   & (rows.group == label)]
+        checker.check(
+            f"{split}/{point}: the committed {label} row agrees", claimed,
+            float(row.gap_raw.iloc[0]), rsrc,
+            "the script's own output against this independent re-derivation",
+            tol=1e-3)
+
+    # --- THE VERDICT ---------------------------------------------------
+    verdicts = {(v["eval_split"], v["operating_point"], v["metric"]):
+                v for v in report["verdicts"]}
+    for split, point, raw_did, outcome in (
+        ("test", "total_10", -0.1616, "D_REVERSED"),
+        ("test", "per_inst_10", -0.1250, "D_REVERSED"),
+        ("test", "f1", -0.0833, "B_NOT_SPECIFIC_TO_VISIBILITY"),
+        ("stress", "total_10", -0.1104, "D_REVERSED"),
+        ("stress", "per_inst_10", -0.1292, "D_REVERSED"),
+        ("stress", "f1", -0.0167, "B_NOT_SPECIFIC_TO_VISIBILITY"),
+        ("val", "total_10", -0.0927, "C_NOT_RESOLVABLE"),
+    ):
+        v = verdicts[(split, point, "raw")]
+        checker.check(
+            f"{split}/{point}: the raw difference of differences", raw_did,
+            float(v["did"]), source,
+            "treatment gap minus control gap; negative means the gap is "
+            "LARGER where visibility is complete", tol=1e-3)
+        checker.check(
+            f"{split}/{point}: the pre-registered outcome", outcome,
+            v["outcome"], source,
+            "classified by the 2026-12-10 rules, not after the fact")
+        checker.check(
+            f"{split}/{point}: and the normalised metric agrees", outcome,
+            verdicts[(split, point, "normalised")]["outcome"], source,
+            "the ceiling normalisation does not rescue (A); a verdict holding "
+            "in one metric and not the other would be (C) by the stop")
+    checker.check(
+        "OUTCOME (A) IS NOT MET ANYWHERE", 0,
+        sum(1 for v in report["verdicts"] if v["outcome"].startswith("A_")),
+        source,
+        "no split, no operating point, neither metric. The +0.308 headline "
+        "therefore cannot be attributed to visibility, which is the "
+        "consequence pre-registered for (B) and (D) on 2026-12-10")
+    checker.check(
+        "the DiD floor is two campaigns of the CONTROL group", 0.1,
+        float(verdicts[("test", "total_10", "raw")]["did_floor"]), source,
+        "2/20 on test: a difference of differences is resolved no finer than "
+        "its coarsest term, which is the smaller group")
+
+    # --- the asymmetry the pre-registration got WRONG ------------------
+    mult = {(m["eval_split"], m["operating_point"], m["group"]): m
+            for m in report["multiplicity"]}
+    for point, frag, hub in (("f1", 1.53, 1.57), ("total_10", 1.25, 1.13)):
+        checker.check(
+            f"test/{point}: mean finders, fragmentable", frag,
+            mult[("test", point, "fragmentable")]["mean_finders"], source,
+            "distinct institutions detecting the same campaign", tol=5e-3)
+        checker.check(
+            f"test/{point}: mean finders, hub", hub,
+            mult[("test", point, "hub")]["mean_finders"], source,
+            "the pre-registration asserted a hub campaign has 'exactly one "
+            "possible finder'. It does not: an institution holding two spokes "
+            "sees two edges sharing the hub, which is a three-account pure "
+            "component. The claimed multiplicity asymmetry is NOT in the "
+            "data, and so cannot explain the reversal away", tol=5e-3)
+
+    # --- the sentences the write-up must keep --------------------------
+    for name, needle in (
+        ("the README states (A) is not met",
+         "**(A) is not met at any point, on any split, in either metric.**"),
+        ("and that the headline cannot be attributed to visibility",
+         "cannot be attributed to visibility"),
+        ("the README retracts the multiplicity asymmetry",
+         "the pre-registration's second asymmetry is **not in the data**"),
+        ("the proportional reading is marked as not pre-registered",
+         "**not pre-registered**, carries **no floor**"),
+    ):
+        checker.text(name, needle,
+                     "README.md stage 4.5's result",
+                     "a claim the write-up must keep; pinned so a later edit "
+                     "cannot soften the result it reports")
+
+
 def project_document(checker: Checker) -> None:
     """Every figure `docs/project_overview.md` quotes, re-derived.
 
@@ -1762,12 +1987,14 @@ def project_document(checker: Checker) -> None:
          "It is a supervisory number"),
         ("no mechanism is claimed for the asymmetry",
          "it still has no mechanism"),
-        ("the document says the topology split is NOT computed",
-         "**The control group is designed and available, and has not yet "
-         "been\n> computed.**"),
-        ("and names the four subsets that are reported instead",
-         "`all`, `fully_observed`,\n> `no_shared_accounts` and "
-         "`oracle_reachable`"),
+        ("the document says the control group WITHDREW the attribution",
+         "**The control group was computed on 2026-12-10, and it withdrew "
+         "the\n> attribution of the headline.**"),
+        ("and that the gap is larger where visibility is complete",
+         "**The gap is larger where visibility is complete.**"),
+        ("and refuses the fragmentation reading in its own claims list",
+         "**That the 0.31 is the cost of fragmentation.** Its own control "
+         "group\n  withdrew that attribution"),
         ("the document defers to the README",
          "where the two ever disagree, **the README is right**"),
         ("and records which overview it replaces",
@@ -4557,7 +4784,7 @@ SECTIONS = (
     "dry_run", "session_c1", "session_c2", "assembly_path",
     "twelve_cell_report", "relative_floor_and_weighting", "session_d1",
     "twelve_cell_fedavg", "comparison", "centralized", "centralized_proposal",
-    "project_document", "uncommitted_session_b",
+    "control_group", "project_document", "uncommitted_session_b",
 )
 
 MANIFEST = BACKEND / "scripts" / "verify_phase4_crosscheck_manifest.txt"
