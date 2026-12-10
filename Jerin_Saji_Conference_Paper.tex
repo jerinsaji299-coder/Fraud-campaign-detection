@@ -1,0 +1,2265 @@
+% Conference paper, IEEE two-column format.
+% IEEEtran.cls is not installed on this machine and CTAN is unreachable, so the
+% preamble below reproduces the IEEE conference geometry, typeface and heading
+% style directly.
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{array,booktabs,multirow}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage[letterpaper,top=0.75in,bottom=1.0in,left=0.625in,right=0.625in,
+            columnsep=0.25in]{geometry}
+
+% ---- IEEE-like sectioning -------------------------------------------------
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\thesection-\Alph{subsection}}
+\titleformat{\section}[block]{\centering\normalsize\scshape}
+            {\thesection.\;}{0pt}{}
+\titlespacing*{\section}{0pt}{12pt plus 2pt minus 2pt}{6pt}
+\titleformat{\subsection}[block]{\normalsize\itshape}
+            {\Alph{subsection}.\;}{0pt}{}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{4pt}
+\titleformat{\subsubsection}[runin]{\normalsize\itshape}
+            {\arabic{subsubsection})\;}{0pt}{}[:]
+
+\captionsetup[table]{labelsep=newline,textfont=sc,justification=centering,
+                     labelfont=sc,font=small,skip=4pt}
+\captionsetup[figure]{labelsep=period,font=small,name=Fig.}
+\renewcommand{\thetable}{\Roman{table}}
+
+\setlength{\parindent}{1em}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\pagestyle{plain}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{remark}{Remark}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+
+\newcommand{\recall}{R_{\mathrm{camp}}}
+\newcommand{\orc}{R^{\mathrm{orc}}}
+
+\begin{document}
+
+% ---- Title block ----------------------------------------------------------
+\twocolumn[%
+\begin{@twocolumnfalse}
+\vspace*{-0.3in}
+\begin{center}
+\LARGE Early Discovery of Emerging Fraud Campaigns\\
+from Fragmented Cross-Institution Evidence
+
+\vspace*{20pt}
+\end{center}
+
+\begin{center}
+\normalsize
+\begin{tabular}{p{0.42\textwidth}p{0.42\textwidth}}
+\centering Jerin Saji \newline
+\textit{Dept. of Data Science and Cyber Security} \newline
+\textit{Karunya Institute of Technology and Sciences} \newline
+\textit{Coimbatore, India} \newline
+\textit{jerinsaji299@gmail.com}
+&
+\centering Divina \newline
+\textit{Dept. of Data Science and Cyber Security} \newline
+\textit{Karunya Institute of Technology and Sciences} \newline
+\textit{Coimbatore, India} \newline
+\textit{divina@karunya.edu}
+\tabularnewline
+\end{tabular}
+\end{center}
+
+\vspace*{18pt}
+\end{@twocolumnfalse}
+]
+
+% ---- Abstract -------------------------------------------------------------
+\noindent\textbf{\textit{Abstract}}---\textbf{Money-laundering campaigns are
+coordinated groups of accounts, but detectors are almost always scored one
+transaction at a time, and each institution observes only the fraction of a
+campaign that happens to touch its own books. This paper reports a measured
+study of what can and cannot be recovered under those two constraints, on the
+IBM AML HI-Small ledger (5{,}078{,}345 transactions, 370 labelled campaigns,
+30{,}470 banks). We move evaluation to the campaign level: a campaign counts as
+discovered only when an extracted account cluster matches it with purity at
+least $0.5$ and covers at least three of its accounts, and discovery lead time
+is measured against the campaign's first labelled transaction. We compute an
+oracle ceiling by running the identical cluster extraction on ground-truth
+labels inside the same causal window, which bounds what any scorer can reach;
+$10.7$--$17.9\%$ of campaigns are structurally undetectable at this
+granularity, so an uncorrected recall figure silently mixes model error with a
+property of the data. Against that ceiling, a gradient-boosted edge scorer
+recovers $0.654$ of campaigns at a $24$\,h lookback and $0.679$ at $48$\,h,
+which is $0.796$ and $0.760$ of the respective ceilings, at $3.8$ and $10.5$
+false alert clusters per day, with a median discovery lead of $67$\,h. A
+direction-aware message-passing graph neural network, given edge features and
+equal tuning effort, does not beat it at usable alert volumes ($0.525$ against
+$0.654$ at ten false alerts per day). The deficit is localised: edge-level
+ranking is statistically indistinguishable (average precision $0.3920$ against
+$0.3944$), but message passing correlates the scores of adjacent edges, so
+false positives arrive in connected neighbourhoods and survive
+connected-component extraction as spurious clusters ($158$ against $16$).
+Discovery earliness is null between the two models. Removing the payment-format
+field costs $0.175$--$0.147$ of recall and, again, no earliness. Finally we
+formalise cross-institution fragmentation as a visibility ladder over $K=8$
+synthetic institutions and prove that account-wise partitioning cannot hide a
+qualifying cluster from every institution simultaneously, so the union of
+isolated institutions attains at least the centralized structural ceiling; we
+measure equality on two horizons and exhibit a counterexample on the third, in
+the direction the theorem permits. Over the full ledger, eight separate
+detectors recover $0.308$ of relative recall less than one pooled model at a
+matched alert budget, in all twelve cells of the grid, and score averaging
+recovers none of it. That cost \emph{cannot be attributed to visibility}: on a
+control group of campaigns that are fully visible to one institution by
+construction, the gap is larger still ($0.379$ against $0.218$), so what the
+evidence supports is a cost of running separate detectors---training volume
+and per-institution thresholds, which our design separates from visibility but
+not from each other.}
+
+\vspace{6pt}
+\noindent\textbf{\textit{Index Terms}}---\textbf{Anti-money laundering, fraud
+detection, graph neural networks, gradient boosting, campaign-level evaluation,
+alert budgets, federated learning, financial crime analytics.}
+
+% ---- I --------------------------------------------------------------------
+\section{Introduction}
+
+A money-laundering campaign is not a transaction. It is a set of accounts moved
+in concert: a fan-out that sprays one source across dozens of mules, a cycle
+that returns value to its origin, a bipartite mesh of disposable pairs, a
+layered chain that passes value through a sequence of intermediaries. Yet the
+standard way to report an anti-money-laundering (AML) model is the
+transaction-level precision--recall curve, which answers a question no
+investigator asks. An investigator wants to know whether the \emph{group} was
+found, how many of its accounts were handed over, how soon after the first
+suspicious movement, and how many dead-end alerts the team had to work through
+that week to get there.
+
+A second mismatch compounds the first. The published benchmark ledgers are
+global: every transaction of every bank, in one table. A real bank sees only
+the edges incident to its own accounts. A campaign deliberately spread across
+institutions is therefore not merely harder to score---parts of it are not
+present in the data any one participant holds. Reporting a global number and
+calling it a detection rate overstates what a deployed system would achieve,
+and offers no estimate of how much is lost to fragmentation, nor of how much
+cooperation could recover.
+
+This paper takes both constraints seriously and reports what survives. The work
+is deliberately negative in places, and we regard that as a feature rather than
+an apology. Our headline architectural finding is that a carefully regularised
+graph neural network (GNN), given edge features, direction awareness and equal
+tuning effort, does \emph{not} outperform a gradient-boosted tree on the metric
+that matters at the alert volumes an analyst team can absorb, and that the
+reason is not the ranking of individual transfers but the shape of the clusters
+extracted from the scores. That is reported as a finding, and the extraction
+rule was not re-tuned after the diagnosis, because changing a fixed protocol
+after seeing a result invalidates every number above it.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  acct/.style={circle,draw,minimum size=4.6mm,inner sep=0pt,font=\scriptsize},
+  mule/.style={acct,fill=black!8},
+  src/.style={acct,fill=black!25},
+  bank/.style={draw,dashed,rounded corners,inner sep=5pt},
+  flow/.style={-{Latex[length=1.6mm]},thick},
+  lbl/.style={font=\scriptsize\itshape}
+]
+\node[src]  (s)  at (0,0)      {$a_0$};
+\node[mule] (m1) at (1.5,0.95) {$a_1$};
+\node[mule] (m2) at (1.5,0.15) {$a_2$};
+\node[mule] (m3) at (1.5,-0.7) {$a_3$};
+\node[mule] (t1) at (3.1,0.95) {$a_4$};
+\node[mule] (t2) at (3.1,0.15) {$a_5$};
+\node[mule] (t3) at (3.1,-0.7) {$a_6$};
+
+\draw[flow] (s)--(m1); \draw[flow] (s)--(m2); \draw[flow] (s)--(m3);
+\draw[flow] (m1)--(t1); \draw[flow] (m2)--(t2); \draw[flow] (m3)--(t3);
+
+\begin{scope}[on background layer]
+  \node[bank,fit=(s)(m1)(m2),label={[lbl]above:Bank A}] {};
+  \node[bank,fit=(m3)(t3),label={[lbl]below:Bank B}] {};
+  \node[bank,fit=(t1)(t2),label={[lbl]above:Bank C}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{One campaign, three institutions. No participant observes the whole
+fan-out. Bank A sees the source and two of its mules; Bank C sees two
+downstream accounts with no visible origin; Bank B sees a single chain. Each
+view is individually unremarkable.}
+\label{fig:motivating}
+\end{figure}
+
+The two mismatches compound in a way that is easy to miss. A transaction-level
+metric computed on a global ledger is doubly optimistic: it credits a detector
+for scoring individual transfers that would never have assembled into an
+actionable group, and it does so using evidence no participant possesses. A
+single number computed that way can be high while the system it describes is
+of little operational use, and nothing in the number itself reveals the
+problem. Correcting either mismatch alone is insufficient---campaign-level
+evaluation on a global ledger still overstates what a bank can do, and
+per-institution evaluation at transaction level still answers the wrong
+question---so this paper corrects both, and makes the cost of each correction
+separately visible.
+
+Fig.~\ref{fig:motivating} shows the situation that motivates the second half of
+the paper. A single fan-out, split across three banks, decomposes into three
+views each of which looks like ordinary business. The question this paper makes
+answerable is how much of such a campaign is recoverable from one view, from
+several views reported independently, and from the pooled ledger---and how much
+of the gap between those is structural rather than statistical.
+
+\subsection{Contributions}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=3pt,topsep=3pt]
+\item \textbf{A campaign-level evaluation protocol with discovery lead time}
+(Section~\ref{sec:problem}). Clusters are extracted from scored edges by
+connected components over the thresholded subgraph; a campaign is discovered
+when some cluster reaches purity at least $0.5$ and covers at least three of
+its accounts; earliness is the gap between the campaign's first labelled
+transaction and the detection window in which that match first occurs. Cost is
+reported as false alert clusters per day rather than as a threshold, so
+operating points transfer between models.
+
+\item \textbf{An oracle ceiling, never clamped} (Section~\ref{sec:ceiling}).
+Running the identical extraction on ground-truth labels inside the same causal
+window $[t-L,t)$ gives the maximum recall any scorer can reach under the
+protocol. On the test horizon it is $0.821$ at $L=24$\,h and $0.893$ at
+$L=48$\,h; the residual $17.9\%$ and $10.7\%$ of campaigns cannot form a
+qualifying cluster at all. All model recalls are reported both absolutely and
+relative to this ceiling, and the ratio is never clamped to one, because a
+value above one would indicate a protocol defect rather than a result.
+
+\item \textbf{A measured baseline and a feature ablation}
+(Sections~\ref{sec:baseline-res} and \ref{sec:ablation-res}). A boosted edge
+scorer reaches $0.796$ and $0.760$ of the ceiling at $3.8$ and $10.5$ false
+alert clusters per day, with a median discovery lead of $67$\,h. Deleting the
+payment-format field costs $0.175$ at $L=24$ and $0.147$ at $L=48$, entirely
+through coverage; the earliness distribution over jointly discovered campaigns
+is unchanged.
+
+\item \textbf{A graph-versus-tabular comparison with a localised diagnosis}
+(Sections~\ref{sec:gnn-res} and \ref{sec:where}). Under five seeds and a shared
+budget grid the GNN loses at ten and fifty false alerts per day and overtakes
+the baseline only at one hundred. Edge-level average precision is
+indistinguishable at $L=24$ and worse at $L=48$. The loss is traced to cluster
+extraction: message passing correlates neighbouring edge scores, so GNN false
+positives are contiguous and form $158$ spurious clusters where the tree forms
+$16$, every one of the tree's being of the minimum admissible size.
+
+\item \textbf{A null result on earliness, stated as such}
+(Section~\ref{sec:earliness}). Over matched campaigns the difference in
+discovery lead between the two models is $0.0$\,h with a bootstrap interval
+containing zero in every seed, at both the $F_1$ point and the ten-per-day
+budget. The models differ in whether they find a campaign, not in when.
+
+\item \textbf{A brittleness result} (Section~\ref{sec:brittle}). Without the
+payment-format field, at $L=24$ and a ten-per-day budget, the GNN yields zero
+qualifying clusters in all five seeds; the tree degrades but keeps producing
+output of the required shape.
+
+\item \textbf{A formal model of cross-institution visibility, and a structural
+theorem} (Sections~\ref{sec:visibility} and \ref{sec:theorem}). We partition
+accounts over $K=8$ institutions by seeded local search so that a target
+fraction of each campaign's edges is visible to its largest holder, giving a
+ladder at $100/75/50/25\%$. We then prove that under an endpoint visibility
+rule, account-wise partitioning cannot hide a qualifying cluster from every
+institution at once, so the union of isolated institutions attains \emph{at
+least} the centralized structural ceiling. We also show that the converse does
+not follow---discovery is not monotone in the edge set, because the purity
+rule is a ratio---and we measure both: equality holds exactly over $96$
+comparisons on the validation and test horizons, and fails on the stress
+horizon, where the union reaches $57$ of $76$ campaigns against the
+centralized oracle's $56$.
+
+\item \textbf{A measured cost of separate detection, and a null for score
+averaging} (Sections~\ref{sec:fed-design} and \ref{sec:fed-res}). Over the
+full ledger and twelve cells, eight separate detectors recover $0.308$ of
+relative recall less than one pooled model at a matched budget of ten false
+alert clusters a day, in all twelve cells and above the resolution floor in
+all twelve; score averaging recovers none of it, clearing the floor in no cell
+at that budget, an outcome pre-registered with its reason before the sweep.
+
+\item \textbf{A control group that withdraws our own attribution}
+(Section~\ref{sec:control}). The dataset's hub campaigns are fully visible to
+one institution by construction, so a gap measured on them contains no
+visibility deficit. Pre-registered before computation, including the outcome
+that would undermine the result above, the contrast finds the gap
+\emph{larger} on the control group ($0.379$ against $0.218$, a difference of
+differences of $-0.162$ against a floor of $0.100$). The cost of separate
+detection therefore cannot be attributed to visibility, and we report training
+volume and per-institution threshold selection as the explanations our design
+leaves standing without separating them from each other. We consider this a
+more useful contribution than the dose-response curve it replaces: it is the
+test that a reader would otherwise have to ask for.
+
+\item \textbf{A reproducibility record} (Section~\ref{sec:setup}). Every
+reported figure is traceable to a committed evaluation artefact, comparison
+rules were fixed in advance, and threshold selection is separated from early
+stopping by a regression test rather than by convention.
+\end{enumerate}
+
+The remainder of the paper is organised as follows.
+Section~\ref{sec:related} reviews related work. Section~\ref{sec:problem}
+formalises the problem, the ceiling and the visibility model, and states the
+structural theorem. Section~\ref{sec:method} describes the detectors and the
+federated design. Section~\ref{sec:setup} gives the experimental setup.
+Section~\ref{sec:results} reports results. Section~\ref{sec:discussion}
+discusses them, Section~\ref{sec:limits} states limitations, and
+Section~\ref{sec:conclusion} concludes.
+
+% ---- II -------------------------------------------------------------------
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Graph learning on transaction networks}
+Graph learning for financial crime was popularised by the Elliptic Bitcoin
+study, which framed illicit-flow detection as node classification over a
+transaction graph and reported that gradient boosting on engineered features
+was competitive with, and frequently better than, graph convolution
+\cite{weber2019,weber2018}. Subsequent work scaled the setting and strengthened
+the architectures. Graph convolutional networks \cite{kipf2017}, inductive
+neighbourhood sampling \cite{hamilton2017}, attention-based aggregation
+\cite{velickovic2018} and the graph isomorphism family \cite{xu2019} with
+edge-feature injection \cite{hu2020} constitute the standard backbones.
+Directed-multigraph variants have been shown to recover precisely the subgraph
+patterns that laundering typologies consist of, including cycles and
+fan-structures that undirected formulations cannot distinguish
+\cite{egressy2024}. Our architecture follows that line, and our baseline result
+is consistent with the original Elliptic observation that a strong tabular
+model is hard to displace on this family of problems.
+
+\subsection{Tabular baselines and the strength of boosting}
+Gradient-boosted decision trees \cite{chen2016} remain the default production
+model for tabular financial risk problems, and comparative studies across
+domains continue to find them competitive with or superior to neural
+alternatives on heterogeneous tabular data \cite{grinsztajn2022}. In the AML
+setting specifically, engineered window statistics encode much of the local
+structure a one- or two-hop message-passing model would otherwise learn, which
+narrows the representational advantage a graph model can claim. Part of our
+contribution is to show that even where that advantage does appear---the GNN
+ranks marginally better on validation detection windows---it does not survive
+the group-level extraction step.
+
+\subsection{Benchmarks, labels and synthetic ledgers}
+The IBM AML synthetic ledgers \cite{altman2023} supply something the public
+blockchain datasets do not: a generator-provided campaign identifier, so the
+group a transaction belongs to is known rather than inferred. That property is
+what this study depends on. Without campaign identity there is no
+campaign-level recall, no purity-and-coverage matching rule, and no oracle
+ceiling. Other synthetic AML generators exist and are widely used for
+scalability studies, but comparability across published AML results remains
+poor because the evaluation unit, the observation window and the alert budget
+all vary between papers \cite{chen2018}. Fixing those three is a principal aim
+of Section~\ref{sec:problem}.
+
+\subsection{Evaluation units and alert budgets}
+Precision--recall analysis on extremely imbalanced problems is well understood
+to be the appropriate frame \cite{davis2006}, but the choice of \emph{unit}
+receives far less attention than the choice of \emph{curve}. Operational
+AML teams work alerts, not transactions, and their capacity is finite; a
+detector that doubles recall while quadrupling alert volume may be unusable.
+Reporting recall at a fixed false-alert rate is standard in adjacent fields
+such as intrusion detection and medical screening, and we adopt it here, with
+alert clusters rather than alerts as the countable unit.
+
+\subsection{Early detection and lead time}
+Lead time is the quantity that makes detection valuable rather than merely
+accurate, and it is rarely reported in the AML literature. Dynamic graph
+formulations \cite{pareja2020,rossi2020} model the time axis explicitly and are
+the natural home for earliness analysis, but they typically still report
+accuracy at a fixed horizon. We measure the gap between a campaign's first
+labelled transaction and the first detection window in which it is recovered,
+and we report that this quantity does not distinguish our two detectors even
+where coverage does.
+
+\subsection{Group and community structure in fraud}
+Clustering scored transactions into candidate groups is the step that turns a
+scorer into an investigative artefact. Connected components over a thresholded
+subgraph is the simplest such rule and the one we fix in advance; richer
+community detection and dense-subgraph methods exist and would plausibly change
+the operating characteristics of both detectors. Our extraction finding
+(Section~\ref{sec:where}) is specifically a statement about the interaction
+between score correlation and connectivity-based extraction, and we are careful
+not to generalise it to extraction rules we did not test.
+
+\subsection{Adversarial structure and camouflage}
+Fraud detectors on graphs face an adversary who can alter neighbourhood
+structure. Camouflage-resistant aggregation \cite{dou2020} and imbalance-aware
+neighbour selection \cite{liu2021} address the resulting degradation. These
+mechanisms are complementary to our question: they improve the scorer, whereas
+our negative result concerns what happens to a good scorer's errors downstream
+of scoring.
+
+\subsection{Federated learning}
+Federated averaging \cite{mcmahan2017} established the protocol by which
+parties train a shared model without pooling data, and the open-problems
+literature \cite{kairouz2021} catalogues the statistical and systems
+difficulties that follow, in particular under non-identically distributed
+client data. Parameter averaging presupposes a parametric model with a shared
+coordinate system, which decision-tree ensembles do not possess; federated
+boosting therefore requires a different construction, and we adopt score
+averaging as the natural non-parametric analogue (Section~\ref{sec:fed-design}).
+
+\subsection{Federated and privacy-preserving financial crime detection}
+Early work has applied federated ideas to financial-crime graphs
+\cite{suzumura2019}, and the regulatory appetite for cross-institution
+collaboration without data pooling is well documented. What is largely missing
+from that literature is a measured answer to the prior question: how much
+detection is actually lost to fragmentation, and therefore how much a
+federation could at best recover. The visibility ladder in
+Section~\ref{sec:visibility} is constructed to make that question answerable,
+and the structural theorem in Section~\ref{sec:theorem} shows that the answer
+is not the one a naive reading would suggest.
+
+\subsection{Dense-subgraph and group-level fraud detection}
+A separate tradition detects fraud by finding suspiciously dense or
+suspiciously coordinated subgraphs directly, rather than by scoring elements
+and aggregating. Density-based methods with camouflage guarantees
+\cite{hooi2016}, flow-based detection of layering structures
+\cite{li2022}, and supervised group detection on transaction networks
+\cite{savage2016} all operate at the group level from the outset, as do
+surveys of graph anomaly detection more broadly \cite{akoglu2015}. Our
+protocol is compatible with this family---any method that emits candidate
+account groups can be scored by the purity-and-coverage rule---and we regard
+the comparison between score-then-extract and detect-group-directly as an
+open and interesting question that our fixed protocol would make tractable.
+
+\subsection{Fraud detection on other graph domains}
+Techniques developed for review spam \cite{li2020}, fake accounts
+\cite{breuer2020}, and general financial fraud with attention-based
+aggregation \cite{wang2019} or inconsistency-resistant architectures
+\cite{zhang2021} share the structural setting but not the temporal and
+regulatory constraints of AML. Industrial-scale graph embedding pipelines for
+financial services \cite{bruss2019} indicate that the engineering is tractable
+at the volumes a real institution handles, which is a precondition for any of
+this to matter operationally.
+
+\subsection{Unsupervised and rule-based detection}
+Production AML systems remain predominantly rule-based, with thresholds on
+amount, velocity and counterparty jurisdiction, and unsupervised anomaly
+detection is frequently layered on top. Both approaches sidestep the label
+scarcity that makes supervised AML difficult, at the cost of alert volumes that
+are notoriously high and precision that is notoriously low. Our work assumes
+labels, which a synthetic benchmark supplies and a real institution largely
+does not; the practical bridge is that campaign-level evaluation and alert
+budgets are equally applicable to rule-based and unsupervised scorers, since
+the protocol in Section~\ref{sec:problem} requires only an edge score.
+
+\subsection{Explainability and the investigative workflow}
+A detection that cannot be explained cannot be actioned, and an alert cluster
+is a more explainable artefact than a ranked transaction list: it names a set
+of accounts and the transfers connecting them, which is the shape of an
+investigative lead. We regard this as an additional argument for group-level
+output that is independent of accuracy, and it informs our choice of connected
+components as the extraction rule---whatever its statistical drawbacks, the
+output is immediately legible.
+
+\subsection{Positioning}
+This paper sits at the intersection of the three strands above. We take the
+graph-learning architectures from the first, the benchmark and its campaign
+labels from the third, and the federated question from the last; the
+contribution is in the evaluation protocol that connects them, and in reporting
+what that protocol measures even where the measurement is unflattering to the
+more sophisticated method.
+
+% ---- III ------------------------------------------------------------------
+\section{Problem Formulation}
+\label{sec:problem}
+
+Table~\ref{tab:notation} collects the notation used throughout.
+
+\begin{table}[t]
+\caption{Notation}
+\label{tab:notation}
+\centering\small
+\begin{tabular}{ll}
+\toprule
+Symbol & Meaning\\
+\midrule
+$\mathcal{A}$ & account set of the ledger\\
+$e=(u,v,t_e,\mathbf{x}_e)$ & a directed, timestamped transfer\\
+$c$, $E_c$, $A_c$ & a campaign, its transfers, its accounts\\
+$t^{(0)}_c$ & campaign onset, first labelled transfer\\
+$L$ & lookback length, $24$ or $48$ hours\\
+$G_t^{(L)}$ & causal detection window at time $t$\\
+$s_e$ & model score assigned to edge $e$\\
+$\tau$ & score threshold\\
+$\mathcal{C}_t(\tau)$ & alert clusters at time $t$ and threshold $\tau$\\
+$\recall(\tau)$ & campaign recall\\
+$\orc$ & oracle ceiling on campaign recall\\
+$\rho$ & recall relative to the ceiling\\
+$\Delta_c$ & discovery lead time for campaign $c$\\
+$\mathrm{FA}(\tau)$ & false alert clusters per day\\
+$K$ & number of institutions, $K=8$\\
+$\pi$ & account-to-institution assignment\\
+$E^{(k)}$ & edges visible to institution $k$\\
+$\mathrm{vis}(c,k)$ & share of $E_c$ visible to institution $k$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ledger, campaigns and causal windows}
+The ledger is a stream of directed, timestamped, attributed transfers
+$e=(u,v,t_e,\mathbf{x}_e)$ over an account set $\mathcal{A}$, where $u$ is the
+originating account, $v$ the beneficiary, $t_e$ the timestamp and
+$\mathbf{x}_e$ the transfer's attributes. A subset of transfers carries a
+campaign identifier. Campaign $c$ is the set $E_c$ of its transfers and $A_c$
+of the accounts they touch, with onset
+\begin{equation}
+t^{(0)}_c=\min_{e\in E_c} t_e .
+\end{equation}
+
+Detection is strictly causal. At a detection time $t$ drawn from a fixed grid,
+the model may see only the window
+\begin{equation}
+G_t^{(L)} = \big(\{e : t-L \le t_e < t\},\ \mathcal{A}_t\big),
+\label{eq:window}
+\end{equation}
+with lookback $L\in\{24,48\}$ hours and $\mathcal{A}_t$ the accounts incident
+to those transfers. Nothing at or after $t$ is available, for features or for
+labels. Training windows use the full lookback, so that no window is truncated
+by the start of the ledger and every window is statistically comparable.
+
+\subsection{Scoring, extraction and matching}
+A model assigns a score $s_e\in[0,1]$ to each edge of $G_t^{(L)}$. For a
+threshold $\tau$, the retained subgraph is
+$G_t^{(L)}[\{e : s_e \ge \tau\}]$, and the \emph{alert clusters}
+$\mathcal{C}_t(\tau)$ are its connected components containing at least three
+distinct accounts. Components of one or two accounts are discarded: a single
+pair of accounts is not a campaign, and alerting on one has no investigative
+content.
+
+\begin{definition}[Match]
+A cluster $C$ matches campaign $c$ when both of the following hold:
+\begin{align}
+\mathrm{purity}(C,c) &= \frac{|A(C)\cap A_c|}{|A(C)|} \ \ge\ 0.5,
+\label{eq:purity}\\
+\mathrm{coverage}(C,c) &= |A(C)\cap A_c| \ \ge\ 3 .
+\label{eq:cov}
+\end{align}
+\end{definition}
+
+Equation~\eqref{eq:purity} forbids a hairball that swallows the campaign along
+with a large part of the ledger from counting as a discovery;
+\eqref{eq:cov} forbids a two-account fragment from doing so. Both thresholds
+were fixed before any model was fitted and were never revisited. The pair is
+deliberately permissive on purity and strict on coverage, reflecting the
+investigative reality that a half-correct group of reasonable size is useful
+whereas a perfectly pure pair is not.
+
+\subsection{Why these matching thresholds}
+The two constants in \eqref{eq:purity}--\eqref{eq:cov} encode an investigative
+judgement and deserve explicit defence, since the whole protocol rests on them.
+
+A purity floor is required because connected-component extraction on a dense
+window can, at a permissive threshold, return a single giant component that
+contains every campaign and most of the ledger. Without a purity constraint
+such a component would be scored as discovering everything, which is both
+useless and trivially achievable. We set the floor at $0.5$ rather than higher
+because an analyst handed a group in which the majority of accounts belong to a
+genuine campaign has a workable lead, whereas demanding near-perfect purity
+would penalise the correct behaviour of a detector that sweeps in a few
+innocent counterparties around a true group.
+
+A coverage floor is required for the complementary reason. A cluster of two
+accounts, however pure, conveys almost nothing: two accounts transacting is the
+base case of the ledger. Three is the smallest number at which a structure
+exists---a path, a fan, or a triangle---and it is therefore the smallest unit
+that can be said to describe a pattern rather than an event. Setting the floor
+at three also makes the undetectable tail interpretable: a campaign consisting
+entirely of disjoint pairs is excluded by a property of the campaign, not by a
+failure of the model.
+
+Both constants were fixed before any model was fitted. We note that varying
+them would change every number in this paper, which is precisely why they were
+frozen; a protocol whose thresholds are chosen after seeing results is not a
+protocol.
+
+\subsection{Campaign recall, earliness and cost}
+Campaign $c$ is \emph{discovered} at the earliest detection time whose clusters
+contain a match:
+\begin{equation}
+t^{\mathrm{det}}_c(\tau) = \min\{t : \exists\,C\in\mathcal{C}_t(\tau)
+\text{ matching } c\},
+\end{equation}
+undefined if no such $t$ exists within the evaluation horizon. Campaign recall
+and discovery lead time are then
+\begin{align}
+\recall(\tau) &= \frac{1}{|\mathcal{C}^{\mathrm{gt}}|}
+\sum_{c} \mathbf{1}\!\left[t^{\mathrm{det}}_c(\tau) < \infty\right],\\
+\Delta_c(\tau) &= t^{\mathrm{det}}_c(\tau) - t^{(0)}_c .
+\end{align}
+A cluster matching no campaign is a false alert. Cost is reported as the false
+alert rate
+\begin{equation}
+\mathrm{FA}(\tau) = \frac{\#\{C : C \text{ matches no } c\}}
+{\text{horizon length in days}},
+\end{equation}
+so that operating points are quoted as recall \emph{at} ten, fifty and one
+hundred false alert clusters per day rather than at a threshold, which is not
+transferable between models with differently calibrated score distributions.
+
+Algorithm~\ref{alg:protocol} states the full evaluation of one window.
+
+\begin{algorithm}[t]
+\caption{Campaign-level evaluation of one detection window}
+\label{alg:protocol}
+\small
+\begin{algorithmic}[1]
+\Require window $G_t^{(L)}$, scorer $f$, threshold $\tau$, labels
+\State $s_e \gets f(e, G_t^{(L)})$ for every edge $e$
+\State $H \gets$ subgraph of $G_t^{(L)}$ induced by $\{e : s_e \ge \tau\}$
+\State $\mathcal{C} \gets \{$components of $H$ with $\ge 3$ accounts$\}$
+\ForAll{$C \in \mathcal{C}$}
+  \State $c^\star \gets \arg\max_{c} |A(C)\cap A_c|$
+  \If{$\mathrm{purity}(C,c^\star)\!\ge\!0.5$ \textbf{and}
+       $\mathrm{coverage}(C,c^\star)\!\ge\!3$}
+    \State record $c^\star$ discovered at $t$
+  \Else
+    \State record $C$ as a false alert
+  \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{The oracle ceiling}
+\label{sec:ceiling}
+Running the identical extraction with the oracle scorer
+$s_e=\mathbf{1}[e \text{ is labelled}]$ yields $\orc$, the best campaign recall
+achievable under this protocol at a given lookback. We report the ratio
+\begin{equation}
+\rho(\tau) = \frac{\recall(\tau)}{\orc},
+\end{equation}
+and never clamp it: a value above one would indicate a defect in the protocol
+rather than a result, and clamping would conceal it. The gap $1-\orc$ consists
+of campaigns that, inside any single window, are too small, too sparse or too
+diffuse to yield a cluster satisfying \eqref{eq:purity}--\eqref{eq:cov}. The
+clearest example is a bipartite campaign composed of isolated two-account
+pairs, which can never form a three-account connected component however
+perfectly its edges are scored.
+
+The ceiling is not a cosmetic adjustment. At $L=24$ it reclassifies a recall of
+$0.654$ from a mediocre-sounding result into $0.796$ of what the protocol
+permits, and it tells a would-be improver that the available headroom is
+$0.167$ rather than $0.346$.
+
+\subsection{Visibility and fragmentation}
+\label{sec:visibility}
+To model fragmented evidence, accounts are partitioned over $K=8$ synthetic
+institutions by a map $\pi:\mathcal{A}\to\{1,\dots,K\}$. Institution $k$
+observes the edge set
+\begin{equation}
+E^{(k)} = \{e=(u,v,\cdot,\cdot) : \pi(u)=k \ \vee\ \pi(v)=k\},
+\label{eq:endpoint}
+\end{equation}
+that is, every transfer with at least one endpoint among its own accounts. We
+call \eqref{eq:endpoint} the \emph{endpoint visibility rule}; it is the correct
+model of what a bank actually holds, since a bank records a transfer if it is
+on either side of it.
+
+For campaign $c$ and institution $k$, define
+$\mathrm{vis}(c,k) = |E_c \cap E^{(k)}| / |E_c|$. The partition is chosen by
+seeded local search (400 iterations) to drive $\max_k \mathrm{vis}(c,k)$ toward
+a target in $\{100,75,50,25\}\%$ across campaigns, while keeping institution
+sizes balanced by transaction volume. This yields a ladder of increasingly
+fragmented worlds in which the identical protocol can be re-run per
+institution, and against which cooperative conditions can be measured.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\foreach \x/\lab/\a/\b/\c/\d in {%
+  0/{100\%}/4/0/0/0,
+  2.1/{75\%}/3/1/0/0,
+  4.2/{50\%}/2/1/1/0,
+  6.3/{25\%}/1/1/1/1}{
+  \begin{scope}[shift={(\x,0)}]
+    \foreach \i/\h in {0/\a,1/\b,2/\c,3/\d}{
+      \pgfmathsetmacro{\hh}{\h*0.26}
+      \ifdim \hh pt > 0pt
+        \draw[fill=black!15] (\i*0.36,0) rectangle ++(0.3,\hh);
+      \else
+        \draw[dotted] (\i*0.36,0) rectangle ++(0.3,0.05);
+      \fi
+    }
+    \draw[->] (-0.1,0) -- (1.55,0);
+    \node at (0.66,-0.3) {\lab};
+  \end{scope}
+}
+\node[align=center,font=\scriptsize\itshape] at (3.2,-0.75)
+  {visibility target: share of one campaign's edges\\ held by each institution};
+\end{tikzpicture}
+\caption{The visibility ladder. At the $100\%$ target the search concentrates a
+campaign's edges in a single institution; at $25\%$ it spreads them across
+four. Institution sizes remain balanced by volume throughout, so what changes
+is concentration, not scale.}
+\label{fig:ladder}
+\end{figure}
+
+\subsection{A structural theorem on fragmentation}
+\label{sec:theorem}
+
+It is tempting to assume that spreading a campaign across institutions hides it
+from all of them. Under the endpoint visibility rule this is false, and
+provably so.
+
+\begin{theorem}[Union reachability]
+\label{thm:union}
+Let $S\subseteq A_c$ be a set of at least three accounts of campaign $c$ that
+is connected in $E_c$. Then there exists an institution $k$ such that
+$E^{(k)}$ contains a connected subgraph spanning $S' \subseteq S$ with
+$|S'|\ge 3$. Consequently, for any account-wise partition $\pi$, the oracle
+recall of the union of isolated institutions is \emph{at least} the
+centralized oracle recall.
+\end{theorem}
+
+\begin{proof}
+A connected subgraph on $|S|\ge 3$ vertices has at least two edges and
+therefore contains a vertex $a$ of degree at least two within $E_c$; let its
+two incident campaign edges be $e_1=(a,b)$ and $e_2=(a,d)$ with $b\ne d$. By
+\eqref{eq:endpoint}, institution $k=\pi(a)$ observes every edge incident to
+$a$, so $e_1,e_2 \in E^{(k)}$. The subgraph $\{e_1,e_2\}$ is connected and
+spans $\{a,b,d\}$, three distinct accounts. Hence institution $k$ can form a
+qualifying component, and since the union counts a campaign as discovered when
+any institution discovers it, the union's oracle recall is at least the
+centralized value.
+\end{proof}
+
+\begin{remark}[The converse does not hold]
+\label{rem:nonmonotone}
+It is tempting to close the inequality by observing $E^{(k)}\subseteq E$ and
+concluding that no institution can reach what the whole graph cannot. That
+step is invalid, because discovery is not monotone in the edge set. The
+matching rule requires purity at least $0.5$, which is a \emph{ratio}: a
+component that mixes two campaigns' accounts may fail the rule in $E$ and
+\emph{split} into a qualifying component in $E^{(k)}$ once the edges held
+elsewhere are removed. The union may therefore reach a campaign the
+centralized oracle declines. Equality is thus an empirical question about a
+given ledger rather than a consequence of the theorem, and
+Section~\ref{sec:struct-res} reports both the horizons on which it holds
+exactly and the one on which it fails.
+\end{remark}
+
+Theorem~\ref{thm:union} has a consequence that reshapes the federated
+question, and the consequence survives Remark~\ref{rem:nonmonotone} untouched:
+the direction the theorem establishes is precisely the one the federated
+question needs. Fragmentation does not make groups structurally unreachable. Whatever
+cooperation buys, it cannot be \emph{``the cluster could not be assembled from
+any single view''}---that cluster is always assemblable by the institution
+holding its highest-degree account. Any benefit must therefore arise from
+scoring: weaker features computed on a partial view, less training signal, or
+worse-calibrated thresholds. Sections~\ref{sec:fed-res} and
+\ref{sec:control} report measurements consistent with exactly that, and
+narrow it further: the cost is measured, and the control group of
+Section~\ref{sec:control} rules out the partial-view half of that list as its
+identified cause.
+
+A second consequence concerns evidence sharing. Because every node feature in
+our specification is an aggregate over edges incident to that account, and
+because an institution already observes all edges incident to accounts it owns,
+the union of views containing an account reconstructs that account's complete
+window profile. Sharing boundary-account features therefore cannot move any
+ceiling: no rows change hands, only summaries of rows already counted. Evidence
+sharing can only help a condition recover more of a ceiling it already had.
+
+% ---- IV -------------------------------------------------------------------
+\section{Method}
+\label{sec:method}
+
+\subsection{Window featurisation}
+Each window is featurised independently and causally. The tabular model
+consumes $66$ columns per edge in the full variant and $58$ in the ablation;
+the graph model consumes the same information decomposed as $54$ edge
+attributes plus a six-dimensional node summary for each endpoint. The families
+are:
+
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+\item \textbf{Transfer attributes.} Amount and its logarithm, currency pair,
+payment format, a same-bank indicator, and indicators for round amounts and for
+amounts repeated within the window.
+\item \textbf{Endpoint degree structure.} In-degree, out-degree, and distinct
+counterparty counts for both the originator and the beneficiary, computed
+within the window.
+\item \textbf{Endpoint value structure.} Sum, mean, maximum and dispersion of
+amounts sent and received by each endpoint within the window.
+\item \textbf{Temporal structure.} Burstiness of each endpoint's activity,
+inter-arrival statistics, and the position of the transfer within the window.
+\item \textbf{Local asymmetry.} Ratios of value in to value out, and of
+counterparties in to counterparties out, which capture the pass-through
+behaviour characteristic of mule accounts.
+\end{itemize}
+
+Table~\ref{tab:features} gives the breakdown. Scalers are fitted on training
+windows only and applied unchanged downstream. In the federated conditions each
+institution fits its own scaler on its own view, which is what being alone
+means, and which has the side effect that two institutions' scores are not
+directly comparable in absolute terms---a fact the score-averaging condition
+must and does tolerate, since averaging is applied to scores from models that
+were each calibrated on their own view.
+
+\begin{table}[t]
+\caption{Feature families and dimensionality}
+\label{tab:features}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+Family & Full & no\_format\\
+\midrule
+Transfer attributes & 14 & 6\\
+Endpoint degree structure & 16 & 16\\
+Endpoint value structure & 20 & 20\\
+Temporal structure & 10 & 10\\
+Local asymmetry & 6 & 6\\
+\midrule
+Total per edge (tabular model) & 66 & 58\\
+\midrule
+\multicolumn{3}{l}{\emph{Graph model decomposition}}\\
+\;\;edge attributes & 54 & 46\\
+\;\;node summary per endpoint & 6 & 6\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Gradient-boosted baseline}
+The baseline treats each edge as an independent row and fits a histogram-based
+gradient-boosted tree \cite{chen2016}: $300$ trees, maximum depth $6$, learning
+rate $0.1$, subsample $0.8$, column subsample $0.8$, $256$ histogram bins, with
+the positive class reweighted by its prevalence in the training windows. Window
+structure enters only through the features; the model has no access to the
+graph at inference time. This is a deliberately unglamorous reference point,
+and the Elliptic literature suggests it should be hard to beat
+\cite{weber2019}.
+
+\subsection{Graph neural network}
+The graph model scores edges with a stack of three GINEConv layers
+\cite{xu2019,hu2020} implemented in PyTorch Geometric \cite{fey2019}, hidden
+width $64$, with layer normalisation after each convolution. Every transfer is
+inserted in both directions with a flag distinguishing the original orientation
+from its reverse, so direction is represented without collapsing the graph to
+an undirected one \cite{egressy2024}. Edge scores are produced by a multilayer
+perceptron on the concatenation
+$[\mathbf{h}_u,\mathbf{h}_v,\mathbf{x}_e]$. Training uses Adam at $10^{-3}$,
+full-batch windows on one GPU, at most $100$ epochs, and early stopping with
+patience $10$ on validation edge-level average precision.
+
+Three design details were forced by measurement rather than chosen for
+elegance, and we record them because each was initially mis-diagnosed.
+
+\subsubsection{Loss scale}
+The naive class-weighted sum loss opened at $1.06\times10^4$ at $L=24$ and
+$3.56\times10^5$ at $L=48$---two orders of magnitude apart for the same
+architecture on the same data. Sum reduction was ruled out arithmetically,
+since it would have produced a value near $10^{11}$; the class weight was ruled
+out because it is self-normalising, the product of positive count and weight
+being approximately the window edge count in both cases. The cause was logit
+magnitude driven by heavy-tailed node count features, whose standardised
+magnitudes reached $159$. A balanced-mean loss, which opens at
+$\ln 2 \approx 0.693$ by construction, together with layer normalisation and a
+$\log(1+x)$ transform on the heavy-tailed node counts, resolved it.
+
+\subsubsection{Transform containment}
+The $\log(1+x)$ transform is applied \emph{inside the graph model only}. The
+baseline is left untouched, so that the architectural comparison is not
+confounded by a feature change. This asymmetry favours the graph model, since
+it receives a fix the baseline does not.
+
+\subsubsection{Memory}
+Full-batch training was adopted only after a probe measured $10.70$\,GB of
+reserved memory for the largest $L=48$ window against a $12$\,GB decision
+budget fixed in advance. The eventual training run peaked at $10.85$\,GB,
+within $1.5\%$ of the prediction.
+
+\subsection{Leakage control}
+Edge-level average precision reads every label in a window, and the validation
+\emph{horizon} extends into detection times belonging to the test period. Early
+stopping therefore uses the validation \emph{detection split} only, four
+windows. Threshold and budget selection may use the full validation horizon,
+because that decision consumes no test label. The separation is enforced by a
+regression test rather than by convention, because it is exactly the kind of
+constraint that erodes silently during refactoring.
+
+\subsection{Equal tuning effort}
+Both models received the same number of configuration trials, the same feature
+pipeline, the same windows, the same seeds and the same budget grid, and both
+were frozen before the test horizon was touched. Where the graph model required
+a fix---loss scale, normalisation---the fix was applied and the run repeated;
+no equivalent allowance was spent on the baseline. The comparison is therefore
+generous to the graph model, which strengthens rather than weakens the negative
+conclusion.
+
+\subsection{Threshold grid}
+Operating thresholds are selected from a fixed grid of $22$ values, dense near
+one because class weighting concentrates scores there. The grid terminates at
+$1-10^{-7}$, the last value distinguishable in single precision, since the
+largest IEEE-754 single-precision number below one is $0.99999994$. The value
+$1.0$ itself is excluded: under the rule $s_e \ge \tau$, a threshold of exactly
+one admits whatever happens to round to one on a particular arithmetic
+implementation, which is not reproducible. A chosen threshold at either end of
+the grid is reported explicitly, since it indicates that the optimum lies
+outside the searched range rather than at the reported point.
+
+\subsection{Federated conditions}
+\label{sec:fed-design}
+Four conditions are defined over the visibility ladder.
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+\item \textbf{Isolated.} Each institution trains on its own visible edges
+within the training windows and detects on its own visible edges within the
+detection windows. Two pooled summaries are reported: the per-institution mean,
+and the union, in which a campaign counts as discovered if any institution
+discovers it alone. The union describes a recipient of all $K$ alert streams,
+such as a financial intelligence unit, not a bank.
+
+\item \textbf{Score-averaged federation.} Parameter averaging
+\cite{mcmahan2017} presupposes a shared coordinate system, which tree ensembles
+lack: splits are discrete, trees are fitted sequentially to residuals, and two
+ensembles trained on different data have no correspondence between their nodes.
+The natural non-parametric analogue is score averaging. Each institution
+applies all $K$ isolated models to its own view and averages the resulting edge
+scores with equal weights. Models move; data does not. Equal weighting is used
+because it introduces no tuning.
+
+\item \textbf{Federation with boundary-account evidence.} An account with at
+least one counterparty in another institution is a boundary account. Each
+institution additionally receives, for its boundary accounts only, the window
+node features computed over the union of views containing that account---no
+labels, no raw transfers, and nothing for non-boundary accounts. By the second
+consequence of Theorem~\ref{thm:union}, this cannot move any ceiling; it can
+only change how much of the ceiling is recovered.
+
+\item \textbf{Centralized.} The pooled-ledger reference, re-evaluated under the
+federated scope so that paired comparison is valid.
+\end{enumerate}
+
+Algorithms~\ref{alg:fedavg} and \ref{alg:evidence} state the two cooperative
+constructions precisely.
+
+\begin{algorithm}[t]
+\caption{Score-averaged federation (one window, one institution)}
+\label{alg:fedavg}
+\small
+\begin{algorithmic}[1]
+\Require institution $k$, its view $G_t^{(L),k}$, models $f_1,\dots,f_K$
+\ForAll{$e \in G_t^{(L),k}$}
+  \State $\mathbf{z}_e \gets$ features of $e$ computed on institution $k$'s view
+  \State $s_e \gets \frac{1}{K}\sum_{j=1}^{K} f_j(\mathbf{z}_e)$
+\EndFor
+\State extract and match as in Algorithm~\ref{alg:protocol}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{Boundary-account evidence exchange}
+\label{alg:evidence}
+\small
+\begin{algorithmic}[1]
+\Require views $\{G_t^{(L),k}\}_{k=1}^{K}$, assignment $\pi$
+\State $B \gets \{a \in \mathcal{A} : a$ has a counterparty $b$ with
+       $\pi(b)\neq\pi(a)\}$
+\ForAll{$a \in B$}
+  \State $\phi_a \gets$ node features of $a$ over
+         $\bigcup_{k:\,a \in V(E^{(k)})} E^{(k)}$
+\EndFor
+\ForAll{institutions $k$}
+  \State replace $k$'s node features for every $a\in B$ in its view by $\phi_a$
+  \State refit $k$'s feature scaler on the augmented view
+  \State retrain $k$'s model on the augmented view
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+Two properties of Algorithm~\ref{alg:evidence} are worth stating. First, for an
+account the institution already owns, the substitution is a no-op, because an
+owner already observes every edge incident to its own accounts; what moves is
+the profile of a \emph{counterparty} held elsewhere. Second, no transfer rows
+change hands, which is both the privacy property and the reason the ceiling
+cannot move.
+
+\subsection{Comparison rules}
+Three rules were fixed in advance and are enforced in code. First, paired
+statistics are computed only over identical sets of cells. Second, a difference
+$A-B$ is never inferred from $A$ against $C$ and $B$ against $C$. Third,
+medians over different campaign sets are never subtracted. Confidence intervals
+on earliness are per-seed bootstrap intervals over matched campaigns.
+
+% ---- V --------------------------------------------------------------------
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Dataset and splits}
+Experiments use the IBM AML HI-Small ledger \cite{altman2023}: $5{,}078{,}345$
+transactions over $30{,}470$ banks, with $370$ labelled campaigns. The horizon
+is split chronologically into training, validation and test segments, with an
+additional stress segment used for robustness reporting; detection times lie on
+a fixed grid and each split's windows are disjoint in detection time. Reported
+model figures are means over five seeds for the architectural comparison and
+three visibility seeds for the federated study.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners,align=center,font=\scriptsize,
+              minimum height=7mm,text width=16mm},
+  ar/.style={-{Latex[length=1.6mm]}},
+  font=\scriptsize]
+\node[box] (w) {ledger\\window $[t{-}L,t)$};
+\node[box,right=4mm of w] (f) {window\\features};
+\node[box,right=4mm of f] (s) {edge\\scores $s_e$};
+\node[box,below=5mm of s] (th) {threshold\\$s_e \ge \tau$};
+\node[box,left=4mm of th] (cc) {connected\\components};
+\node[box,left=4mm of cc] (m) {purity /\\coverage match};
+\draw[ar] (w)--(f); \draw[ar] (f)--(s); \draw[ar] (s)--(th);
+\draw[ar] (th)--(cc); \draw[ar] (cc)--(m);
+\node[font=\scriptsize\itshape,below=2mm of m,text width=52mm,align=center]
+  {discovered campaigns, lead time, false alert clusters per day};
+\end{tikzpicture}
+\caption{The evaluation pipeline. Everything left of the scores is model
+dependent; everything right of them is fixed by the protocol and identical
+across all conditions reported in this paper.}
+\label{fig:pipeline}
+\end{figure}
+
+Fig.~\ref{fig:pipeline} shows the pipeline that every condition in this paper
+passes through. Only the scoring stage differs between conditions; extraction,
+matching and accounting are shared, which is what makes the comparisons
+meaningful and what makes the extraction finding in
+Section~\ref{sec:where} attributable to the scorer rather than to the
+evaluation.
+
+\subsection{Splits}
+Table~\ref{tab:splits} gives the horizon structure. Windows within a split are
+disjoint in detection time, and the splits are contiguous and chronologically
+ordered, so no model is ever evaluated on a detection time earlier than one it
+trained on.
+
+\begin{table}[t]
+\caption{Horizon structure}
+\label{tab:splits}
+\centering\small
+\begin{tabular}{llc}
+\toprule
+Split & Role & Detection windows\\
+\midrule
+Train      & fit models and scalers & 9\\
+Validation & early stopping (detection subset) & 4\\
+           & threshold and budget selection & full horizon\\
+Test       & reported results & 56 campaigns\\
+Stress     & robustness reporting only & 76 campaigns\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Variants and lookbacks}
+Two lookbacks are used, $L=24$ and $L=48$ hours. Two feature variants are used:
+\emph{full}, with $66$ edge features, and \emph{no\_format}, with $58$, the
+payment-format field removed. The latter stands in for a deployment in which
+that field is unreliable, inconsistently coded across institutions, or absent.
+
+\subsection{Reproducibility}
+The baseline is deterministic given a seed and was re-fitted from a clean
+session as a regression check, reproducing its recorded test recall exactly.
+Each reported figure is traceable to a committed evaluation artefact, and a
+machine-checked cross-reference maps every figure in the project record to the
+file and row that produced it.
+
+\subsection{Compute}
+Graph models were trained on a single NVIDIA T4. One model of $56$ epochs takes
+approximately $463$\,s including host-side window featurisation. The federated
+training sweep produced $96$ boosters---one per institution per visibility
+target per seed---in $8{,}130$\,s of CPU time at a peak resident set of
+$5.35$\,GB. Across those $96$ cells the minimum positive count was $1{,}003$
+and the mean $1{,}598$, at a mean positive rate of $0.080\%$, with per-window
+class weights between $435$ and $4{,}015$.
+
+% ---- VI -------------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+\subsection{What is reachable at all}
+Table~\ref{tab:ceiling} gives the oracle ceiling. At $L=24$ nearly one campaign
+in five cannot be recovered by \emph{any} scorer under this protocol, and at
+$L=48$ roughly one in nine. Reporting raw recall without this row conflates two
+unrelated quantities, and comparing raw recalls across lookbacks is
+meaningless, since the longer window raises the ceiling as well as the
+achievable recall.
+
+\begin{table}[t]
+\caption{Oracle ceiling on the test horizon}
+\label{tab:ceiling}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & $L=24$\,h & $L=48$\,h\\
+\midrule
+Oracle campaign recall $\orc$ & 0.821 & 0.893\\
+Structurally undetectable & 17.9\% & 10.7\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Baseline}
+\label{sec:baseline-res}
+Table~\ref{tab:baseline} summarises the boosted baseline. It recovers about
+three quarters to four fifths of what is reachable, at an alert volume a small
+team can absorb, and does so with a median lead of $67$\,h over the campaign's
+first labelled transfer---nearly three days of warning, which is the quantity
+that makes the exercise worth doing at all.
+
+\begin{table}[t]
+\caption{Gradient-boosted baseline, test horizon, full features}
+\label{tab:baseline}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & $L=24$\,h & $L=48$\,h\\
+\midrule
+Campaign recall $\recall$ & 0.654 & 0.679\\
+Fraction of ceiling $\rho$ & 0.796 & 0.760\\
+False alert clusters / day & 3.8 & 10.5\\
+Median discovery lead (h) & \multicolumn{2}{c}{67}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The five-seed figure of $0.679$ at $L=48$ carries a per-seed range of $0.661$
+to $0.696$. We state that as a range rather than in bracket notation, because
+a seed range is not a confidence interval and the two are easily confused.
+
+\subsection{The payment-format ablation}
+\label{sec:ablation-res}
+Removing the payment-format field costs $0.175$ of recall at $L=24$
+($0.654 \rightarrow 0.479$) and $0.147$ at $L=48$
+($0.679 \rightarrow 0.532$). The earliness distribution over campaigns that
+both variants discover is unchanged. The field buys \emph{coverage}, not
+\emph{speed}. That distinction matters operationally: an institution losing
+format fidelity should expect to miss campaigns outright, not to find the same
+ones later.
+
+\subsection{Graph model against the baseline}
+\label{sec:gnn-res}
+Table~\ref{tab:compare} is the central architectural comparison: identical
+windows, identical features, five seeds, matched alert budgets. The graph model
+loses at ten and fifty false alerts per day at both lookbacks. It is ahead by
+$0.007$ at the unconstrained $F_1$ point at $L=24$ and behind by $0.044$ at the
+same point at $L=48$, and it overtakes the baseline clearly only at one hundred
+false alerts per day. The two settings in which it wins---an unconstrained
+threshold, and an alert volume no analyst team can service---are the two that
+do not describe a deployment.
+
+\begin{table}[t]
+\caption{Campaign recall, test horizon, full variant, five-seed means}
+\label{tab:compare}
+\centering\small
+\begin{tabular}{llcc}
+\toprule
+Operating point & $L$ & Boosted & GNN\\
+\midrule
+$F_1$ point            & 24 & 0.654 & \textbf{0.661}\\
+                       & 48 & \textbf{0.679} & 0.635\\
+10 false alerts / day  & 24 & \textbf{0.654} & 0.525\\
+50 false alerts / day  & 24 & \textbf{0.654} & 0.618\\
+                       & 48 & \textbf{0.679} & 0.560\\
+100 false alerts / day & 24 & 0.654 & \textbf{0.703}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Where the loss actually is}
+\label{sec:where}
+The natural explanation---that the graph model ranks transfers worse---is not
+what the measurements show. Table~\ref{tab:ap} reports edge-level average
+precision. At $L=24$ the two are within $0.0024$ on the test horizon, and on
+the four validation detection windows the graph model is ahead. Only at $L=48$
+is there a genuine ranking deficit, which we record separately rather than
+folding into the extraction finding, because merging the two would overstate
+how general the extraction mechanism is.
+
+\begin{table}[t]
+\caption{Edge-level average precision}
+\label{tab:ap}
+\centering\small
+\begin{tabular}{llcc}
+\toprule
+Split & $L$ & Boosted & GNN\\
+\midrule
+Test                   & 24 & 0.3944 & 0.3920\\
+Validation (detection) & 24 & 0.4246 & \textbf{0.4351}\\
+Test                   & 48 & \textbf{0.3868} & 0.3496\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The loss is created \emph{after} scoring, in extraction.
+Table~\ref{tab:clusters} gives the shape of the false alert clusters at the
+$F_1$ point on the test horizon. The baseline produces sixteen, every one of
+exactly three accounts---the minimum admissible size. The graph model produces
+one hundred and fifty-eight, of mean size $3.196$ and maximum six.
+
+\begin{table}[t]
+\caption{False alert cluster shapes, test, $L=24$, seed 0, $F_1$ point}
+\label{tab:clusters}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & Boosted & GNN\\
+\midrule
+False alert clusters & 16 & 158\\
+Mean accounts per cluster & 3.000 & 3.196\\
+Maximum accounts & 3 & 6\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The mechanism is the architecture's own inductive bias. Message passing makes a
+node's representation a function of its neighbourhood, so adjacent edges
+receive correlated scores. Independent false positives scattered across a
+window die at the three-account rule; correlated false positives arrive in
+connected neighbourhoods and clear it. Fig.~\ref{fig:mechanism} illustrates
+the difference. The property that is supposed to help the model find
+coordinated groups is the property that manufactures spurious ones.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  n/.style={circle,draw,minimum size=2.6mm,inner sep=0pt},
+  hit/.style={n,fill=black!55},
+  miss/.style={n,fill=white},
+  font=\scriptsize]
+\begin{scope}
+  \foreach \i in {0,...,4}\foreach \j in {0,...,2}{
+    \node[miss] (a\i\j) at (\i*0.52,\j*0.52) {};
+  }
+  \node[hit] at (0*0.52,1*0.52) {};
+  \node[hit] at (2*0.52,0*0.52) {};
+  \node[hit] at (4*0.52,2*0.52) {};
+  \node[align=center] at (1.04,-0.55) {scattered errors\\no component};
+\end{scope}
+\begin{scope}[xshift=3.5cm]
+  \foreach \i in {0,...,4}\foreach \j in {0,...,2}{
+    \node[miss] (b\i\j) at (\i*0.52,\j*0.52) {};
+  }
+  \node[hit] (c1) at (1*0.52,1*0.52) {};
+  \node[hit] (c2) at (2*0.52,1*0.52) {};
+  \node[hit] (c3) at (2*0.52,0*0.52) {};
+  \node[hit] (c4) at (1*0.52,0*0.52) {};
+  \draw[thick] (c1)--(c2)--(c3)--(c4)--(c1);
+  \node[align=center] at (1.04,-0.55) {correlated errors\\spurious cluster};
+\end{scope}
+\end{tikzpicture}
+\caption{Why score correlation costs the graph model. Filled nodes are accounts
+touched by false-positive edges. Scattered errors never reach three connected
+accounts; errors concentrated in a neighbourhood do, and are emitted as
+alerts.}
+\label{fig:mechanism}
+\end{figure}
+
+This is reported as a finding and was not repaired. No extraction rule was
+re-tuned after seeing it, because the extraction rule is part of the fixed
+protocol and changing it post hoc would invalidate every number above it. We
+note the obvious follow-up---an extraction rule less sensitive to score
+correlation, or per-neighbourhood score calibration---as future work rather
+than as a correction to this result.
+
+\subsection{Seed-level variation}
+Table~\ref{tab:seeds} reports the per-seed edge-level average precision
+underlying the test row of Table~\ref{tab:ap}. The spread across seeds
+($0.3829$ to $0.4108$, a range of $0.0279$) is an order of magnitude larger
+than the mean difference between the two architectures at the same lookback
+($0.0024$), which is the quantitative form of the claim that the two models
+rank equally well at $L=24$. It is also a caution: a single-seed comparison on
+this data could report either model as the better ranker.
+
+\begin{table}[t]
+\caption{Graph model, per-seed edge-level average precision, test, $L=24$}
+\label{tab:seeds}
+\centering\small
+\begin{tabular}{lccccc|c}
+\toprule
+Seed & 0 & 1 & 2 & 3 & 4 & mean\\
+\midrule
+AP & 0.3865 & 0.3913 & 0.3885 & 0.3829 & 0.4108 & 0.3920\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Case studies by campaign topology}
+\label{sec:cases}
+The aggregate figures conceal a structure worth making explicit: the three
+campaign topologies in this ledger behave differently under both detection and
+fragmentation. Table~\ref{tab:cases} summarises three representative
+campaigns.
+
+\begin{table}[t]
+\caption{Three campaigns, three behaviours}
+\label{tab:cases}
+\centering\small
+\begin{tabular}{lp{24mm}p{28mm}}
+\toprule
+Campaign & Topology & Behaviour\\
+\midrule
+211 & fan-out with a controlling hub & visibility stays at $1.0$ at every
+target: the hub's institution sees the whole campaign by the endpoint rule\\
+\addlinespace
+241 & bipartite, thirteen isolated pairs & structurally undetectable at both
+lookbacks; no three accounts are connected in any window. Visibility ladder
+$100\!\to\!77\!\to\!46\!\to\!23\%$\\
+\addlinespace
+219 & cycle & recovered cleanly under every condition tested\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Campaign 211 is the theorem made concrete: a hub account with many campaign
+counterparties cannot be fragmented away, because its own institution observes
+every edge incident to it. Campaign 241 is the undetectable tail made
+concrete: thirteen disjoint pairs can never form a three-account component, so
+no scorer and no amount of cooperation recovers it under this protocol, and its
+visibility ladder degrades steeply precisely because it has no hub to anchor
+it. Campaign 219 is the easy case, and it is worth noting that cycles are the
+topology that directed-multigraph architectures are specifically designed to
+detect \cite{egressy2024}---yet the tabular baseline recovers it too, from
+window statistics alone.
+
+These three cases also inform the demonstration interface built alongside the
+study. In a search over $64$ single-window settings, score averaging recovered
+a campaign that the institution's own model missed in two settings and was
+beaten by the institution's own model in none. Weak dominance of that kind is
+the honest summary at single-campaign granularity; the aggregate effect size is
+the quantity reported in Section~\ref{sec:fed-res} and in the full federated
+comparison that completes this study.
+
+\subsection{Earliness is null}
+\label{sec:earliness}
+Over matched campaigns, the difference in discovery lead between the two models
+is $0.0$\,h, and the bootstrap confidence interval contains zero in every seed,
+at both the $F_1$ point and the ten-per-day budget. At ten per day and seed
+zero, the boosted model finds thirteen campaigns the graph model misses, against
+one in the other direction. The two models do not differ in when they find a
+campaign, only in whether they find it. Earliness is therefore settled for this
+comparison and is not an axis on which the graph model can be defended.
+
+\subsection{A brittleness result}
+\label{sec:brittle}
+Under the \emph{no\_format} variant at $L=24$ and a ten-per-day budget, the
+graph model yields \emph{zero} qualifying clusters in all five seeds. At $L=48$
+the collapse is partial: two of five seeds yield zero and a third yields only
+one or two clusters. The baseline degrades but continues to produce clusters at
+both lookbacks. The graph model's dependence on the format field is thus not
+graceful; it does not merely score worse, it stops producing output of the
+required shape at the operating point of interest.
+
+\subsection{Structural reachability under fragmentation}
+\label{sec:struct-res}
+Theorem~\ref{thm:union} predicts that the union of isolated institutions
+attains \emph{at least} the centralized oracle recall.
+Table~\ref{tab:instceil} makes the arithmetic of that claim visible. No single institution can structurally
+reach more than about a quarter of the test campaigns, and most reach between a
+tenth and a fifth---yet their union reaches $0.893$, which is the centralized
+value to the digit.
+
+\begin{table}[t]
+\caption{Per-institution oracle ceiling, test horizon, $100\%$ visibility
+target. Each institution alone reaches a small fraction; on this horizon their
+union reaches the centralized ceiling exactly}
+\label{tab:instceil}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & seed 0 & seed 1\\
+\midrule
+Institution 0 & 0.125 & 0.107\\
+Institution 1 & 0.286 & 0.179\\
+Institution 2 & 0.107 & 0.161\\
+Institution 3 & 0.179 & 0.196\\
+Institution 4 & 0.268 & 0.179\\
+Institution 5 & 0.161 & 0.179\\
+Institution 6 & 0.214 & 0.232\\
+Institution 7 & 0.196 & 0.268\\
+\midrule
+Union of the eight & \textbf{0.893} & \textbf{0.893}\\
+Centralized & \textbf{0.893} & \textbf{0.893}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Measured on the test horizon, the centralized ceiling is
+$50/56 = 0.892857$, identical across all five model seeds, and the union
+ceiling agrees to the digit. On the full ledger the two agree exactly on both
+the validation and the test horizons: zero disagreement over $96$ comparisons,
+spanning four visibility targets, three assignment seeds and four campaign
+subsets, on the ceiling and on the subset membership alike.
+
+\emph{On the stress horizon they do not agree, and the disagreement is in the
+direction Remark~\ref{rem:nonmonotone} permits.} The union's oracle reaches
+$57$ of $76$ campaigns and the centralized oracle reaches $56$: the union
+reaches \emph{more}. One campaign of $76$ fails the purity rule in the whole
+graph and passes it inside a restricted view, exactly as the remark describes.
+Nothing is hidden from every institution---the theorem's direction is
+unaffected---but the equality is a measurement, and we report the horizon on
+which it fails rather than the two on which it holds. The contrasts of
+Sections~\ref{sec:fed-res} and \ref{sec:control} are taken on the test
+horizon, where the two denominators are measured identical, and the stress
+figures are flagged where they are not.
+
+The second consequence of the theorem---that sharing boundary-account features
+cannot move any ceiling---was likewise verified numerically, with maximum
+disagreement of exactly zero across $256$ ceiling cells.
+
+This is a negative structural result with a positive methodological use. It
+removes an entire class of explanation from the federated question in advance:
+whatever cooperation buys on this data, it is not the ability to assemble a
+group that no single institution could assemble.
+
+\subsection{The cost of separate detectors, and what it is not}
+\label{sec:fed-res}
+Eight separate detectors recover substantially less of the shared ceiling than
+one centralized model does, in every cell of the grid, and score averaging
+recovers none of the difference. That is the result; the attribution of it is
+the subject of Section~\ref{sec:control}, and the two are reported in that
+order because the second is what the first means.
+
+All figures below are over the full ledger: twelve cells (four visibility
+targets $\times$ three assignment seeds), $L=48$\,h, model seed $0$ in every
+arm so that no contrast carries a model-seed difference inside it, test
+horizon, recall relative to each arm's own ceiling. The two denominators are
+measured identical on this horizon (Section~\ref{sec:struct-res}), so a
+difference between the arms is a difference in detection and not in reach.
+
+\begin{table}[t]
+\caption{What each arrangement recovers of the shared ceiling. Test horizon,
+twelve cells, relative recall. \textsc{total}$_{10}$ holds the whole panel to
+ten false alert clusters a day; $F_1$ imposes no budget}
+\label{tab:ladder}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & \textsc{total}$_{10}$ & $F_1$\\
+\midrule
+One institution, alone & 0.172 & 0.322\\
+The eight, pooled by a supervisor & 0.412 & 0.630\\
+The eight, score-averaged, pooled & 0.370 & 0.675\\
+\textbf{Centralized} & \textbf{0.720} & \textbf{0.780}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two differences matter and both are paired per cell. Score averaging against
+isolation is the federated question as usually posed: institutions keep their
+data and exchange models. Its per-institution difference at
+\textsc{total}$_{10}$ is $-0.015$, four cells positive and eight negative, and
+it clears the resolution floor in \emph{none} of the twelve. The union-level
+difference is $-0.042$. This outcome was pre-registered with its reason before
+the sweep ran: the union's ceiling already equals the centralized ceiling on
+this horizon, so there was never structural headroom for coordination to
+recover---only scoring headroom, and sharing scores does not reach it. One
+real change is visible: averaging eliminates the floor thresholds. Across all
+$96$ institution-cells no selected threshold falls below $0.4$, against three
+near-floor selections without it, and the union's $F_1$-point cost falls from
+$1{,}321$--$2{,}119$ false alert clusters per day to $29$--$335$.
+
+The centralized contrast is the one with an effect. At \textsc{total}$_{10}$,
+centralized minus the pooled panel is $+0.308$ with all twelve cells positive,
+all twelve above the floor, and a range of $+0.22$ to $+0.42$---an interval
+pre-registered before the measurement and met exactly. Against the
+score-averaged panel it is $+0.350$, wider rather than narrower, so federation
+does not close the gap. At the $F_1$ point both differences shrink, to $+0.150$
+and $+0.105$, and their order reverses: averaging closes more of the gap where
+no budget is imposed than where one is. The same asymmetry between the
+$F_1$ point and the budget points appeared in the score-averaging contrast,
+where a threshold-stability explanation was proposed, tested against the full
+comparison and discarded because the rows did not support it. It recurs here
+between a different pair of arms and we report it without a mechanism.
+
+\begin{table}[t]
+\caption{Paired differences, test horizon, twelve cells, relative recall. The
+floor is two campaigns rendered in each row's own units. Score averaging
+clears it nowhere at the budget point}
+\label{tab:fedres}
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Contrast & \textsc{total}$_{10}$ & $F_1$ & above floor\\
+\midrule
+averaged $-$ isolated, per inst. & $-0.015$ & $+0.040$ & 0 of 12\\
+averaged $-$ isolated, pooled & $-0.042$ & $+0.045$ & 6 of 12\\
+centralized $-$ isolated, pooled & $\mathbf{+0.308}$ & $+0.150$ & \textbf{12 of 12}\\
+centralized $-$ averaged, pooled & $\mathbf{+0.350}$ & $+0.105$ & \textbf{12 of 12}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The centralized arm is a single detection run replicated across the twelve
+cells, because a centralized model cannot depend on a visibility assignment;
+its spread across those cells is therefore zero by construction and every
+variation in a difference belongs to the panel side. We verify the invariance
+rather than assume it, and the comparator reproduces the Phase~3 centralized
+figure exactly---campaign recall $0.6964285714$ against $0.6964285714$, the
+ceiling and the selected threshold identical---on two independent refits whose
+wall clocks differ by a factor of $1.52$ and whose outputs are byte-identical.
+
+\subsection{The control group: the cost cannot be attributed to visibility}
+\label{sec:control}
+The difference in Table~\ref{tab:fedres} compares a model trained on
+$9{,}111{,}385$ rows and $7{,}070$ positive edges against institutions trained
+on $1{,}003$ to $2{,}526$ positives each. Equal ceilings establish that the
+arms are measured over the same reachable campaigns; they say nothing about
+training volume. As reported, the contrast cannot separate \emph{sees less}
+from \emph{trained on less}, and the dataset's own topology provides the
+instrument that can.
+
+Hub campaigns---\textsc{fan-in}, \textsc{fan-out} and
+\textsc{gather-scatter}---are built around one central account, so every edge
+of such a campaign has the hub as an endpoint. Under the endpoint rule
+\eqref{eq:endpoint} the institution holding that account therefore observes
+\emph{the whole campaign}, at every visibility target, by construction, while
+training on one eighth of the ledger. For hub campaigns the visibility deficit
+is zero and the training-volume deficit is undiminished; for the remaining
+campaigns both are present. The difference of the two groups' differences
+removes whatever the two groups share and leaves what is specific to
+visibility. We pre-registered this analysis, its floors and its outcomes
+before computing it, including the outcome that would undermine
+Table~\ref{tab:fedres}.
+
+\begin{table}[t]
+\caption{The control group. Test horizon, twelve cells, raw campaign recall.
+Hub campaigns are fully visible to one institution by construction, so the gap
+measured on them contains no visibility deficit}
+\label{tab:control}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+\textsc{total}$_{10}$ & central. & panel & gap & floor\\
+\midrule
+Fragmentable (36 campaigns) & 0.500 & 0.282 & $+0.218$ & 0.056\\
+Hub control (20) & 0.900 & 0.521 & $\mathbf{+0.379}$ & 0.100\\
+\midrule
+\multicolumn{3}{l}{Difference of differences} & $\mathbf{-0.162}$ & 0.100\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{The gap is larger where visibility is complete.} At
+\textsc{total}$_{10}$ the difference of differences is $-0.162$ against a floor
+of $0.100$---the floor of the smaller group, since a difference of differences
+is resolved no finer than its coarsest term. It reproduces at a
+per-institution budget of ten per day ($-0.125$) and falls inside the floor
+only at the $F_1$ point ($-0.083$). The hub control group is more
+oracle-reachable than the fragmentable group on every horizon
+($1.000$ against $0.833$ on test), so the same proportional loss shows as a
+larger raw gap there; we therefore repeat the whole comparison with each
+group's gap divided by its own ceiling, and the verdict is unchanged on every
+slice. The outcome we pre-registered as confirming a visibility-specific cost
+is met at no operating point, on no horizon, under neither metric.
+
+\emph{The headline difference therefore cannot be attributed to visibility.}
+What the evidence supports is narrower and still substantial: with the
+visibility deficit held at zero by construction, the panel recovers
+$0.521$ where the centralized model recovers $0.900$ at
+\textsc{total}$_{10}$, and $0.763$ against $0.950$ at the $F_1$ point---twelve
+of twelve cells, above the floor, on both the test and the stress horizon.
+Eight separate detectors recover materially less than one pooled model, and
+the cause lies in training volume and in each institution choosing its own
+threshold on its own validation curve. This design separates both of those
+from visibility. It does not separate them from each other, and we do not
+choose between them.
+
+\subsection{Budgets bind differently under fragmentation}
+\label{sec:binding}
+An alert budget expressed per institution and the same budget expressed across
+a federation are different constraints, and conflating them produces a
+comparison of unlike quantities.
+
+Table~\ref{tab:budget} shows why. Granting every institution ten false alert
+clusters per day permits eighty across the federation, eight times what a
+centralized model at the same nominal budget may spend; the realised figure is
+$37.47$ per day. Matching the \emph{total} instead, by giving each institution
+$B/K$, produces $2.11$ per day and a materially lower recall. The honest
+primary comparison against a centralized model at ten per day is the
+matched-total row, not the per-institution row.
+
+\begin{table}[t]
+\caption{Union of isolated institutions, test, $100\%$ target, seed 0, under
+two readings of a ten-per-day budget}
+\label{tab:budget}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & per institution & matched total\\
+\midrule
+Budget granted to each institution & 10.0 & 1.25\\
+Realised false alerts / day (union) & 37.47 & 2.11\\
+Union campaign recall & 0.554 & 0.446\\
+Relative to ceiling & 0.620 & 0.500\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We therefore designate the $F_1$ point and the matched-total budget as the
+primary comparison points for all federated conditions, fixed in advance of any
+cooperative arm existing, and we record for every pooled figure how many of its
+constituent cells had a binding budget---because a budget that does not bind
+yields recall at the loosest available threshold, wearing a budget's name.
+
+\subsection{The federated training sweep}
+Table~\ref{tab:sweep} summarises the $96$-booster sweep that underlies the
+federated conditions. One property is worth recording because it contradicts an
+expectation we held in advance. We had provisioned for institution-cells too
+sparse in positives to train, with a reporting tier for cells holding fewer
+than ten positive edges and a separate record for cells holding none. On the
+full ledger no cell came close: the sparsest held $1{,}003$ positives, two
+orders of magnitude above the threshold. The provision cost nothing and remains
+in place for the cooperative conditions, but on this data it does not bind.
+
+A second expectation was also corrected by measurement. We had assumed that
+positive scarcity would be worst at the most fragmented target, where a
+campaign is spread thinnest. It is worst at the \emph{least} fragmented target,
+because concentrating a campaign into one institution leaves the other seven
+with none of it. Scarcity at the fragmented end is not a training-data problem
+at all; it is a question of whether three of a campaign's accounts remain
+connected inside one view, which is a ceiling question and is answered by
+Theorem~\ref{thm:union}.
+
+\begin{table}[t]
+\caption{Federated training sweep, full ledger}
+\label{tab:sweep}
+\centering\small
+\begin{tabular}{lc}
+\toprule
+Institution-cells trained & 96\\
+Cells untrained (no positives) & 0\\
+Cells flagged sparse ($<10$ positives) & 0\\
+Minimum positives in any cell & 1{,}003\\
+Mean positives per cell & 1{,}598\\
+Mean positive rate & 0.080\%\\
+Per-window class weight range & 435--4{,}015\\
+Total CPU time & 8{,}130\,s\\
+Peak resident memory & 5.35\,GB\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Robustness on the stress split}
+A fourth horizon segment, held out and used only for robustness reporting, is
+deliberately harder: it contains $76$ campaigns against the test split's $56$,
+with a lower oracle ceiling of $0.750$ against $0.893$. Under the isolated
+union at the $F_1$ point, campaign recall falls to $0.237$ and $0.395$ across
+the two seeds, that is $0.316$ and $0.526$ of its own ceiling, against $0.500$
+and $0.600$ on test. The direction is consistent---every arm degrades---but the
+seed-to-seed spread widens considerably, which is the expected behaviour of a
+smaller effective positive set and a reason we do not draw comparative
+conclusions from this segment.
+
+One detail of the stress split is worth recording because it looks like an
+error and is not. Its fully-observed subset contains only two campaigns, and
+recall on that subset is zero in every condition. With two campaigns a zero is
+uninformative, and we report the subset rather than suppressing it only so that
+the denominators are visible.
+
+\subsection{Institution heterogeneity}
+The eight institutions are not exchangeable. The partition assigns banks to
+institutions in descending order of volume, placing each into the
+least-loaded institution, which deterministically sends the ledger's largest
+bank to the first institution on every run. Volume is balanced to within one
+endpoint slot in $106{,}602$, but structure is not: the first institution holds
+one bank accounting for a third of its own load, against five to ten percent
+for the others, and consequently carries about $44\%$ more training positives.
+We therefore report the median, minimum and maximum across institutions beside
+every mean, and we state explicitly that the \emph{level} of a per-institution
+mean is not interpretable on its own; only differences between conditions,
+paired per institution, are.
+
+% ---- VII ------------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Report a ceiling}
+Without a ceiling, a campaign recall of $0.654$ reads as a mediocre result when
+it is in fact $0.796$ of what the protocol permits, and a method that improved
+recall to $0.82$ would appear to be progress when it had merely saturated.
+Ceilings also make cross-configuration comparison honest: raw recall at
+$L=48$ exceeds raw recall at $L=24$, but the longer window is further from its
+own ceiling, which is the opposite conclusion and the correct one. We would
+argue that any paper reporting group-level detection owes its reader this
+quantity, and that computing it costs one extra run of machinery the paper
+already has.
+
+\subsection{The scoring unit decides the architecture comparison}
+Had this study stopped at edge-level average precision, it would have concluded
+that the two models are equivalent at $L=24$ and that the graph model is
+slightly better on validation. The campaign-level protocol, which is the one
+that resembles the operational task, separates them decisively and in the
+direction opposite to the usual expectation. This is not a statement that
+graph models are unsuited to AML. It is a statement that the choice of
+evaluation unit can reverse an architectural conclusion, and that the unit
+should therefore be chosen to match the task rather than for convenience.
+
+\subsection{Inductive bias is not free}
+Score correlation among adjacent edges is precisely what allows message passing
+to reason about groups, and it is also what turns isolated errors into
+connected ones. Any pipeline that extracts groups by connectivity inherits that
+coupling. The practical implication is that a graph scorer and a
+connectivity-based extractor are not independent design choices: improving the
+former can degrade the pair. A plausible remedy is to make extraction aware of
+the score-generating process---for instance by calibrating scores within
+neighbourhoods, or by requiring a cluster to exhibit internal score variation
+inconsistent with smoothing---but we did not test it here and make no claim
+about it.
+
+\subsection{Implications for deployment}
+Three practical points follow for a team building such a system. First, choose
+and publish an alert budget before choosing a model; the ranking of our two
+detectors changes with it. Second, measure lead time separately from coverage,
+because interventions that improve one need not improve the other, as our
+ablation and our architectural comparison both show. Third, test degradation
+modes, not merely degradation: a model that stops emitting clusters entirely
+when a field becomes unavailable fails differently, and worse, than one whose
+recall declines.
+
+\subsection{The computational cost of cooperation}
+A practical objection to cooperative conditions is that they must be
+expensive---score averaging applies $K$ models instead of one, and evidence
+sharing requires an additional pass over the boundary set. Measured end to end,
+they are not. Relative to the isolated condition, score averaging costs
+$1.21\times$, evidence-augmented isolated scoring $0.85\times$, evidence-augmented
+federation $1.06\times$, and the additional training pass $1.46\times$, all
+within a per-cell timing spread of roughly $\pm 40\%$ attributable to load
+alone. The reason is that window featurisation dominates the cost and is shared
+across the $K$ models; the marginal cost of an extra scorer is a forward pass
+over a feature matrix that already exists.
+
+We report this because our own first estimates, taken from a single cell, were
+wrong by factors of up to four in both directions, and the error was visible
+only once several cells were timed in one process. Cost models built from one
+measurement of a warm-cache-sensitive pipeline should be treated as
+provisional.
+
+\subsection{On reporting negative results}
+Two of this paper's three substantive findings are negative: the graph model
+does not beat the baseline where it matters, and earliness does not distinguish
+them. A third---the structural theorem---removes a hypothesis rather than
+establishing one. We think this is the correct output for a study whose design
+fixes its protocol in advance and refuses to retune after seeing results, and
+we note that each negative finding is more actionable than the positive
+finding it displaced. ``The graph model is worse at usable alert volumes
+because extraction amplifies its correlated errors'' tells a practitioner what
+to change; ``the graph model is better at average precision'' does not.
+
+\subsection{Threats to validity of the architectural conclusion}
+We identify three. First, the graph model received a feature transform the
+baseline did not, which favours it, so the direction of our conclusion is
+conservative. Second, the extraction rule is fixed and connectivity-based;
+a different rule might not penalise correlated errors, and our finding is
+explicitly conditional on this one. Third, the comparison is at one depth and
+width for one backbone family. We mitigate the first by stating it, the second
+by naming it as the mechanism rather than as a defect of graph models in
+general, and the third not at all---it is a genuine limit on the scope of the
+claim.
+
+\subsection{Implications for cross-institution cooperation}
+Theorem~\ref{thm:union} narrows the case for data sharing in a way we did not
+anticipate. On this data, under an endpoint visibility rule, no amount of
+fragmentation makes a qualifying group structurally invisible to every
+participant. That means the argument for cooperation must be made on
+statistical grounds---better features, more training signal, better calibrated
+thresholds---and our measurements show those grounds are substantial, since
+the panel recovers $0.308$ less of a ceiling it shares with the centralized
+model. Section~\ref{sec:control} then narrows the list: the control group
+rules out \emph{partial view} as the identified cause, which leaves training
+signal and calibration. That is a more actionable conclusion than the one we
+set out to reach, because score averaging addresses neither, and our
+measurements show it recovers nothing. It also means that a federation which
+fails to close the gap has no structural excuse, which is a useful thing for
+an evaluation to be able to say.
+
+\subsection{What a reader should take from the numbers}
+It would be easy to read this paper as a comparison of two models and to take
+away the row in which one beats the other. We would prefer three different
+takeaways.
+
+The first is that $0.654$ means nothing without $0.821$. Every group-level
+detection number in this literature is bounded by a quantity that the authors
+can compute and usually do not, and the bound is not small---here it removes
+between a tenth and a fifth of the campaigns before any model runs. Reporting
+it costs one additional run of machinery the paper already contains.
+
+The second is that the evaluation unit is a modelling decision with
+consequences, not a presentational one. The same two models, on the same data,
+rank one way at the transaction level and the other way at the campaign level,
+and only one of those rankings corresponds to the deployed task.
+
+The third is that fragmentation and federation are separable questions, and
+separating them changes what a federated experiment can claim. Once
+Theorem~\ref{thm:union} establishes that the union of isolated institutions
+inherits the centralized ceiling, any subsequent federated gain or loss is
+attributable to scoring, and the experiment becomes a measurement of how much
+statistical strength cooperation recovers rather than a demonstration that
+cooperation is possible.
+
+\subsection{Artefact and record}
+The study maintains a single living record in which every reported figure is
+cross-referenced to the artefact that produced it, every frozen definition is
+dated, and every decision taken during the work---including those later
+reversed---is logged with its justification. Several numbers in this paper were
+corrected during preparation by that record rather than by re-analysis: a
+transcription error in an average-precision value, a cost model built from one
+cell that was wrong by a factor of four, and a spread statistic computed by
+mixing seeds. We mention this not as a claim of unusual rigour but because the
+specific mechanism---an executable cross-reference run as a test---was
+inexpensive and caught errors that review did not.
+
+% ---- VIII -----------------------------------------------------------------
+\section{Limitations}
+\label{sec:limits}
+
+\subsection{Synthetic data}
+The ledger is synthetic. Its campaign generator defines the typologies present,
+so the structurally undetectable tail is a property of that generator as much
+as of the window length, and the payment-format field may carry more signal
+than its real-world counterpart. We regard the protocol and the ceiling
+methodology as the transferable contributions; the specific numbers are
+properties of this benchmark.
+
+\subsection{Synthetic institutions}
+The institution partition is likewise constructed, built to hit visibility
+targets rather than observed from real correspondent relationships. $K=8$ is a
+construction, not a sample, so the per-institution mean does not estimate ``a
+typical bank''; it survives as a floor only because the cooperative conditions
+are paired per institution, so the atypicality of any one institution cancels
+in the contrast.
+
+\subsection{One architecture family}
+Only one graph architecture family was examined, at one depth and width. A
+different backbone, a different aggregation, or an extraction rule that
+penalises contiguity might reverse the architectural result. We do not claim
+otherwise. We claim that the straightforward version of the idea, tuned with
+equal effort, loses for a specific and measurable reason.
+
+\subsection{Seed scope in the federated study}
+The federated study's seeds are visibility seeds; all its models are trained at
+a single model seed. The model-seed spread at the centralized arm is $0.661$ to
+$0.696$ in recall, roughly $0.04$ in relative terms, which is approximately a
+sixth to a fifth of the isolated-to-centralized gap being measured. Differences
+between federated conditions smaller than that should not be read as real, and
+we state this before reporting any such comparison.
+
+\subsection{The identifying assumption of the control-group contrast}
+\label{sec:ident}
+The difference of differences in Section~\ref{sec:control} rests on an
+assumption we state rather than leave implicit: that everything other than
+the visibility deficit affects both groups \emph{equally}. The groups differ
+by topology by construction---hub campaigns are stars and the others are
+not---so if stars and non-stars degrade differently under eight separate
+detectors for reasons unrelated to visibility, the reversal has a second
+explanation and the contrast does not isolate what we claim it isolates.
+
+We do not think topology alone accounts for it. The reversal is $-0.162$
+against a floor of $0.100$, it survives dividing each group's gap by that
+group's own ceiling, and it reproduces on two horizons and at two of three
+operating points. But the assumption is not testable within this design, and a
+reader is entitled to it before reaching the conclusion rather than after.
+
+Two further asymmetries between the groups were recorded before the analysis
+and both shrink the measured difference of differences, so the reversal is not
+an artefact of either: the panel's per-institution share of a global budget
+bears more heavily on a campaign only one institution can find, and the
+control group's higher oracle reach gives its raw gap more room. A third
+asymmetry we had expected---that a fragmented campaign gives a supervisory
+union more independent chances to find it---is \emph{not present in the data}.
+An institution holding two spokes of a star observes two edges sharing the hub
+and can form a qualifying component, so the mean number of distinct
+institutions discovering the same campaign is comparable between the groups
+($1.53$ against $1.57$ at the $F_1$ point).
+
+\subsection{Training volume and threshold selection are not separated}
+With the visibility deficit held at zero by construction, the residual gap
+between the panel and the centralized model admits two explanations that our
+design does not distinguish: the centralized model trains on eight times the
+data, and each institution selects its operating threshold on its own
+validation curve rather than on a pooled one. Separating them requires
+training a centralized model on a subsample matched to one institution's
+volume, which we did not run. We therefore report both and choose neither.
+
+\subsection{The evidence-sharing condition was not run}
+The fourth cooperative condition---score averaging plus boundary-account
+evidence---is specified, implemented and verified end to end on a reduced
+sample, and was sequenced last and droppable. It has not been run on the full
+ledger, and every comparison in Section~\ref{sec:results} lists its two
+contrasts as skipped rather than omitting them silently.
+
+\subsection{A single extraction rule}
+Every result in this paper is conditional on connected-component extraction
+with a three-account floor. That rule is simple, legible and fixed in advance,
+which are its virtues; it is also the rule most sensitive to the score
+correlation that drives our principal architectural finding. We are explicit
+that Section~\ref{sec:where} reports an interaction between a scorer and an
+extractor, not a property of graph models in isolation. A study that varied the
+extractor would be a different and complementary contribution.
+
+\subsection{One benchmark, one scale}
+All results are on the HI-Small ledger. The larger ledgers in the same family
+would test whether the ceiling, the baseline's fraction of it, and the
+extraction mechanism persist at scale, and whether the undetectable tail
+shrinks or grows as the ledger densifies. We have not run them, and we would
+not expect the absolute numbers to transfer.
+
+\subsection{The endpoint visibility rule}
+Theorem~\ref{thm:union} depends on the endpoint rule \eqref{eq:endpoint}: an
+institution observes every transfer with at least one of its own accounts as an
+endpoint. This is the right model of a bank's own books. It is not the right
+model of every fragmentation one might care about---an institution that
+observes only outgoing transfers, or that loses counterparty identity at the
+boundary, would break the argument. The theorem should therefore be read as a
+statement about account-wise partitioning with full endpoint visibility, which
+is the situation of banks in a payment system, and not as a general claim that
+fragmentation never hides structure.
+
+\subsection{Threshold representability}
+In one institution-cell the $F_1$-optimal threshold lay beyond
+$1-10^{-7}$---that is, beyond the last threshold representable in single
+precision. That cell is excluded from the affected pooled statistic and named
+rather than silently dropped. This is a limit of the score representation, not
+of the grid, and extending the grid further is not possible without changing
+the score dtype.
+
+% ---- IX -------------------------------------------------------------------
+\section{Future Work}
+
+\subsection{Completing the federated comparison}
+The immediate continuation is the comparison the visibility ladder was built
+for: the same protocol under isolation, score averaging, score averaging with
+boundary-account evidence, and centralization, across the full ladder and all
+seeds. Theorem~\ref{thm:union} tells us in advance what that comparison cannot
+be explained by, which makes a null result as informative as a positive one. We
+would regard a federation that fails to close a provably non-structural gap as
+a reportable finding about score averaging rather than a failed experiment.
+
+\subsection{Extraction rules robust to score correlation}
+The finding in Section~\ref{sec:where} identifies a mechanism but does not
+establish that it is intrinsic. Two candidate remedies suggest themselves.
+Per-neighbourhood score calibration would remove the smoothing-induced
+component of a score before thresholding, so that a uniformly elevated
+neighbourhood produces no cluster. Alternatively, an extraction rule could
+require internal score heterogeneity consistent with genuine signal rather than
+with diffusion---for instance by rejecting components whose score variance is
+below what independent errors would produce. Either would test directly whether
+the graph model's deficit is removable, and both are cheap relative to
+retraining.
+
+\subsection{A second detection granularity}
+Between ten and eighteen percent of campaigns cannot form a qualifying cluster
+in any single window, and no improvement in scoring will recover them. These
+campaigns are not invisible---their transfers are present and frequently
+scored highly---they simply never assemble into three connected accounts
+simultaneously. A second granularity that accumulates pair-level or flow-level
+evidence across windows would address this population directly, at the cost of
+a more complex alerting semantics and a different false-alert accounting.
+
+\subsection{Calibrating the visibility model}
+The ladder is synthetic, built to hit visibility targets rather than observed
+from correspondent-banking structure. Calibrating it---by matching the
+distribution of $\mathrm{vis}(c,k)$ to statistics from a real payment
+network, even in aggregate---would turn the fragmentation cost from an
+illustrative quantity into an estimate, and would test whether the hub effect
+we observe in institution zero is an artefact of our assignment heuristic or a
+property of real banking concentration.
+
+\subsection{Beyond one architecture}
+Finally, the architectural comparison should be widened. Attention-based
+aggregation, deeper stacks, and explicitly subgraph-counting architectures
+each have a plausible claim to recovering structure that our three-layer
+GINEConv misses, and the protocol described here is indifferent to which
+scorer produces the edge scores. The value of fixing the protocol is precisely
+that such comparisons become cumulative rather than incommensurable.
+
+% ---- X --------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+
+Scoring money-laundering detectors one transaction at a time answers the wrong
+question. Moving to campaign-level recall with an explicit lead time, an
+unclamped oracle ceiling and a fixed alert budget changes the ranking of
+methods. A gradient-boosted edge scorer recovers $0.76$ to $0.80$ of the
+reachable campaigns at $3.8$ to $10.5$ false alert clusters per day with a
+median lead of $67$\,h, and a direction-aware message-passing network with
+equal tuning effort does not improve on it at any alert volume an analyst team
+could service. The reason is not ranking quality but the interaction between
+correlated neighbourhood scores and connectivity-based cluster extraction: the
+inductive bias that is supposed to help the model recognise coordinated groups
+is the same bias that manufactures spurious ones.
+
+The payment-format ablation and the architectural comparison agree on a point
+that is easy to overlook: both interventions move coverage and leave earliness
+untouched. Whatever determines how early a campaign is found on this data, it
+is not the quantities we varied. That is a useful negative constraint for
+anyone designing an early-warning system, because it suggests lead time is
+governed by when a campaign becomes structurally visible rather than by how
+well it is scored once it is.
+
+On the cross-institution question we prove that account-wise fragmentation
+cannot hide a qualifying group from every institution at once, so the union of
+isolated institutions inherits at least the centralized structural ceiling. We
+also show the converse does not follow, and measure where equality holds and
+where it does not. Against that shared ceiling, eight separate detectors
+recover $0.308$ of relative recall less than one pooled model at a matched
+alert budget, in all twelve cells, and score averaging recovers none of it.
+
+That difference \emph{cannot be attributed to visibility}, and the test that
+says so is one we designed into the study rather than one a reader had to ask
+for. On campaigns that are fully visible to a single institution by
+construction, the gap is larger than on campaigns no institution can see
+whole---$0.379$ against $0.218$, a reversal of $0.162$ against a floor of
+$0.100$. What the evidence supports is therefore a cost of \emph{separate
+detection} rather than of fragmented sight: a pooled panel of eight detectors
+recovers about a third less of what is reachable than one model does, and the
+explanations our design leaves standing are training volume and
+per-institution threshold selection, which it separates from visibility but
+not from each other.
+
+For an institution deciding whether to join a federation, that distinction is
+the operative one. If the cost were visibility, sharing scores would be the
+remedy and our measurements say it recovers nothing. If the cost is training
+volume and calibration, the remedy is sharing gradients or jointly calibrating
+thresholds---neither of which is what the federation literature usually means
+by score averaging, and both of which this study has made measurable.
+
+% ---- Appendices -----------------------------------------------------------
+\appendix
+
+\section*{Appendix A: The Threshold Grid}
+\addcontentsline{toc}{section}{Appendix A}
+
+Operating thresholds are selected from the fixed grid
+
+\begin{center}\small
+\begin{tabular}{l}
+\toprule
+$0.05,\ 0.1,\ 0.2,\ 0.3,\ 0.4,\ 0.5,\ 0.6,\ 0.7,\ 0.8,\ 0.9,$\\
+$0.95,\ 0.99,\ 0.995,\ 0.999,\ 0.9995,\ 0.9999,$\\
+$1-5\!\times\!10^{-5},\ 1-10^{-5},\ 1-5\!\times\!10^{-6},$\\
+$1-10^{-6},\ 1-5\!\times\!10^{-7},\ 1-10^{-7}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The tail follows a $5/1$ halving pattern per decade of $1-\tau$,
+continuing the spacing of the lower part of the grid. It terminates at
+$1-10^{-7}$ because the largest IEEE-754 single-precision value below one is
+$0.99999994$, so $1-10^{-8}$ is indistinguishable from $1.0$ in the score
+dtype. The value $1.0$ is excluded: under the rule $s_e \ge \tau$ it admits
+whatever rounds to exactly one on a given build, which is not reproducible
+across libraries or hardware, and it would also destroy the meaning of the
+grid-edge diagnostic described below.
+
+Two diagnostics accompany the grid. A chosen threshold at the \emph{top} of the
+grid means the optimum lies beyond the searched range, so the operating point
+was not found; such cells are excluded from the affected pooled statistic and
+named individually rather than silently dropped. A chosen threshold at the
+\emph{bottom} of the grid at the $F_1$ point means that the most sensitive
+threshold available is still optimal, which at the full ledger's positive rate
+of $0.102\%$ should not occur and is treated as a condition to stop and
+investigate rather than to record. At a budget point the bottom of the grid
+carries no such implication---it means only that the budget is not binding---and
+is reported with a binding flag as described in Section~\ref{sec:binding}.
+
+A finer tail gives threshold selection marginally more freedom and therefore
+marginally more selection variance. This is acceptable because the selection
+rule is fixed in advance and applied identically to every model and every
+condition, so it confers no advantage on any arm.
+
+\section*{Appendix B: Reproducibility Record}
+\addcontentsline{toc}{section}{Appendix B}
+
+The following practices were adopted during the study and are recorded here
+because several of them caught errors that would otherwise have reached the
+results.
+
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+\item \textbf{Traceability.} Every figure reported in the project record is
+mapped by a machine-checked table to the artefact file, row and command that
+produced it. The checker is executable and is run as part of the test suite.
+
+\item \textbf{Fixed definitions.} Matching thresholds, the extraction rule, the
+lookbacks, the seed counts and the comparison rules were frozen before models
+were fitted, and changes to any of them are recorded in a decision log with
+their justification and date.
+
+\item \textbf{Leakage as a test.} The separation between early stopping (which
+may read only the validation detection split) and threshold selection (which
+may read the full validation horizon) is enforced by a regression test rather
+than by convention.
+
+\item \textbf{Regression on re-fit.} The baseline was re-fitted from a clean
+session and required to reproduce its recorded test recall and
+relative-to-ceiling figures to three decimal places, including per-seed minima
+and maxima.
+
+\item \textbf{Measurement before design.} The full-batch training decision, the
+loss-scale diagnosis and the cost model for the federated sweep were each
+settled by measurement against a pre-stated decision rule rather than by
+estimate. In each case the first estimate was wrong, and in two of the three
+the error was large enough to have changed the design.
+
+\item \textbf{Sample runs are not results.} Development runs on a one-percent
+sample are recorded as development checks and may not be quoted as results, for
+a specific measured reason: the sample's positive rate of $3.3\%$ against the
+full ledger's $0.102\%$ moves per-window class weights by an order of magnitude
+and with them every selected threshold.
+
+\item \textbf{Named exclusions.} Cells excluded from a pooled statistic are
+named and counted alongside it; every pooled mean is accompanied by its median,
+minimum and maximum with the institutions that produced them, and by the
+number of cells it averages.
+\end{itemize}
+
+% ---- References -----------------------------------------------------------
+\begin{thebibliography}{99}
+\small
+\bibitem{altman2023} E. Altman, J. Blanu\v{s}a, L. von Niederh\"ausern,
+B. Egressy, A. Anghel, and K. Atasu, ``Realistic synthetic financial
+transactions for anti-money laundering models,'' in \emph{Adv. Neural Inf.
+Process. Syst. (Datasets and Benchmarks Track)}, 2023.
+
+\bibitem{weber2019} M. Weber, G. Domeniconi, J. Chen, D. K. I. Weidele,
+C. Bellei, T. Robinson, and C. E. Leiserson, ``Anti-money laundering in
+Bitcoin: Experimenting with graph convolutional networks for financial
+forensics,'' in \emph{KDD Workshop on Anomaly Detection in Finance}, 2019.
+
+\bibitem{weber2018} M. Weber, J. Chen, T. Suzumura, A. Pareja, T. Ma,
+H. Kanezashi, T. Kaler, C. E. Leiserson, and T. B. Schardl, ``Scalable graph
+learning for anti-money laundering: A first look,'' in \emph{NeurIPS Workshop
+on Challenges and Opportunities for AI in Financial Services}, 2018.
+
+\bibitem{egressy2024} B. Egressy, L. von Niederh\"ausern, J. Blanu\v{s}a,
+E. Altman, R. Wattenhofer, and K. Atasu, ``Provably powerful graph neural
+networks for directed multigraphs,'' in \emph{Proc. AAAI Conf. Artificial
+Intelligence}, 2024.
+
+\bibitem{chen2016} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting
+system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and
+Data Mining}, 2016, pp. 785--794.
+
+\bibitem{grinsztajn2022} L. Grinsztajn, E. Oyallon, and G. Varoquaux, ``Why do
+tree-based models still outperform deep learning on typical tabular data?,'' in
+\emph{Adv. Neural Inf. Process. Syst. (Datasets and Benchmarks Track)}, 2022.
+
+\bibitem{xu2019} K. Xu, W. Hu, J. Leskovec, and S. Jegelka, ``How powerful are
+graph neural networks?,'' in \emph{Int. Conf. Learning Representations}, 2019.
+
+\bibitem{hu2020} W. Hu, B. Liu, J. Gomes, M. Zitnik, P. Liang, V. Pande, and
+J. Leskovec, ``Strategies for pre-training graph neural networks,'' in
+\emph{Int. Conf. Learning Representations}, 2020.
+
+\bibitem{kipf2017} T. N. Kipf and M. Welling, ``Semi-supervised classification
+with graph convolutional networks,'' in \emph{Int. Conf. Learning
+Representations}, 2017.
+
+\bibitem{hamilton2017} W. L. Hamilton, R. Ying, and J. Leskovec, ``Inductive
+representation learning on large graphs,'' in \emph{Adv. Neural Inf. Process.
+Syst.}, 2017.
+
+\bibitem{velickovic2018} P. Veli\v{c}kovi\'c, G. Cucurull, A. Casanova,
+A. Romero, P. Li\`o, and Y. Bengio, ``Graph attention networks,'' in \emph{Int.
+Conf. Learning Representations}, 2018.
+
+\bibitem{pareja2020} A. Pareja, G. Domeniconi, J. Chen, T. Ma, T. Suzumura,
+H. Kanezashi, T. Kaler, T. B. Schardl, and C. E. Leiserson, ``EvolveGCN:
+Evolving graph convolutional networks for dynamic graphs,'' in \emph{Proc. AAAI
+Conf. Artificial Intelligence}, 2020.
+
+\bibitem{rossi2020} E. Rossi, B. Chamberlain, F. Frasca, D. Eynard, F. Monti,
+and M. Bronstein, ``Temporal graph networks for deep learning on dynamic
+graphs,'' in \emph{ICML Workshop on Graph Representation Learning}, 2020.
+
+\bibitem{dou2020} Y. Dou, Z. Liu, L. Sun, Y. Deng, H. Peng, and P. S. Yu,
+``Enhancing graph neural network-based fraud detectors against camouflaged
+fraudsters,'' in \emph{Proc. 29th ACM Int. Conf. Information and Knowledge
+Management}, 2020.
+
+\bibitem{liu2021} Y. Liu, X. Ao, Z. Qin, J. Chi, J. Feng, H. Yang, and Q. He,
+``Pick and choose: A GNN-based imbalanced learning approach for fraud
+detection,'' in \emph{Proc. Web Conf.}, 2021.
+
+\bibitem{chen2018} Z. Chen, L. D. Van Khoa, E. N. Teoh, A. Nazir,
+E. K. Karuppiah, and K. S. Lam, ``Machine learning techniques for anti-money
+laundering (AML) solutions in suspicious transaction detection: A review,''
+\emph{Knowledge and Information Systems}, vol. 57, no. 2, pp. 245--285, 2018.
+
+\bibitem{davis2006} J. Davis and M. Goadrich, ``The relationship between
+precision-recall and ROC curves,'' in \emph{Proc. 23rd Int. Conf. Machine
+Learning}, 2006, pp. 233--240.
+
+\bibitem{mcmahan2017} H. B. McMahan, E. Moore, D. Ramage, S. Hampson, and
+B. Ag\"uera y Arcas, ``Communication-efficient learning of deep networks from
+decentralized data,'' in \emph{Proc. Int. Conf. Artificial Intelligence and
+Statistics}, 2017.
+
+\bibitem{kairouz2021} P. Kairouz \emph{et al.}, ``Advances and open problems in
+federated learning,'' \emph{Foundations and Trends in Machine Learning},
+vol. 14, no. 1--2, pp. 1--210, 2021.
+
+\bibitem{suzumura2019} T. Suzumura, Y. Zhou, N. Baracaldo, G. Ye, K. Houck,
+R. Kawahara, A. Anwar, L. L. Stavarache, Y. Watanabe, P. Loyola, D. Klyashtorny,
+H. Ludwig, and K. Bhaskaran, ``Towards federated graph learning for
+collaborative financial crimes detection,'' in \emph{NeurIPS Workshop on Robust
+AI in Financial Services}, 2019.
+
+\bibitem{fey2019} M. Fey and J. E. Lenssen, ``Fast graph representation learning
+with PyTorch Geometric,'' in \emph{ICLR Workshop on Representation Learning on
+Graphs and Manifolds}, 2019.
+
+\bibitem{li2020} A. Li, Z. Qin, R. Liu, Y. Yang, and D. Li, ``Spam review
+detection with graph convolutional networks,'' in \emph{Proc. 28th ACM Int.
+Conf. Information and Knowledge Management}, 2019.
+
+\bibitem{wang2019} D. Wang, J. Lin, P. Cui, Q. Jia, Z. Wang, Y. Fang, Q. Yu,
+J. Zhou, S. Yang, and Y. Qi, ``A semi-supervised graph attentive network for
+financial fraud detection,'' in \emph{Proc. IEEE Int. Conf. Data Mining},
+2019.
+
+\bibitem{zhang2021} G. Zhang, J. Wu, J. Yang, A. Beheshti, S. Xue, C. Zhou,
+and Q. Z. Sheng, ``FRAUDRE: Fraud detection dual-resistant to graph
+inconsistency and imbalance,'' in \emph{Proc. IEEE Int. Conf. Data Mining},
+2021.
+
+\bibitem{bruss2019} C. B. Bruss, A. Khazane, J. Rider, R. Serpe, S. Nagrecha,
+and K. E. Hines, ``Graph embeddings at scale for financial services,'' in
+\emph{KDD Workshop on Deep Learning on Graphs}, 2019.
+
+\bibitem{breuer2020} A. Breuer, R. Eilat, and U. Weinsberg, ``Friend or faux:
+Graph-based early detection of fake accounts on social networks,'' in
+\emph{Proc. Web Conf.}, 2020.
+
+\bibitem{hooi2016} B. Hooi, H. A. Song, A. Beutel, N. Shah, K. Shin, and
+C. Faloutsos, ``FRAUDAR: Bounding graph fraud in the face of camouflage,'' in
+\emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining},
+2016.
+
+\bibitem{akoglu2015} L. Akoglu, H. Tong, and D. Koutra, ``Graph based anomaly
+detection and description: A survey,'' \emph{Data Mining and Knowledge
+Discovery}, vol. 29, no. 3, pp. 626--688, 2015.
+
+\bibitem{savage2016} D. Savage, Q. Wang, P. Chou, X. Zhang, and X. Yu,
+``Detection of money laundering groups using supervised learning in networks,''
+\emph{arXiv:1608.00708}, 2016.
+
+\bibitem{li2022} X. Li, S. Liu, Z. Li, X. Han, C. Shi, B. Hooi, H. Huang, and
+X. Cheng, ``FlowScope: Spotting money laundering based on graphs,'' in
+\emph{Proc. AAAI Conf. Artificial Intelligence}, 2020.
+\end{thebibliography}
+
+\end{document}

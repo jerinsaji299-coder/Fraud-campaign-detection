@@ -7389,6 +7389,10 @@ project-root/
                                         the mislabelled seed column run 1 stopped on - 336 keys, not 1,008 - so
                                         the defect stays inspectable. Superseded by the plain names above
       (only phase4_centralized_f.tar.gz is gitignored, and only because it bundles the files above)
+  Jerin_Saji_Conference_Paper.tex   the conference paper, SELF-CONTAINED: no .bib (30 inline \bibitem), no
+                                      \includegraphics (4 inline TikZ figures), no custom .cls, pure ASCII.
+                                      One file is the whole submission; the preamble reproduces the IEEE
+                                      geometry directly because IEEEtran.cls was not available
   backend/
     requirements.txt               Python dependencies: pandas, numpy, pyarrow, pyyaml, pytest, fastapi, uvicorn, pydantic
     pyproject.toml                 setuptools packaging for `fraudcamp` (src/ layout) + pytest `fulldata` marker
@@ -9368,6 +9372,30 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-10 (the paper is in the repository, as one self-contained file)**
+  — `Jerin_Saji_Conference_Paper.tex` at the repository root, byte-identical
+  to the working copy, sha256 `3846fd9f…f18b`, 2,265 lines, 118,466 bytes.
+
+  **It is the entire submission.** Verified rather than assumed: **0**
+  `\includegraphics`, `\input`, `\include`, `\bibliography`,
+  `\addbibresource` or `\lstinputlisting`; the bibliography is an inline
+  `thebibliography` with **30** `\bibitem`s; the four figures are inline
+  **TikZ**; there is no custom `.cls` or `.sty`, because the preamble
+  reproduces the IEEE conference geometry directly rather than loading
+  `IEEEtran.cls`; and the file is **pure ASCII**, so `inputenc` has nothing
+  exotic to resolve. It loads twenty packages, all of them standard CTAN:
+  `algorithm`, `algpseudocode`, `amsmath`, `amssymb`, `amsthm`, `array`,
+  `booktabs`, `caption`, `cite`, `enumitem`, `fontenc`, `geometry`,
+  `graphicx`, `hyperref`, `inputenc`, `mathptmx`, `microtype`, `multirow`,
+  `tikz`, `titlesec`.
+
+  Structural checks pass — all environments balanced (16 tables, 18
+  tabulars, 4 `tikzpicture`, 1 theorem, 1 remark, 3 algorithms), braces
+  balanced, **no undefined `
+ef`**. **It has not been compiled**: no TeX
+  distribution on this machine. That is the one claim here that rests on
+  inspection rather than on a run.
 
 - **2026-12-10 (the three documents, and a corrected theorem)** — the
   paper, the report and the deck are regenerated against the final numbers.
