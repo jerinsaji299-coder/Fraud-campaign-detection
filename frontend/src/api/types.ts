@@ -10,6 +10,10 @@ export interface Health {
   artifacts: Record<string, boolean>
   core_artifacts_available: boolean
   results_available: boolean
+  /** The committed Phase 4 results payload is being served. Distinct
+   * from `results_available`, which is about the per-run tables a Phase 5
+   * would have written and never did. */
+  phase4_results_available: boolean
   /** Core artifacts the server could not find; empty when all are present. */
   missing_artifacts: string[]
   /** Set when the artifacts sit one directory too deep. */
@@ -343,4 +347,173 @@ export interface DemoAggregate {
   reason: string | null
   rows: Record<string, unknown>[]
   source?: string
+}
+
+// --- Phase 4 results -------------------------------------------------------
+// The shape of `docs/reference/phase4_results_page.json`, served at
+// /api/results/phase4. Every figure here was pooled by
+// backend/scripts/results_page.py from the committed artifacts; the frontend
+// renders them and computes nothing.
+
+export interface LadderRow {
+  arm: 'isolated' | 'fedavg' | 'centralized'
+  reading: 'per_institution' | 'union' | 'pooled_ledger'
+  label: string
+  note: string
+  total_10: number
+  f1: number
+  cells: number
+  alerts_per_day_low: number | null
+  alerts_per_day_high: number | null
+  source: string
+  how: string
+}
+
+export interface NullRow {
+  unit: 'per_institution' | 'union'
+  operating_point: string
+  mean_difference: number
+  cells: number
+  n_positive: number
+  n_zero: number
+  n_negative: number
+  cells_above_floor: number
+  cells_above_floor_negative: number
+  resolution_floor: number
+  source: string
+  how: string
+}
+
+export interface HeadlineRow {
+  contrast: string
+  operating_point: string
+  mean_difference: number
+  cells: number
+  n_positive: number
+  n_zero: number
+  cells_above_floor: number
+  range_low: number
+  range_high: number
+  resolution_floor: number
+  pre_registered_low: number | null
+  pre_registered_high: number | null
+  source: string
+  how: string
+}
+
+export interface TargetPoint {
+  contrast: string
+  operating_point: string
+  visibility_target: number
+  mean: number
+  min: number
+  max: number
+  seeds: number
+}
+
+export interface TargetSpread {
+  between_target_spread_of_means: number
+  max_within_target_seed_spread: number
+  resolution_floor: number
+  gradient_resolvable: boolean
+}
+
+export interface ControlGroupRow {
+  group: 'treatment' | 'control' | 'control_hub_only'
+  n_campaigns: number
+  n_oracle_reachable: number
+  group_ceiling: number
+  centralized: number
+  union: number
+  gap_raw: number
+  gap_normalised: number
+  floor_raw: number
+}
+
+export interface Verdict {
+  eval_split: string
+  operating_point: string
+  metric: 'raw' | 'normalised'
+  gap_treatment: number
+  gap_control: number
+  did: number
+  did_floor: number
+  did_clears_floor: boolean
+  outcome: string
+}
+
+export interface Phase4Results {
+  artifact: string
+  derived: boolean
+  built: string
+  seed: null
+  seed_note: string
+  inputs: string[]
+  scope: {
+    lookback_h: number
+    model_seed: number
+    visibility_targets: number[]
+    assignment_seeds: number[]
+    cells: number
+    eval_split: string
+    test_subset: string
+    operating_points: string[]
+    primary_operating_point: string
+    floor_campaigns: number
+    note: string
+  }
+  ladder: LadderRow[]
+  fedavg_null: NullRow[]
+  thresholds: {
+    isolated: { defined: number; below_0_4: number; min_tau: number; source: string }
+    fedavg: { defined: number; below_0_4: number; min_tau: number; source: string }
+    how: string
+  }
+  headline: HeadlineRow[]
+  headline_by_target: {
+    points: TargetPoint[]
+    spreads: Record<string, TargetSpread>
+    source: string
+    how: string
+  }
+  control_group: {
+    pre_registered: string
+    amended: string | null
+    groups: Record<string, string[]>
+    table: ControlGroupRow[]
+    headline_did: Verdict
+    verdicts: Verdict[]
+    verdict_counts: Record<string, number>
+    outcome_a_met_anywhere: boolean
+    residual: { operating_point: string; centralized: number; panel: number; floor: number }[]
+    multiplicity: { eval_split: string; operating_point: string; group: string; mean_finders: number }[]
+    source: string
+    how: string
+  }
+  not_run: {
+    conditions: string[]
+    contrasts: { name: string; question: string; reason: string; sample_rows: number }[]
+    conditions_present: string[] | null
+    sample_caveat: string
+    source: string
+    how: string
+  }
+  lead_time: {
+    measured_centrally: Record<
+      string,
+      {
+        median_lead_time_h: number
+        median_normalized_lead_time: number
+        median_frac_observed_at_detection: number
+        seeds: number
+      }
+    >
+    phase4_lookback: string
+    metrics_in_the_phase4_comparison: string[]
+    lead_time_in_the_comparison: boolean
+    why_not_added: string
+    source: string
+    how: string
+  }
+  source: string
 }

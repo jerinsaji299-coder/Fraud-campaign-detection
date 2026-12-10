@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from app.schemas import HealthResponse, MethodologyResponse, SummaryResponse
 from app.services import methodology
@@ -12,7 +12,9 @@ router = APIRouter()
 
 
 @router.get("/health", response_model=HealthResponse, tags=["meta"])
-def health(store: ArtifactStore = Depends(get_store)) -> HealthResponse:
+def health(
+    request: Request, store: ArtifactStore = Depends(get_store)
+) -> HealthResponse:
     present = store.present()
     missing = store.missing_core()
 
@@ -37,6 +39,8 @@ def health(store: ArtifactStore = Depends(get_store)) -> HealthResponse:
         artifacts=present,
         core_artifacts_available=not missing,
         results_available=store.results_available,
+        phase4_results_available=getattr(
+            request.app.state, "results_payload", None) is not None,
         missing_artifacts=missing,
         nested_artifacts_dir=str(store.nested_dir) if store.nested_dir else None,
         hint=hint,

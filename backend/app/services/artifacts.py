@@ -65,6 +65,22 @@ def default_artifacts_dir() -> Path:
     return Path(__file__).resolve().parent.parent.parent / "artifacts"
 
 
+def default_reference_dir() -> Path:
+    """FRAUDCAMP_REFERENCE_DIR if set, else docs/reference.
+
+    Separate from the artifacts directory on purpose. `artifacts/` is
+    gitignored and regenerable - a local pipeline run can overwrite it. The
+    files under `docs/reference/` are the COMMITTED evidence a Kaggle session
+    produced, and they are what the Phase 4 figures are read from, so that a
+    figure on the dashboard cannot change because of something that happened
+    on one developer's laptop.
+    """
+    env = os.environ.get("FRAUDCAMP_REFERENCE_DIR")
+    if env:
+        return Path(env)
+    return Path(__file__).resolve().parents[3] / "docs" / "reference"
+
+
 def to_records(df: pd.DataFrame) -> list[dict]:
     """DataFrame -> JSON-safe dicts (numpy scalars unwrapped, NaN/NaT -> None)."""
     out = []

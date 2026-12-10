@@ -778,6 +778,116 @@ and that the headline cannot be attributed to visibility
 the README retracts the multiplicity asymmetry
 the proportional reading is marked as not pre-registered
 
+## results_page
+the payload declares itself derived with no seed
+and every input it names exists
+the page's scope is the frozen Phase 4 scope
+the page says the axis is the TARGET and not an achieved bin
+the ladder, one institution alone at total_10
+the ladder, one institution alone at f1
+and it is over twelve cells, not ninety-six rows
+the ladder, isolated (union) at total_10
+the ladder, isolated (union) at f1
+the ladder's alert cost, isolated (union), low end
+the ladder's alert cost, isolated (union), high end
+the ladder, fedavg (union) at total_10
+the ladder, fedavg (union) at f1
+the ladder's alert cost, fedavg (union), low end
+the ladder's alert cost, fedavg (union), high end
+the ladder, centralized (pooled_ledger) at total_10
+the ladder, centralized (pooled_ledger) at f1
+the ladder's alert cost, centralized (pooled_ledger), low end
+the ladder's alert cost, centralized (pooled_ledger), high end
+the centralized arm has ONE value over the twelve cells
+and the page says that zero spread is by construction
+the page marks the union as a supervisory reading
+4.2's null, per_institution at total_10: mean difference
+4.2's null, per_institution at total_10: signs
+4.2's null, per_institution at total_10: cells clearing the floor
+4.2's null, per_institution at f1: mean difference
+4.2's null, per_institution at f1: signs
+4.2's null, per_institution at f1: cells clearing the floor
+4.2's null, union at total_10: mean difference
+4.2's null, union at total_10: signs
+4.2's null, union at total_10: cells clearing the floor
+4.2's null, union at f1: mean difference
+4.2's null, union at f1: signs
+4.2's null, union at f1: cells clearing the floor
+THE NULL: score averaging clears the floor in no cell at total_10
+the threshold reading, isolated: defined points
+the threshold reading, isolated: selections below 0.4
+the threshold reading, fedavg: defined points
+the threshold reading, fedavg: selections below 0.4
+the headline, centralized - isolated at total_10: mean
+the headline, centralized - isolated at total_10: cells
+the headline, centralized - isolated at total_10: cells positive
+the headline, centralized - isolated at total_10: cells clearing the floor
+the headline, centralized - isolated at total_10: range
+the headline, centralized - isolated at f1: mean
+the headline, centralized - isolated at f1: cells
+the headline, centralized - isolated at f1: cells positive
+the headline, centralized - isolated at f1: cells clearing the floor
+the headline, centralized - isolated at f1: range
+the headline, centralized - fedavg at total_10: mean
+the headline, centralized - fedavg at total_10: cells
+the headline, centralized - fedavg at total_10: cells positive
+the headline, centralized - fedavg at total_10: cells clearing the floor
+the headline, centralized - fedavg at total_10: range
+the headline, centralized - fedavg at f1: mean
+the headline, centralized - fedavg at f1: cells
+the headline, centralized - fedavg at f1: cells positive
+the headline, centralized - fedavg at f1: cells clearing the floor
+the headline, centralized - fedavg at f1: range
+the page carries the 2026-12-01 pre-registered range
+the per-target reading, centralized - isolated: between-target spread
+the per-target reading, centralized - isolated: within-target seed spread
+the per-target reading, centralized - isolated: no gradient is claimable
+the per-target reading, centralized - fedavg: between-target spread
+the per-target reading, centralized - fedavg: within-target seed spread
+the per-target reading, centralized - fedavg: no gradient is claimable
+and every per-target point is over exactly three seeds
+per-target mean, centralized - fedavg at 1.0
+per-target mean, centralized - fedavg at 0.75
+per-target mean, centralized - fedavg at 0.5
+per-target mean, centralized - fedavg at 0.25
+per-target mean, centralized - isolated at 1.0
+per-target mean, centralized - isolated at 0.75
+per-target mean, centralized - isolated at 0.5
+per-target mean, centralized - isolated at 0.25
+the control table, treatment on test at total_10: campaigns and ceiling
+the control table, treatment on test at total_10: gap
+the control table, treatment on test at total_10: floor
+the control table, control on test at total_10: campaigns and ceiling
+the control table, control on test at total_10: gap
+the control table, control on test at total_10: floor
+the control table, control_hub_only on test at total_10: campaigns and ceiling
+the control table, control_hub_only on test at total_10: gap
+the control table, control_hub_only on test at total_10: floor
+THE REVERSAL the page reports as a finding
+and it clears its floor
+and the page's verdict for it is D_REVERSED
+the verdict counts over all eighteen slices
+and they sum to the slices that exist
+outcome (A) is met NOWHERE, and the page's field says so
+what remains at total_10: centralized
+what remains at total_10: the panel
+what remains at f1: centralized
+what remains at f1: the panel
+the retracted asymmetry, fragmentable: mean finders
+the retracted asymmetry, hub: mean finders
+the page names exactly the contrasts the comparison skipped
+evidence - isolated: rows on the 1% sample
+fedavg_evidence - fedavg: rows on the 1% sample
+fedavg_evidence - isolated: rows on the 1% sample
+fedavg_evidence - evidence: rows on the 1% sample
+and no evidence arm is present in the full-scale comparison
+lead time measured centrally at L=24
+and its seed count at L=24
+lead time measured centrally at L=48
+and its seed count at L=48
+the Phase 4 comparison carries NO lead-time metric
+and the page does not claim one exists
+
 ## project_document
 the document's bank count
 features, both lookbacks

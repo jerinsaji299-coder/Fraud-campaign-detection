@@ -112,6 +112,21 @@ export const CONDITION_ORDER: ConditionKey[] = [
   'centralized',
 ]
 
+/**
+ * The conditions that RAN on the full ledger, as of 2026-12-10.
+ *
+ * `CONDITION_ORDER` above stays at the design's five and must not be
+ * narrowed: Campaign Detail and the Visibility Lab key off it, and a
+ * condition the study defines is still a condition whether or not it has
+ * numbers. This subset exists so the Results page can show a legend for the
+ * three arms that have them, while naming `evidence` and `fedavg_evidence`
+ * in a section of their own instead of implying results for them.
+ *
+ * Stage 4.3 was specified, implemented and verified on the 1% sample, and
+ * sequenced last as droppable. If it is ever run, add the two keys here.
+ */
+export const CONDITIONS_RUN: ConditionKey[] = ['isolated', 'fedavg', 'centralized']
+
 export function conditionColor(condition: ConditionKey, mode: Mode = 'light'): string {
   return CATEGORICAL[mode][CONDITIONS[condition].slot]
 }

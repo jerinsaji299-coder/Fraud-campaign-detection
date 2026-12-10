@@ -87,6 +87,9 @@ const HEALTH = {
   artifacts: { 'campaigns.parquet': true, 'visibility/seed_0.parquet': true },
   core_artifacts_available: true,
   results_available: false,
+  // The Phase 4 payload IS served from 2026-12-10; the per-run tables
+  // above never will be, so the two flags differ on purpose here.
+  phase4_results_available: true,
 }
 
 function stubApi() {
@@ -161,9 +164,12 @@ describe('HomePage', () => {
     expect(
       await screen.findByText('Dataset processed and campaigns extracted'),
     ).toBeInTheDocument()
-    // results do not exist yet, so that stage is explicitly not marked done
-    const results = await screen.findByText(/Experiment results \(Phase 5\)/)
-    expect(results).toHaveTextContent('(not yet)')
+    // Phase 4's results DO exist, and the row tracks them rather than the
+    // per-run tables a Phase 5 would have written. Before 2026-12-10 this
+    // row read 'Experiment results (Phase 5)' and could only ever be
+    // '(not yet)', since Phase 5 was folded into Phase 4 as executed.
+    const results = await screen.findByText(/Phase 4 results published/)
+    expect(results).not.toHaveTextContent('(not yet)')
   })
 })
 

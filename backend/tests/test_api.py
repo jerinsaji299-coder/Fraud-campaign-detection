@@ -303,11 +303,21 @@ def test_methodology_works_without_artifacts(empty_client):
 # --- results ----------------------------------------------------------------
 
 
-def test_results_404_until_phase_5(client):
+def test_the_per_run_result_tables_404_and_point_at_phase_4(client):
+    """Renamed from `test_results_404_until_phase_5` on 2026-12-10.
+
+    "Until Phase 5" was the premise: these endpoints would start serving once
+    Phase 5 wrote `artifacts/results/`. Phase 5 was folded into Phase 4 as
+    executed, so nothing will ever write them and "until" was the wrong word.
+    They still 404 - what changed is that the message says why, and names the
+    endpoint that does carry Phase 4's figures.
+    """
     for path in ("/api/results/summary", "/api/results/detections"):
         r = client.get(path)
         assert r.status_code == 404
-        assert "not available yet" in r.json()["detail"]
+        detail = r.json()["detail"]
+        assert "folded into Phase 4" in detail, detail
+        assert "/api/results/phase4" in detail, detail
 
 
 def test_results_detections_404_with_campaign_filter(client):

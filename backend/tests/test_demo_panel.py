@@ -31,7 +31,15 @@ from fraudcamp.evaluation import clusters as cluster_tools
 
 @pytest.fixture
 def empty_app(tmp_path):
-    return TestClient(create_app(tmp_path))
+    """An app with NEITHER artifacts nor committed reference files.
+
+    `reference_dir` is pointed at the empty tmp_path too, from 2026-12-10.
+    Before that date the aggregate's empty state happened by itself, because
+    the full-scale comparison did not exist anywhere; now it is committed and
+    served, so the empty state has to be asked for explicitly or it could no
+    longer be exercised through the app at all.
+    """
+    return TestClient(create_app(tmp_path, reference_dir=tmp_path))
 
 
 def test_the_panel_endpoints_404_with_an_explanation_when_there_is_no_bundle(
@@ -199,6 +207,29 @@ def test_the_app_points_the_aggregate_at_a_full_scale_artifact(tmp_path):
     configured = str(app.state.demo_compare_csv)
     assert not demo_service.is_development_artifact(configured), configured
     assert configured.endswith("phase4_compare.csv")
+
+
+def test_the_aggregate_now_serves_the_committed_full_scale_comparison():
+    """The 2026-11-16 empty state has EXPIRED, and this is what expired it.
+
+    That decision was "sample runs are not results", and it still holds
+    unchanged - `is_development_artifact` still refuses any `*_dev` path and
+    `phase4_dev/` is still never served. What changed is that the full-scale
+    comparison was committed on 2026-12-06, so the card's reason for being
+    empty no longer applies. Pinned as a served row count, because "the rule
+    expired" is only true if something real is now being served.
+    """
+    from app.main import create_app
+
+    app = create_app()
+    served = demo_service.aggregate_table(app.state.demo_compare_csv)
+    assert served["available"] is True, served.get("reason")
+    assert served["rows"], "an available aggregate with no rows is an empty state"
+    assert "docs" in str(app.state.demo_compare_csv).replace("\\", "/"), (
+        "the comparison is read from the COMMITTED docs/reference/, not from "
+        "the gitignored artifacts/ directory, so a fresh clone serves it too"
+    )
+    assert not demo_service.is_development_artifact(app.state.demo_compare_csv)
 
 
 def test_a_nan_in_the_comparison_cannot_500_the_endpoint(tmp_path):

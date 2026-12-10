@@ -1,0 +1,694 @@
+{
+  "artifact": "phase4_results_page",
+  "purpose": "the figures the dashboard's /results page renders, pooled once here so the frontend computes nothing",
+  "derived": true,
+  "built": "2026-12-10",
+  "seed": null,
+  "seed_note": "no stochastic step: every figure is a mean or a count over rows a Kaggle session already wrote, so there is nothing here for a seed to control",
+  "inputs": [
+    "docs/reference/phase4_isolated_pooled.csv",
+    "docs/reference/phase4_isolated_union.csv",
+    "docs/reference/phase4_isolated_taus.csv",
+    "docs/reference/phase4_fedavg_union.csv",
+    "docs/reference/phase4_fedavg_taus.csv",
+    "docs/reference/phase4_centralized_summary.csv",
+    "docs/reference/phase4_compare.csv",
+    "docs/reference/phase4_compare.json",
+    "docs/reference/phase4_compare_sample.csv",
+    "docs/reference/phase4_control_group.csv",
+    "docs/reference/phase4_control_group.json",
+    "docs/reference/evaluate_baseline.csv"
+  ],
+  "scope": {
+    "lookback_h": 48,
+    "model_seed": 0,
+    "visibility_targets": [
+      1.0,
+      0.75,
+      0.5,
+      0.25
+    ],
+    "assignment_seeds": [
+      0,
+      1,
+      2
+    ],
+    "cells": 12,
+    "eval_split": "test",
+    "test_subset": "all",
+    "operating_points": [
+      "total_10",
+      "f1"
+    ],
+    "primary_operating_point": "total_10",
+    "floor_campaigns": 2,
+    "note": "every figure is read on the test split at subset all; the visibility axis is the TARGET the local search aimed at, not an achieved-visibility bin"
+  },
+  "ladder": [
+    {
+      "arm": "isolated",
+      "reading": "per_institution",
+      "label": "One institution, alone",
+      "note": "the level of a per-institution mean is not interpretable on its own - it is the floor every later arm is measured against, not a bank's expected performance",
+      "total_10": 0.172034,
+      "f1": 0.322127,
+      "cells": 12,
+      "alerts_per_day_low": null,
+      "alerts_per_day_high": null,
+      "source": "docs/reference/phase4_isolated_pooled.csv",
+      "how": "mean_over_all_institutions for metric recall_relative_to_own_ceiling, averaged over the twelve cells - the arm's own pooled statistic, not a flat mean over the 96 institution rows, which differs"
+    },
+    {
+      "arm": "isolated",
+      "reading": "union",
+      "label": "The eight, separately (union)",
+      "note": "a supervisory reading: a regulator or FIU receiving all eight alert streams, deduplicated. No bank can compute it",
+      "total_10": 0.411667,
+      "f1": 0.63,
+      "cells": 12,
+      "alerts_per_day_low": 38.95,
+      "alerts_per_day_high": 2119.16,
+      "source": "docs/reference/phase4_isolated_union.csv",
+      "how": "mean recall_relative_to_ceiling over the twelve cells, test / all; the alert range is min-max of false_alarms_per_day at the f1 point"
+    },
+    {
+      "arm": "fedavg",
+      "reading": "union",
+      "label": "The eight, score-averaged (union)",
+      "note": "all eight boosters score every edge of every view and the scores are averaged before thresholding; nothing is retrained",
+      "total_10": 0.37,
+      "f1": 0.675,
+      "cells": 12,
+      "alerts_per_day_low": 28.84,
+      "alerts_per_day_high": 334.95,
+      "source": "docs/reference/phase4_fedavg_union.csv",
+      "how": "mean recall_relative_to_ceiling over the twelve cells, test / all; the alert range is min-max of false_alarms_per_day at the f1 point"
+    },
+    {
+      "arm": "centralized",
+      "reading": "pooled_ledger",
+      "label": "Centralized (pooled ledger)",
+      "note": "one booster on the pooled ledger - one measurement replicated into twelve cells, so its spread across them is zero BY CONSTRUCTION and is never dispersion",
+      "total_10": 0.72,
+      "f1": 0.78,
+      "cells": 12,
+      "alerts_per_day_low": 10.53,
+      "alerts_per_day_high": 10.53,
+      "source": "docs/reference/phase4_centralized_summary.csv",
+      "how": "mean recall_relative_to_ceiling over the twelve cells, test / all; the alert range is min-max of false_alarms_per_day at the f1 point"
+    }
+  ],
+  "fedavg_null": [
+    {
+      "unit": "per_institution",
+      "operating_point": "total_10",
+      "mean_difference": -0.014525,
+      "cells": 12,
+      "n_positive": 4,
+      "n_zero": 0,
+      "n_negative": 8,
+      "cells_above_floor": 0,
+      "cells_above_floor_negative": 0,
+      "resolution_floor": 0.209998,
+      "source": "docs/reference/phase4_compare.csv",
+      "how": "mean of the twelve paired differences, one per (target, seed); a cell is above the floor when below_resolution_floor is false"
+    },
+    {
+      "unit": "per_institution",
+      "operating_point": "f1",
+      "mean_difference": 0.040436,
+      "cells": 12,
+      "n_positive": 10,
+      "n_zero": 0,
+      "n_negative": 2,
+      "cells_above_floor": 0,
+      "cells_above_floor_negative": 0,
+      "resolution_floor": 0.203069,
+      "source": "docs/reference/phase4_compare.csv",
+      "how": "mean of the twelve paired differences, one per (target, seed); a cell is above the floor when below_resolution_floor is false"
+    },
+    {
+      "unit": "union",
+      "operating_point": "total_10",
+      "mean_difference": -0.041667,
+      "cells": 12,
+      "n_positive": 3,
+      "n_zero": 2,
+      "n_negative": 7,
+      "cells_above_floor": 6,
+      "cells_above_floor_negative": 4,
+      "resolution_floor": 0.04,
+      "source": "docs/reference/phase4_compare.csv",
+      "how": "mean of the twelve paired differences, one per (target, seed); a cell is above the floor when below_resolution_floor is false"
+    },
+    {
+      "unit": "union",
+      "operating_point": "f1",
+      "mean_difference": 0.045,
+      "cells": 12,
+      "n_positive": 9,
+      "n_zero": 1,
+      "n_negative": 2,
+      "cells_above_floor": 8,
+      "cells_above_floor_negative": 2,
+      "resolution_floor": 0.04,
+      "source": "docs/reference/phase4_compare.csv",
+      "how": "mean of the twelve paired differences, one per (target, seed); a cell is above the floor when below_resolution_floor is false"
+    }
+  ],
+  "thresholds": {
+    "isolated": {
+      "defined": 94,
+      "below_0_4": 3,
+      "min_tau": 0.05,
+      "source": "docs/reference/phase4_isolated_taus.csv"
+    },
+    "fedavg": {
+      "defined": 94,
+      "below_0_4": 0,
+      "min_tau": 0.4,
+      "source": "docs/reference/phase4_fedavg_taus.csv"
+    },
+    "how": "selected tau at the f1 point over all 96 institution-cells; two per arm are undefined because the point was rejected at the grid top, which is why the denominator is 94 and not 96"
+  },
+  "headline": [
+    {
+      "contrast": "centralized - isolated",
+      "operating_point": "total_10",
+      "mean_difference": 0.308333,
+      "cells": 12,
+      "n_positive": 12,
+      "n_zero": 0,
+      "cells_above_floor": 12,
+      "range_low": 0.22,
+      "range_high": 0.42,
+      "resolution_floor": 0.04,
+      "pre_registered_low": 0.22,
+      "pre_registered_high": 0.42,
+      "source": "docs/reference/phase4_compare.csv",
+      "how": "mean of the twelve paired differences; the centralized side is one measurement replicated, so every bit of the spread is the union side's"
+    },
+    {
+      "contrast": "centralized - isolated",
+      "operating_point": "f1",
+      "mean_difference": 0.15,
+      "cells": 12,
+      "n_positive": 11,
+      "n_zero": 1,
+      "cells_above_floor": 11,
+      "range_low": 0.0,
+      "range_high": 0.28,
+      "resolution_floor": 0.04,
+      "pre_registered_low": null,
+      "pre_registered_high": null,
+      "source": "docs/reference/phase4_compare.csv",
+      "how": "mean of the twelve paired differences; the centralized side is one measurement replicated, so every bit of the spread is the union side's"
+    },
+    {
+      "contrast": "centralized - fedavg",
+      "operating_point": "total_10",
+      "mean_difference": 0.35,
+      "cells": 12,
+      "n_positive": 12,
+      "n_zero": 0,
+      "cells_above_floor": 12,
+      "range_low": 0.26,
+      "range_high": 0.44,
+      "resolution_floor": 0.04,
+      "pre_registered_low": 0.22,
+      "pre_registered_high": 0.42,
+      "source": "docs/reference/phase4_compare.csv",
+      "how": "mean of the twelve paired differences; the centralized side is one measurement replicated, so every bit of the spread is the union side's"
+    },
+    {
+      "contrast": "centralized - fedavg",
+      "operating_point": "f1",
+      "mean_difference": 0.105,
+      "cells": 12,
+      "n_positive": 10,
+      "n_zero": 2,
+      "cells_above_floor": 8,
+      "range_low": 0.0,
+      "range_high": 0.32,
+      "resolution_floor": 0.04,
+      "pre_registered_low": null,
+      "pre_registered_high": null,
+      "source": "docs/reference/phase4_compare.csv",
+      "how": "mean of the twelve paired differences; the centralized side is one measurement replicated, so every bit of the spread is the union side's"
+    }
+  ],
+  "headline_by_target": {
+    "points": [
+      {
+        "contrast": "centralized - fedavg",
+        "operating_point": "total_10",
+        "visibility_target": 1.0,
+        "mean": 0.3,
+        "min": 0.26,
+        "max": 0.38,
+        "seeds": 3
+      },
+      {
+        "contrast": "centralized - fedavg",
+        "operating_point": "total_10",
+        "visibility_target": 0.75,
+        "mean": 0.373333,
+        "min": 0.32,
+        "max": 0.44,
+        "seeds": 3
+      },
+      {
+        "contrast": "centralized - fedavg",
+        "operating_point": "total_10",
+        "visibility_target": 0.5,
+        "mean": 0.346667,
+        "min": 0.28,
+        "max": 0.44,
+        "seeds": 3
+      },
+      {
+        "contrast": "centralized - fedavg",
+        "operating_point": "total_10",
+        "visibility_target": 0.25,
+        "mean": 0.38,
+        "min": 0.34,
+        "max": 0.42,
+        "seeds": 3
+      },
+      {
+        "contrast": "centralized - isolated",
+        "operating_point": "total_10",
+        "visibility_target": 1.0,
+        "mean": 0.273333,
+        "min": 0.22,
+        "max": 0.34,
+        "seeds": 3
+      },
+      {
+        "contrast": "centralized - isolated",
+        "operating_point": "total_10",
+        "visibility_target": 0.75,
+        "mean": 0.26,
+        "min": 0.22,
+        "max": 0.28,
+        "seeds": 3
+      },
+      {
+        "contrast": "centralized - isolated",
+        "operating_point": "total_10",
+        "visibility_target": 0.5,
+        "mean": 0.36,
+        "min": 0.26,
+        "max": 0.42,
+        "seeds": 3
+      },
+      {
+        "contrast": "centralized - isolated",
+        "operating_point": "total_10",
+        "visibility_target": 0.25,
+        "mean": 0.34,
+        "min": 0.28,
+        "max": 0.4,
+        "seeds": 3
+      }
+    ],
+    "spreads": {
+      "centralized - isolated": {
+        "between_target_spread_of_means": 0.1,
+        "max_within_target_seed_spread": 0.16,
+        "resolution_floor": 0.04,
+        "gradient_resolvable": false
+      },
+      "centralized - fedavg": {
+        "between_target_spread_of_means": 0.08,
+        "max_within_target_seed_spread": 0.16,
+        "resolution_floor": 0.04,
+        "gradient_resolvable": false
+      }
+    },
+    "source": "docs/reference/phase4_compare.csv",
+    "how": "each target's mean is over three assignment seeds only; `gradient_resolvable` is false when the seed spread at one target exceeds the spread between the target means, which is the condition under which no ordering may be claimed"
+  },
+  "control_group": {
+    "pre_registered": "2026-12-10",
+    "amended": "2026-12-10 (per-group ceilings; three conservative biases)",
+    "groups": {
+      "treatment": [
+        "fragmentable"
+      ],
+      "control": [
+        "hub",
+        "unfragmentable"
+      ],
+      "control_hub_only": [
+        "hub"
+      ]
+    },
+    "table": [
+      {
+        "group": "treatment",
+        "n_campaigns": 36,
+        "n_oracle_reachable": 30,
+        "group_ceiling": 0.833333,
+        "centralized": 0.5,
+        "union": 0.282407,
+        "gap_raw": 0.217593,
+        "gap_normalised": 0.261111,
+        "floor_raw": 0.055556
+      },
+      {
+        "group": "control",
+        "n_campaigns": 20,
+        "n_oracle_reachable": 20,
+        "group_ceiling": 1.0,
+        "centralized": 0.9,
+        "union": 0.520833,
+        "gap_raw": 0.379167,
+        "gap_normalised": 0.379167,
+        "floor_raw": 0.1
+      },
+      {
+        "group": "control_hub_only",
+        "n_campaigns": 19,
+        "n_oracle_reachable": 19,
+        "group_ceiling": 1.0,
+        "centralized": 0.947368,
+        "union": 0.504386,
+        "gap_raw": 0.442982,
+        "gap_normalised": 0.442982,
+        "floor_raw": 0.105263
+      }
+    ],
+    "headline_did": {
+      "eval_split": "test",
+      "operating_point": "total_10",
+      "metric": "raw",
+      "gap_treatment": 0.217593,
+      "gap_control": 0.379167,
+      "did": -0.161574,
+      "did_floor": 0.1,
+      "did_clears_floor": true,
+      "outcome": "D_REVERSED"
+    },
+    "verdicts": [
+      {
+        "eval_split": "stress",
+        "operating_point": "f1",
+        "metric": "raw",
+        "gap_treatment": 0.170833,
+        "gap_control": 0.1875,
+        "did": -0.016667,
+        "did_floor": 0.055556,
+        "did_clears_floor": false,
+        "outcome": "B_NOT_SPECIFIC_TO_VISIBILITY"
+      },
+      {
+        "eval_split": "stress",
+        "operating_point": "f1",
+        "metric": "normalised",
+        "gap_treatment": 0.262821,
+        "gap_control": 0.225,
+        "did": 0.037821,
+        "did_floor": 0.066667,
+        "did_clears_floor": false,
+        "outcome": "B_NOT_SPECIFIC_TO_VISIBILITY"
+      },
+      {
+        "eval_split": "stress",
+        "operating_point": "per_inst_10",
+        "metric": "raw",
+        "gap_treatment": 0.079167,
+        "gap_control": 0.208333,
+        "did": -0.129167,
+        "did_floor": 0.055556,
+        "did_clears_floor": true,
+        "outcome": "D_REVERSED"
+      },
+      {
+        "eval_split": "stress",
+        "operating_point": "per_inst_10",
+        "metric": "normalised",
+        "gap_treatment": 0.121795,
+        "gap_control": 0.25,
+        "did": -0.128205,
+        "did_floor": 0.066667,
+        "did_clears_floor": true,
+        "outcome": "D_REVERSED"
+      },
+      {
+        "eval_split": "stress",
+        "operating_point": "total_10",
+        "metric": "raw",
+        "gap_treatment": 0.18125,
+        "gap_control": 0.291667,
+        "did": -0.110417,
+        "did_floor": 0.055556,
+        "did_clears_floor": true,
+        "outcome": "D_REVERSED"
+      },
+      {
+        "eval_split": "stress",
+        "operating_point": "total_10",
+        "metric": "normalised",
+        "gap_treatment": 0.278846,
+        "gap_control": 0.35,
+        "did": -0.071154,
+        "did_floor": 0.066667,
+        "did_clears_floor": true,
+        "outcome": "D_REVERSED"
+      },
+      {
+        "eval_split": "test",
+        "operating_point": "f1",
+        "metric": "raw",
+        "gap_treatment": 0.104167,
+        "gap_control": 0.1875,
+        "did": -0.083333,
+        "did_floor": 0.1,
+        "did_clears_floor": false,
+        "outcome": "B_NOT_SPECIFIC_TO_VISIBILITY"
+      },
+      {
+        "eval_split": "test",
+        "operating_point": "f1",
+        "metric": "normalised",
+        "gap_treatment": 0.125,
+        "gap_control": 0.1875,
+        "did": -0.0625,
+        "did_floor": 0.1,
+        "did_clears_floor": false,
+        "outcome": "B_NOT_SPECIFIC_TO_VISIBILITY"
+      },
+      {
+        "eval_split": "test",
+        "operating_point": "per_inst_10",
+        "metric": "raw",
+        "gap_treatment": 0.0625,
+        "gap_control": 0.1875,
+        "did": -0.125,
+        "did_floor": 0.1,
+        "did_clears_floor": true,
+        "outcome": "D_REVERSED"
+      },
+      {
+        "eval_split": "test",
+        "operating_point": "per_inst_10",
+        "metric": "normalised",
+        "gap_treatment": 0.075,
+        "gap_control": 0.1875,
+        "did": -0.1125,
+        "did_floor": 0.1,
+        "did_clears_floor": true,
+        "outcome": "D_REVERSED"
+      },
+      {
+        "eval_split": "test",
+        "operating_point": "total_10",
+        "metric": "raw",
+        "gap_treatment": 0.217593,
+        "gap_control": 0.379167,
+        "did": -0.161574,
+        "did_floor": 0.1,
+        "did_clears_floor": true,
+        "outcome": "D_REVERSED"
+      },
+      {
+        "eval_split": "test",
+        "operating_point": "total_10",
+        "metric": "normalised",
+        "gap_treatment": 0.261111,
+        "gap_control": 0.379167,
+        "did": -0.118056,
+        "did_floor": 0.1,
+        "did_clears_floor": true,
+        "outcome": "D_REVERSED"
+      },
+      {
+        "eval_split": "val",
+        "operating_point": "f1",
+        "metric": "raw",
+        "gap_treatment": 0.135965,
+        "gap_control": 0.047619,
+        "did": 0.088346,
+        "did_floor": 0.285714,
+        "did_clears_floor": false,
+        "outcome": "C_NOT_RESOLVABLE"
+      },
+      {
+        "eval_split": "val",
+        "operating_point": "f1",
+        "metric": "normalised",
+        "gap_treatment": 0.184524,
+        "gap_control": 0.055556,
+        "did": 0.128968,
+        "did_floor": 0.333333,
+        "did_clears_floor": false,
+        "outcome": "C_NOT_RESOLVABLE"
+      },
+      {
+        "eval_split": "val",
+        "operating_point": "per_inst_10",
+        "metric": "raw",
+        "gap_treatment": -0.013158,
+        "gap_control": 0.107143,
+        "did": -0.120301,
+        "did_floor": 0.285714,
+        "did_clears_floor": false,
+        "outcome": "C_NOT_RESOLVABLE"
+      },
+      {
+        "eval_split": "val",
+        "operating_point": "per_inst_10",
+        "metric": "normalised",
+        "gap_treatment": -0.017857,
+        "gap_control": 0.125,
+        "did": -0.142857,
+        "did_floor": 0.333333,
+        "did_clears_floor": false,
+        "outcome": "C_NOT_RESOLVABLE"
+      },
+      {
+        "eval_split": "val",
+        "operating_point": "total_10",
+        "metric": "raw",
+        "gap_treatment": 0.109649,
+        "gap_control": 0.202381,
+        "did": -0.092732,
+        "did_floor": 0.285714,
+        "did_clears_floor": false,
+        "outcome": "C_NOT_RESOLVABLE"
+      },
+      {
+        "eval_split": "val",
+        "operating_point": "total_10",
+        "metric": "normalised",
+        "gap_treatment": 0.14881,
+        "gap_control": 0.236111,
+        "did": -0.087302,
+        "did_floor": 0.333333,
+        "did_clears_floor": false,
+        "outcome": "C_NOT_RESOLVABLE"
+      }
+    ],
+    "verdict_counts": {
+      "B_NOT_SPECIFIC_TO_VISIBILITY": 4,
+      "D_REVERSED": 8,
+      "C_NOT_RESOLVABLE": 6
+    },
+    "outcome_a_met_anywhere": false,
+    "residual": [
+      {
+        "operating_point": "total_10",
+        "centralized": 0.9,
+        "panel": 0.520833,
+        "floor": 0.1
+      },
+      {
+        "operating_point": "f1",
+        "centralized": 0.95,
+        "panel": 0.7625,
+        "floor": 0.1
+      }
+    ],
+    "multiplicity": [
+      {
+        "eval_split": "test",
+        "operating_point": "f1",
+        "group": "fragmentable",
+        "mean_finders": 1.528205
+      },
+      {
+        "eval_split": "test",
+        "operating_point": "f1",
+        "group": "hub",
+        "mean_finders": 1.573099
+      }
+    ],
+    "source": "docs/reference/phase4_control_group.csv and docs/reference/phase4_control_group.json",
+    "how": "the difference of differences is treatment gap minus control gap, each gap taken within its own group over the twelve cells; `normalised` divides each group's gap by its own ceiling"
+  },
+  "not_run": {
+    "conditions": [
+      "evidence",
+      "fedavg_evidence"
+    ],
+    "contrasts": [
+      {
+        "name": "evidence - isolated",
+        "question": "what does sharing BOUNDARY EVIDENCE buy, own model (4.3a vs 4.1)",
+        "reason": "one arm not present",
+        "sample_rows": 896
+      },
+      {
+        "name": "fedavg_evidence - fedavg",
+        "question": "what does boundary evidence buy UNDER federation (4.3b vs 4.2)",
+        "reason": "one arm not present",
+        "sample_rows": 896
+      },
+      {
+        "name": "fedavg_evidence - isolated",
+        "question": "both mechanisms together, against the floor",
+        "reason": "one arm not present",
+        "sample_rows": 896
+      },
+      {
+        "name": "fedavg_evidence - evidence",
+        "question": "does score averaging still add anything once evidence is shared",
+        "reason": "one arm not present",
+        "sample_rows": 896
+      }
+    ],
+    "conditions_present": [
+      "isolated",
+      "fedavg"
+    ],
+    "sample_caveat": "the 1% development sample thins the background 100x, so its precision and false-alarm figures do not transfer; it is evidence that the code runs end to end, not a result",
+    "source": "docs/reference/phase4_compare.json (skipped) and docs/reference/phase4_compare_sample.csv",
+    "how": "every contrast the comparison could not take is listed in its own provenance with the question it would have answered, rather than omitted"
+  },
+  "lead_time": {
+    "measured_centrally": {
+      "24": {
+        "median_lead_time_h": 67.245,
+        "median_normalized_lead_time": 0.781124,
+        "median_frac_observed_at_detection": 0.344376,
+        "seeds": 5
+      },
+      "48": {
+        "median_lead_time_h": 68.166667,
+        "median_normalized_lead_time": 0.77507,
+        "median_frac_observed_at_detection": 0.327273,
+        "seeds": 5
+      }
+    },
+    "phase4_lookback": "48",
+    "metrics_in_the_phase4_comparison": [
+      "campaign_recall",
+      "recall_relative_to_ceiling"
+    ],
+    "lead_time_in_the_comparison": false,
+    "why_not_added": "a lead-time contrast across arms would need its own pre-registration, its own pairing rule and its own resolution floor - earliness is compared only on campaigns both detectors find, with coverage reported separately, and that rule has never been written for a federated contrast. Computing one now would be a new result presented as a rendering of an old one",
+    "source": "docs/reference/evaluate_baseline.csv and docs/reference/phase4_compare.csv",
+    "how": "five-seed mean of median_lead_time_h on test / all for xgboost_centralized at each lookback; the metric list is the distinct `metric` column of the Phase 4 comparison, which contains no lead-time metric"
+  }
+}

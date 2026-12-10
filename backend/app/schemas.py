@@ -20,6 +20,10 @@ class HealthResponse(BaseModel):
     artifacts: dict[str, bool]
     core_artifacts_available: bool
     results_available: bool
+    #: Whether the committed Phase 4 results payload is being served.
+    #: Separate from `results_available`, which is about the per-run
+    #: tables a Phase 5 would have written and never did.
+    phase4_results_available: bool = False
     #: Core artifacts the server could not find, empty when all are present.
     missing_artifacts: list[str] = []
     #: Set when the artifacts were found one directory too deep (the Windows

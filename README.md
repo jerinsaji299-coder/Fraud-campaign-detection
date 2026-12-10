@@ -183,7 +183,7 @@ no visibility reassignment is used in this phase.
 | 3.2 | Evaluation module (extraction, matching, lead time, bootstrap CIs) + oracle and random scorers | done, **validated on full data**; ceiling, miss diagnosis and the paired lookback comparison all measured and recorded |
 | 3.3 | XGBoost baseline: train, select tau on validation, evaluate on test | **done** — 20 boosters on the full data at commit `de48b35`, exit 0, no edge taus. Selected: the full model at L = 48 (validation recall 0.531 vs 0.385); test recall **0.679, the mean over five model seeds, per-seed range 0.661-0.696** (a seed range, *not* a confidence interval); 0.760 of the ceiling. Phase 4 compares against the model-seed-0 value, **0.696 / 0.780** — see [the two centralized numbers](#the-two-centralized-numbers-and-why-both-are-right). Format ablation settled; one campaign beats the ceiling |
 | 3.4 | GNN centralized (GINEConv edge classification) | **done** — all six sub-stages. 20 models on the full data (2 variants × 2 lookbacks × 5 seeds), both GPU sessions and the CPU session exit 0. **The GNN does not beat the baseline**: at a matched 10 FA/day budget it reaches 0.525 test recall against XGBoost's 0.654, and the gate report locates the shortfall at **cluster extraction, not edge ranking** |
-| 3.5 | Gate report | **done** as §3.4.5. The results files and the frontend Results page stay **deferred to Phase 5**, which is what populates `artifacts/results/` — Phase 3 produces no `runs.parquet`/`detections.parquet` |
+| 3.5 | Gate report | **done** as §3.4.5. The per-run results files stay unwritten: Phase 5 was **folded into Phase 4 as executed**, so nothing populates `artifacts/results/` and `/api/results/{summary,detections}` 404 permanently. The frontend Results page was **no longer deferred after 2026-12-10** — it is rebuilt against Phase 4's committed artifacts, see §[the Results page](#the-results-page--rebuilt-2026-12-10) |
 
 **Phase 4 — federated conditions (in progress)**
 
@@ -2703,9 +2703,10 @@ one in either observed case — which is why the reason is
 |---|---|
 | `federation/isolated.py` | the condition: the masking scorer, per-institution training, the per-institution oracle ceiling, the union (outcomes, and the deduplicating cluster pass), the two pooled means, the seven operating points, and `run_cell`, which both runners call so the local and Kaggle reports come from one code path |
 | `constants.PHASE4_SEEDS`, `constants.PHASE4_LOOKBACK_H` | the frozen scope **in code** — `[0, 1, 2]` and `48` — so a runner cannot drift from this README. `evaluate-isolated` refuses more than one lookback outright |
-| `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **560 passed, 25 skipped** |
+| `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **582 passed, 25 skipped** |
 | `tests/test_session_facts.py` | **16 tests** that pin a session's FACTS across the two documents that state them, rather than a list of strings: for every run-sheet section with a settings table, the notebook title, the Add Input rows, the cell order and the pre-registered exit codes are **parsed out of the sheet** and the README is required to carry them. Two checks are internal to the sheet and need no second document - the order line against the cells actually present, which is what the 2026-11-30 slip would have failed, and the settings table against the rows-to-tick table. Adding a session extends the suite with no edit |
 | `tests/test_session_cells.py` | **42 tests** over the two sessions whose cells are committed files, `d2/` (2026-11-30) and `f/` (2026-12-04): each notebook cell is **one** `subprocess.run([...], check=True)` of one file and nothing more, no cell uses IPython's `!python` (which does not raise on a nonzero exit), the files and the cells agree one-to-one, every file opens with the cell id it came from, `a` / `b` / `b2` / `j` are still pasted on purpose — and the cells whose every input is committed are **executed against this checkout**, which is the thing a pasted cell could never offer |
+| `tests/test_results_page.py` | **21 tests** over the Results page's chain, from the committed CSVs to the served payload. The page's failure mode is the opposite of the placeholder's: not promising a figure that does not exist, but showing one no artifact supports. So each pooling rule is checked against the file it came from **and** against a confusable alternative that is measured to differ - the isolated arm's mean over institutions against the median over them, the paired contrast against the cells it is paired over. The first version of one test compared against a flat mean over `phase4_isolated_institutions.csv` and **silently skipped**, because that file carries training facts and taus and no per-institution recall at all; it now pins alternatives that exist, with the reason in the docstring. Also: `--check` round-trips, an absent payload is a reported state, a payload missing a section reads as absent, and the verdict counts are re-derived as 8 / 4 / 6 because 6 / 4 / 6 was written once |
 | `tests/test_crosscheck_injections.py` | **10 tests** that verify the two cross-check sections which **read committed artifacts instead of recomputing them**, `twelve_cell_fedavg` and `comparison`. Editing the code proves nothing about those two, so each case builds a hard-linked shadow of `docs/reference`, replaces **exactly one** file with a perturbed copy, points the cross-check at the shadow and runs the one section — asserting that the **named** check goes red, because a suite that fails for the wrong reason is not evidence. A scratchpad harness on 2026-12-04, a test since: verification that lives in a scratchpad is unverified the moment the machine is cleaned |
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
@@ -4222,6 +4223,12 @@ rather than the run.
 
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
+| 2026-12-10 | **The Results page is served from a committed DERIVED PAYLOAD, not pooled by the API and not computed by the frontend.** `scripts/results_page.py` writes `docs/reference/phase4_results_page.json`; `/api/results/phase4` serves it verbatim; the page renders it. Rejected: pooling at API startup | The API reads `backend/artifacts/`, which is **gitignored** and holds none of the full-scale Phase 4 output, so "every figure comes from a committed artifact" and "the figure is served by the API" could not both hold without this. Pooling in the API would put the research rules — the isolated arm's own pooled statistic, the twelve-cell pairing, the centralized arm's by-construction zero spread — in a **second** implementation, and two implementations of a research rule are two chances to disagree about a published number. It would also leave the cross-check nothing committed to compare against. The precedent is exact: `phase4_control_group.json` is a derived artifact from committed outcome rows, with `seed: null` and its reason | `scripts/results_page.py`; `app/services/phase4.py`; `verify_phase4_crosscheck.py` section `results_page`; `tests/test_results_page.py` |
+| 2026-12-10 | **NO TREND LINE on the per-target figure, and the refusal is a field in the payload rather than a caption.** Four points with their observed three-seed ranges, and `gradient_resolvable: false` | The placeholder promised the gap would widen as visibility fell — the project's own hypothesis. Measured, `centralized − isolated` at `total_10` is **0.273 / 0.260 / 0.360 / 0.340** across targets 1.00 / 0.75 / 0.50 / 0.25 (not monotone), and the spread across the three assignment seeds **at one target** reaches **0.160** against **0.100** between the four target means. The noise within a target exceeds the whole range across targets, so the ordering is not resolvable at three seeds per target. Putting the refusal in the payload rather than in prose means it cannot be softened without the figure changing, which is the same posture as `floor_decidable`. Widening to five seeds would re-open a frozen scope and bind 4.2 and 4.4 too, so it is not proposed here | `headline_by_target.spreads` in the payload; `results_page` checks "no gradient is claimable" |
+| 2026-12-10 | **The Results page shows THREE arms and names the other two as not run; `CONDITION_ORDER` is unchanged and a `CONDITIONS_RUN` subset is added beside it** | `evidence` and `fedavg_evidence` are specified, implemented and verified end to end on the 1% sample, and have never run on the full ledger — listing them in a legend beside arms that have numbers implies results they do not have, and omitting them entirely hides a named gap. A section naming their four unanswered questions does neither. The shared constant is not narrowed because **Campaign Detail and the Visibility Lab key off it**, and a condition the study defines is still a condition whether or not it has numbers; changing it for one page's presentation would change what those pages mean by a condition | `theme.ts` `CONDITIONS_RUN`; `not_run` in the payload; `phase4_compare.json` (skipped) |
+| 2026-12-10 | **LEAD TIME is named as absent WITH the figure that was measured, not as a blank.** The page states the Phase 3 central median — 68.2 h at L = 48, five-seed mean — alongside the fact that no cross-arm contrast exists. A contrast is **not** computed | A reader shown only "no figure" concludes lead time was never measured at all, which is false and understates the project. What is genuinely missing is a *contrast*: `phase4_compare.csv` carries `campaign_recall` and `recall_relative_to_ceiling` and no lead-time metric, and the per-campaign hours exist in every outcomes file, so one **could** be taken — which is exactly why it must not be taken here. Earliness is compared only on campaigns both detectors find, with coverage reported separately; that rule has never been written for a federated contrast, and a figure needs its own pre-registration and resolution floor. Computing it inside a page rebuild would be a new result presented as a rendering of an old one | `lead_time` in the payload; `evaluate_baseline.csv`; the three comparison rules in §[Methodological rules] |
+| 2026-12-10 | **The live panel's aggregate empty state is RETIRED because its reason expired, and the 2026-11-16 refusal is left untouched.** `demo_compare_csv` now reads `docs/reference/phase4_compare.csv`; `create_app` gains an injectable `reference_dir` | The 2026-11-16 decision was "sample runs are not results". It still holds exactly as written: `aggregate_table` still refuses any `*_dev` path, and `phase4_dev/` is still never served. What that decision additionally did was point the card at `artifacts/phase4/phase4_compare.csv`, a path the finished sweep was expected to write and **nothing ever wrote**; the comparison was committed to `docs/reference/` on 2026-12-06 instead. So the card's stated reason — *"the Phase 4 sweep is still running"* — became false, and an empty state that gives a false reason is worse than no empty state. Read from `docs/reference/` and not `artifacts/` because the latter is gitignored and regenerable: a dashboard figure must not change because of a local pipeline run. `reference_dir` is injectable so the empty state stays exercised end to end rather than becoming untestable | `app/main.py`; `test_demo_panel.py::test_the_aggregate_now_serves_the_committed_full_scale_comparison` |
+| 2026-12-10 | **OPEN, logged not done: the check-name manifest should record expected STATUS, not only the name.** A ` [skip]` marker per line, failing both on an unmarked skip and on a marked name that has started passing | Measured against the real manifest while fixing the `project_overview.md` case mismatch. A section that skips **wholesale** is caught twice — 62 missing names and 1 unmanifested — so the mechanism works for that case and those 62 checks were never silently skippable. But the audit compares names and not statuses, and skips do not affect the exit code, so **a skip that keeps its manifested name passes both audit rows**. `project_document`'s `figure()` helper does exactly that whenever a regex stops matching the document, as does `checker.check(..., actual=None)`: a check can be *silenced* as opposed to removed, with the manifest green and exit 0. Nothing is silent today (**0 skipped**), so this extends the mechanism rather than repairing a live defect — which is why it is logged for a decision instead of taken | `manifest_audit`; `Checker.skip`; the 2026-12-10 changelog entry |
 | 2026-11-28 | **The twelve-cell report is filed under the PLAIN `phase4_isolated.*` names**, which is what C1's and C2's session-scoped names were reserved for | It is the stage 4.1 result rather than one session's evidence, and every existing pointer to "the report" — `phase4_crosscheck.md`, the run sheet's §5n, the artifacts index — was written against the plain names. The session-scoped files stay: they are the evidence for the gate verdict and for C2's two findings, and they are what `assembly_path` re-derives the reload path from | `docs/reference/phase4_isolated.*`; §[the twelve-cell report](#the-twelve-cell-report-session-c3--done-2026-11-28) |
 | 2026-11-28 | **The 0.0357 decision threshold is named a RESOLUTION floor, not a seed-noise floor: it is 2/56, two campaigns, twice the smallest difference campaign recall can express.** The Phase 3 five-model-seed coincidence is recorded separately, as is 4.1's own across-seed spread | Campaign recall is `k / 56`, so the smallest expressible difference is **1/56 = 0.0179** and the floor is two of them — no estimation needed. It also equals the Phase 3 five-model-seed spread exactly, because that spread was **37, 39, 37, 39, 38 of 56** campaigns and any spread in a 1/56-quantised metric is a whole number of campaigns; the two readings are the same number written twice. **But the code's `SEED_NOISE_FLOOR` names a provenance that does not transfer to Phase 4**, which fixes model seed 0 and varies the *visibility assignment* instead, so the Phase 3 quantity is held invisible here. The corroboration that does come from Phase 4's own seeds is 4.1's across-seed spread of the pooled `total_10` mean — **0.0134 / 0.0223 / 0.0357 / 0.0223** at targets 1.0 / 0.75 / 0.50 / 0.25 — so the floor sits **at the top of the observed spread**. For a paired Δ it is deliberately **conservative**: those spreads carry assignment variance, and a paired difference is taken within a seed, where both arms share the assignment, the views, the ceilings and the boosters, so that variance cancels from the difference but not from the spreads. Erring that way can only call a real effect inconclusive, never the reverse | §[4a](#4a-what-the-00357-floor-is-and-what-it-is-not); `compare.SEED_NOISE_FLOOR`; `evaluate_baseline.csv` |
 | 2026-11-28 | **TICKET, not done: rename `SEED_NOISE_FLOOR` and `below_seed_noise_floor` to say *resolution floor*.** To be done with 4.2's reporting code, not in a proposal | The name asserts the number was estimated from the seeds this phase varies, and it was not — it was estimated from Phase 3's **model** seeds, which Phase 4 holds at 0. The number itself does not change, and nor does any result; only the claim the column name makes about where it came from. **DONE 2026-11-30**, with the floor correction — see that row | `federation/compare.py` |
@@ -5872,7 +5879,7 @@ assignment — which is why it was settled before rather than after. O1 was
 **not reopened**: the comparator is `matched_seed0`, decided 2026-11-15.
 [§7](#7-the-two-runs--2026-12-06-and-the-one-label-the-first-got-wrong)
 is what the two runs did and
-[§8](#8-the-result--fragmentation-costs-recall-and-federation-does-not-close-the-gap)
+[§8](#8-the-result--fragmentation-costs-recall-and-federation-does-not)
 is the result.
 
 > **REVISED 2026-12-01, before approval: 4.4 is a TRAIN plus an evaluate.**
@@ -7439,10 +7446,18 @@ project-root/
         meta.py                   /health, /summary, /methodology
         campaigns.py              /campaigns (filter, sort, search, paginate), /campaigns/{id}
         visibility.py             /campaigns/{id}/visibility, /visibility/distribution
-        results.py                /results/summary, /results/detections (404 until Phase 5)
+        results.py                /results/phase4 (stage 4's figures, served from the committed
+                                    payload); /results/summary, /results/detections still 404 -
+                                    Phase 5 was folded into Phase 4 as executed
       services/
-        artifacts.py              ArtifactStore: loads+caches artifacts, guarded accessors, JSON coercion
+        artifacts.py              ArtifactStore: loads+caches artifacts, guarded accessors, JSON coercion;
+                                    default_reference_dir() -> docs/reference, the COMMITTED evidence,
+                                    kept separate from the regenerable artifacts/ directory
         methodology.py            frozen definitions as structured JSON, values read from constants
+        demo.py                   the live panel's bundle, its scoring run, and aggregate_table
+                                    (which refuses any *_dev path). Previously missing from this list
+        phase4.py                 loads the committed Phase 4 results payload at startup and does NO
+                                    arithmetic; a payload missing a required section reads as ABSENT
     scripts/
       make_sample.py              run ON KAGGLE: all pattern txns + random 1% of the rest, seed 42
       make_demo_data.py           seeded SYNTHETIC dev dataset (not the research sample)
@@ -7458,6 +7473,14 @@ project-root/
                                     composition per institution, and campaign accounts
                                     owned against campaign accounts visible
       run_pipeline.py             runs the pipeline end to end; prints every Verified-numbers value; --export writes artifacts
+      control_group.py            stage 4.5: the topology control group and its difference of
+                                    differences, from committed per-campaign outcome rows. No run,
+                                    no seed. Writes docs/reference/phase4_control_group.{csv,json}.
+                                    Previously missing from this list
+      results_page.py             the Results page's payload: pools the committed Phase 4 artifacts
+                                    into docs/reference/phase4_results_page.json, which the API
+                                    serves and the frontend renders. --check reports drift and
+                                    writes nothing. The ONLY place the pooling rules live
       verify_phase4_crosscheck.py  re-derives every committed Phase 4 figure from its source file
       verify_phase4_crosscheck_manifest.txt  the expected check NAMES, by section, that the
                                     script above compares every run against: a check that
@@ -7568,7 +7591,8 @@ project-root/
         CampaignExplorerPage.tsx  filter/sort/search/paginate table
         CampaignDetailPage.tsx    graph, replay, visibility controls, bank's-eye view, metadata
         VisibilityLabPage.tsx     the toy + real achieved-visibility distributions per target
-        ResultsPage.tsx           empty state + labelled outlines of the planned figures
+        ResultsPage.tsx           Phase 4's figures, rendered from /api/results/phase4; computes
+                                    nothing, and shows an empty state if the payload is unbuilt
         MethodologyPage.tsx       /api/methodology rendered as cards
         campaignFilters.ts        pure filter logic (query building, chips, sorting)
         campaignFilters.test.ts   filter logic tests
@@ -7902,6 +7926,16 @@ project-root/
   `FRAUDCAMP_ARTIFACTS_DIR` says otherwise. It starts fine with no
   artifacts at all — `/api/health` reports what is missing and the data
   endpoints return 503 telling you to run the export.
+- **Rebuild the Results page's payload** (after any Phase 4 artifact
+  changes; runs no models and needs no dataset):
+  ```
+  cd backend
+  python scripts/results_page.py           # writes docs/reference/phase4_results_page.json
+  python scripts/results_page.py --check   # reports drift, writes nothing
+  ```
+  The server reads it **at startup**, so restart the backend afterwards. The
+  `--check` form is the drift alarm: it exits 1 if any pooled figure no longer
+  matches the artifacts it was built from.
 - **Start the frontend dev server:**
   ```
   cd frontend
@@ -8205,11 +8239,17 @@ writes these small derived files to the config's `artifacts_dir`
 > `artifacts/phase4_dev/` hold development checks built from the 1% sample.
 > Nothing under a `*_dev` directory is a result, and since 2026-11-16 that is
 > enforced rather than merely documented: `demo_service.aggregate_table`
-> refuses to serve any file whose path contains such a directory. The
-> **full-scale** Phase 4 comparison belongs at
-> `artifacts/phase4/phase4_compare.csv` — unpack it there from the completed
-> sweep's output, and the live panel's aggregate card fills itself in. Until
-> then that card is a deliberate empty state.
+> refuses to serve any file whose path contains such a directory, and that
+> refusal is unchanged.
+>
+> **What changed on 2026-12-10 is where the full-scale comparison is read
+> from.** It is `docs/reference/phase4_compare.csv` — committed on 2026-12-06
+> by the finished sweep — and not `artifacts/phase4/phase4_compare.csv`, a
+> path nothing ever wrote. `artifacts/` is gitignored and regenerable, so a
+> figure on the dashboard could otherwise change because of a local pipeline
+> run; `docs/reference/` is the committed evidence. The live panel's aggregate
+> card now serves its 336 test rows instead of an empty state, because the
+> reason for that empty state expired rather than the rule being relaxed.
 
 **`summary.json`** — everything the Dataset page needs without touching
 the raw data:
@@ -8294,7 +8334,10 @@ Status codes used throughout:
 
 **`/api/health`** — `status`, `artifacts_dir`, `artifacts` (a map of every
 expected artifact path to whether it exists), `core_artifacts_available`,
-`results_available`, plus `missing_artifacts`, `nested_artifacts_dir` and a
+`results_available`, `phase4_results_available` (whether the committed Phase 4
+payload is being served — **a different question** from `results_available`,
+which is about the per-run tables that will never exist), plus
+`missing_artifacts`, `nested_artifacts_dir` and a
 human-readable `hint` when something is wrong (see
 [Installing artifacts from Kaggle](#installing-artifacts-from-kaggle)).
 Works even with no artifacts at all, so the frontend's API-status indicator
@@ -8349,9 +8392,22 @@ each with `key`, `title`, `definition`, `value` and `reason`. Every
 uses — so the published methodology cannot drift from what the code did.
 Served even when no artifacts exist.
 
+**`/api/results/phase4`** — **stage 4's figures, and what the Results page
+renders.** Serves `docs/reference/phase4_results_page.json` verbatim: the
+ladder, 4.2's null, the headline and its per-target reading, the control
+group with all eighteen verdict slices, the two arms that did not run, and
+the lead-time position. Built by `scripts/results_page.py` from the committed
+artifacts; the endpoint pools nothing and the page computes nothing. 404s with
+the command to run only when the payload has never been built, and a payload
+missing any required section reads as **absent** rather than rendering a page
+with a silently empty panel. See
+[the Results page](#the-results-page--rebuilt-2026-12-10).
+
 **`/api/results/summary`** and **`/api/results/detections?campaign_id=`** —
-both 404 with a clear message until Phase 5 writes
-`artifacts/results/`. Shape once populated is in
+both **still 404**, and their message no longer promises a Phase 5: these are
+the per-run tables `artifacts/results/` would hold, and Phase 5 was folded
+into Phase 4 as executed, so nothing writes them. The 404 points at
+`/api/results/phase4` instead. Shape if they are ever populated is in
 [Results schema](#results-schema).
 
 **`/api/demo/manifest`**, **`/api/demo/run`** and **`/api/demo/aggregate`** —
@@ -8372,15 +8428,22 @@ dataset: it reads the bundle `scripts/make_demo_bundle.py` wrote.
   absence of an aggregate is a state to report, because the panel's aggregate
   section ships whether or not the numbers exist.
 
-> **`aggregate` serves a full-scale artifact only, and says so when there
-> isn't one — decided 2026-11-16.** It reads
-> `artifacts/phase4/phase4_compare.csv`, which does not exist until the Phase
-> 4 sweep finishes, and `aggregate_table` additionally **refuses any path
-> inside a `*_dev` directory** — so wiring the server back at `phase4_dev/`
-> cannot leak 1%-sample differences onto a card headed "And how often does it
-> hold?". Until the sweep lands, the panel renders a deliberate empty state:
-> *"The full-scale comparison has not been measured yet - the Phase 4 sweep
-> is still running."* Same posture as the Results page.
+> **`aggregate` serves a full-scale artifact only — decided 2026-11-16, and
+> the empty state it produced EXPIRED on 2026-12-10.** The rule is unchanged
+> and still enforced: `aggregate_table` **refuses any path inside a `*_dev`
+> directory**, so wiring the server back at `phase4_dev/` cannot leak
+> 1%-sample differences onto a card headed "And how often does it hold?".
+> What changed is the input. From 2026-11-16 the path was
+> `artifacts/phase4/phase4_compare.csv`, which the finished sweep was expected
+> to write and nothing ever did, so the card showed *"The full-scale
+> comparison has not been measured yet - the Phase 4 sweep is still running."*
+> The sweep finished and its comparison was committed on **2026-12-06**, so
+> that reason is no longer true. The path is now
+> `docs/reference/phase4_compare.csv` — the committed evidence, 7,728 rows over
+> twelve cells — and the card serves its 336 test rows. **This is not the rule
+> being relaxed; it is the rule no longer applying.** `reference_dir` is
+> injectable on `create_app` so the empty state is still exercised end to end
+> rather than becoming untestable (`test_demo_panel.py::empty_app`).
 >
 > Non-finite floats are also stripped to `null` on the way out
 > (`_json_safe`). Before 2026-11-16 they were not, and the endpoint **500ed**
@@ -8440,7 +8503,7 @@ degree), and `breadthfirst` for chains, bipartite and random patterns.
 | Campaign Detail | `/campaigns/:id` | The demo centrepiece. Interactive Cytoscape graph (accounts as nodes labelled by institution, transactions as directed arrows, hover for amount/time, drag/zoom/pan, click a node for its details); time replay with play/pause and deadline + cutoff marks; visibility controls (seed, and either the natural bank split or a target) with the achieved-visibility and bin badge; bank's-eye-view tabs that fade everything the selected bank cannot see and report "this bank sees X of Y"; a detection panel that is an explicit empty state until Phase 5; and a metadata sidebar explaining every flag in plain language | done |
 | Visibility Lab | `/visibility` | A sandbox where accounts of a fan-out and a cycle are dragged (or clicked) between three bank zones while visibility updates live, then the real achieved-visibility histogram per target, bins per group, and the unfragmentable count | done |
 | Live panel | `/live` | The demo centrepiece for the mechanism. One detection window scored on the spot **both ways at once** — own model and all 8 models averaged, side by side, with the rows that differ marked. Opens on the first setting where the two modes disagree, so the mechanism is visible without touching a control. Carries its own "chosen to illustrate, not representative" disclaimer and the four-way count over every offered setting so it cannot be read as "averaging always helps"; the selection rule and the how-to-read notes sit behind disclosures | done; **every number on it is from the 1% sample**, and its aggregate card is a deliberate empty state until the full sweep lands |
-| Results | `/results` | Empty state plus labelled outlines of all five planned figures, each with a "how to read this" note and no numbers at all; the condition legend with its fixed colours and dash patterns | done |
+| Results | `/results` | **Phase 4's figures, from one committed payload.** The ladder of four readings over three arms, 4.2's null against its floor, the headline with its pre-registered range, the per-target reading with **no trend line and the arithmetic that forbids one**, the control group as the contribution figure with all eighteen verdict slices, the two evidence arms named as never run, and a section on what is deliberately absent. Legend shows the **three conditions that ran**. Nothing is computed in the browser | done, **rebuilt 2026-12-10** |
 | Methodology | `/methodology` | `/api/methodology` rendered as cards: each definition, the reason for it, and its machine-readable values | done |
 
 ### Where numbers come from
@@ -8452,6 +8515,103 @@ mirror of `visibility_of` in `backend/src/fraudcamp/visibility.py`, and it is
 tested against the same cases as the Python function. Nothing else on any
 page is computed locally, and no page ever displays a placeholder value as
 though it were a result.
+
+### The Results page — rebuilt 2026-12-10
+
+From Phase 2 until 2026-12-10 `/results` was the **pre-experiment
+placeholder**: five labelled axis frames reading *"awaiting Phase 5"*, a
+five-condition legend, and a caption calling the separation of a knowledge
+advantage from an evidence advantage *"this project's main contribution"*.
+Phase 4 finished and every one of those premises expired at once. The page was
+rebuilt against the committed artifacts.
+
+**Where its numbers come from.** One endpoint, `/api/results/phase4`, serving
+one committed file, `docs/reference/phase4_results_page.json`, built by
+`backend/scripts/results_page.py` from the artifacts under `docs/reference/`.
+That indirection exists for a reason: the API otherwise reads
+`backend/artifacts/`, which is gitignored and holds none of the full-scale
+Phase 4 output, so "every figure comes from a committed artifact" and "the
+figure is served by the API" could not both hold. The payload is **derived**
+in the same sense `phase4_control_group.json` is — no models, no dataset, no
+randomness — and declares `seed: null` with its reason, its twelve inputs, and
+a `how` string per section.
+
+**Nothing is pooled twice.** The script is the only place the pooling rules
+live: the isolated arm's own pooled statistic (the mean over institutions per
+cell, averaged over the twelve cells — *not* a flat mean over the 96
+institution rows, which differs), contrasts averaged over the twelve paired
+cells rather than recomputed from two pooled levels, and the centralized arm's
+zero spread treated as a construction and never as dispersion. An API that
+pooled would be a second implementation of those rules, and two
+implementations of a research rule are two chances to disagree about a
+published number. The frontend computes nothing at all.
+
+**The three substantive corrections**, each decided before the page was
+written:
+
+1. **Three arms, not five.** `evidence` and `fedavg_evidence` are specified,
+   implemented (`federation/evidence.py`, 2026-11-15) and verified end to end
+   on the 1% sample — `phase4_compare_sample.csv` carries all four of their
+   contrasts at 896 rows each — and have **never run on the full ledger**.
+   They get a section naming the four questions they would have answered,
+   rather than a legend entry beside results that exist. `CONDITION_ORDER`
+   stays at the design's five; the page passes `CONDITIONS_RUN`, a subset
+   added beside it, because Campaign Detail and the Visibility Lab key off the
+   full order and narrowing a shared constant for one page's presentation
+   would change what those pages mean by a condition.
+2. **The contribution figure is the control group.** The old caption is false
+   twice over: there is no evidence advantage measured at all, and the
+   knowledge advantage is a null that clears its floor in **none** of the
+   twelve cells at `total_10`. What the project contributes is a
+   pre-registered control group that withdrew its own headline's attribution.
+3. **The control-group caption reports the finding.** It used to say an effect
+   there *"would be a sign that something other than visibility is driving the
+   result"*. That is what happened: −0.162 against a floor of 0.100, outcome
+   (D) reversed, so the page states it, states that the +0.308 **cannot be
+   attributed to visibility**, and hands the reader the identifying assumption
+   — that everything other than the visibility deficit affects both groups
+   equally — rather than leaving it to be found.
+
+**What the page refuses to draw.** The placeholder promised the gap would
+widen as visibility fell. Measured per target, `centralized − isolated` at
+`total_10` runs 0.273 / 0.260 / 0.360 / 0.340 across targets 1.00 / 0.75 /
+0.50 / 0.25 — not monotone — and the spread across the three assignment seeds
+**at a single target** reaches **0.160** against **0.100** between the four
+target means. The noise within a target is wider than the whole range across
+targets, so no ordering is claimable at three seeds per target. The page draws
+four points with their observed ranges, no trend line, and prints that
+arithmetic in the caption. The payload carries it as
+`gradient_resolvable: false` so the refusal is a field the page reads, not a
+caption someone could soften. The axis is the visibility **target** the seeded
+search aimed at, never an achieved-visibility bin.
+
+**Three figures are deliberately absent** rather than approximated, and the
+page says so in a section of its own:
+
+* **A lead-time comparison across the arms.** Lead time **was** measured, and
+  the page says so with the figure: a median of **68.2 h** before completion
+  at L = 48, five-seed mean, detection at 32.7% of a campaign's transactions.
+  What does not exist is a *contrast* across the federated arms —
+  `phase4_compare.csv` carries `campaign_recall` and
+  `recall_relative_to_ceiling` and no lead-time metric at all. The
+  per-campaign hours are in every outcomes file, so one could be taken, but it
+  would need its own pre-registration, its own pairing rule (earliness is
+  compared only on campaigns both detectors find, with coverage reported
+  separately) and its own resolution floor. A reader shown only "no figure"
+  concludes lead time was never measured, which is why the measured figure is
+  stated beside the absence.
+* **The advantage decomposition**, for the reason above.
+* **A standalone false-alarm figure and PNG export.** The alert cost is a
+  column of the ladder, beside the recall it bought; nothing implements figure
+  export, so nothing promises it.
+
+**Verification.** `verify_phase4_crosscheck.py` section **`results_page`**
+re-derives every figure in the payload **from the underlying CSVs, never from
+the payload** — 107 checks, including the counts and denominators behind each
+mean, because a count is what tells a reader whether a mean is one measurement
+or twelve. Confirmed by deliberate violation: changing the centralized
+ladder figure from 0.720 to 0.690 fails exactly one check by name and exits 1,
+and `scripts/results_page.py --check` independently reports the payload stale.
 
 ### Theme and colour system
 
@@ -8487,7 +8647,7 @@ toggle below `lg`.
 ## Results schema
 
 Later experiment phases (4–5) must write exactly this shape into
-`backend/artifacts/results/`. Nothing in this section is generated yet —
+`backend/artifacts/results/`. **Nothing generates these, and nothing will:** Phase 5 was folded into Phase 4 as executed, and Phase 4's results are served from `docs/reference/phase4_results_page.json` instead — see §[the Results page](#the-results-page--rebuilt-2026-12-10). The schema is kept as the shape these files would take. Nothing in this section is generated yet —
 the Results Dashboard frontend page renders an empty state until these
 files exist.
 
@@ -9372,6 +9532,123 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-10 (the Results page is rebuilt against the committed artifacts,
+  and two expired empty states are retired with it)** — `/results` had been
+  the pre-experiment placeholder since Phase 2: five axis frames reading
+  *"awaiting Phase 5"*, a five-condition legend, and a caption calling the
+  separation of a knowledge advantage from an evidence advantage *"this
+  project's main contribution"*. Phase 4 finished and all three premises
+  expired at once. See
+  §[the Results page](#the-results-page--rebuilt-2026-12-10).
+
+  **The mechanism.** `backend/scripts/results_page.py` pools the committed
+  `docs/reference/` artifacts into one committed payload,
+  `docs/reference/phase4_results_page.json` (22,300 bytes), served verbatim at
+  **`/api/results/phase4`** and rendered by the page. The indirection is
+  load-bearing: the API otherwise reads the gitignored `backend/artifacts/`,
+  which holds none of the full-scale Phase 4 output, so *every figure comes
+  from a committed artifact* and *the figure is served by the API* could not
+  both hold. The script is the **only** place the pooling rules live, so the
+  isolated arm's own pooled statistic, the twelve-cell pairing and the
+  centralized arm's by-construction zero spread have one implementation
+  rather than two. The payload declares `seed: null`, its twelve inputs, and a
+  `how` per section, like `phase4_control_group.json`.
+
+  **Three substantive corrections, decided before the page was written.**
+  (1) **Three arms, not five** — `evidence` and `fedavg_evidence` are
+  implemented and verified on the 1% sample (896 contrast rows each in
+  `phase4_compare_sample.csv`) and have never run on the full ledger, so they
+  get a section naming their four unanswered questions instead of a legend
+  entry beside results that exist. (2) **The contribution figure is the
+  control group**: there is no evidence advantage measured at all, and the
+  knowledge advantage clears its floor in **0 of 12** cells at `total_10`.
+  (3) **The control-group caption reports its finding** — −0.162 against a
+  floor of 0.100, outcome (D) reversed, the +0.308 **cannot be attributed to
+  visibility** — where it used to say an effect there *"would be a sign that
+  something other than visibility is driving the result"*.
+
+  **The figure the page refuses to draw.** The placeholder promised the gap
+  would widen as visibility fell. Measured per target, `centralized −
+  isolated` at `total_10` is 0.273 / 0.260 / 0.360 / 0.340 across targets 1.00
+  / 0.75 / 0.50 / 0.25, and the three-seed spread **at one target** reaches
+  **0.160** against **0.100** between the four target means. The noise within
+  a target exceeds the whole range across them, so no ordering is claimable
+  and no trend line is drawn; the caption prints that arithmetic and the
+  payload carries it as `gradient_resolvable: false`. The axis is the
+  visibility **target**, never an achieved bin.
+
+  **Lead time says what IS known.** Dropping the figure without the context
+  would read as "never measured". It was: a median **68.2 h** before
+  completion at L = 48, five-seed mean, detection at 32.7% of a campaign's
+  transactions. What does not exist is a cross-arm *contrast* —
+  `phase4_compare.csv` carries only `campaign_recall` and
+  `recall_relative_to_ceiling` — and taking one now would need its own
+  pre-registration, pairing rule and resolution floor, so it is named as
+  absent with its reason rather than approximated.
+
+  **Two empty states retired, for the same reason and with the same
+  argument.** The live panel's aggregate card pointed at
+  `artifacts/phase4/phase4_compare.csv`, a path the finished sweep was
+  expected to write and nothing ever did. The comparison was committed on
+  2026-12-06, so the card now serves the 336 test rows of
+  `docs/reference/phase4_compare.csv`. **This is not the 2026-11-16 refusal
+  being relaxed**: that rule was "sample runs are not results", and it still
+  holds exactly as written — `aggregate_table` still refuses any `*_dev` path
+  and `phase4_dev/` is still never served. The rule no longer *applies*,
+  because what is served is the full ledger's comparison. `create_app` gained
+  an injectable `reference_dir` so the empty state is still exercised end to
+  end instead of becoming untestable. Separately, the home page's checklist
+  row "Experiment results (Phase 5)" became **"Phase 4 results published"**,
+  keyed on a new `phase4_results_available` health flag: Phase 5 was folded
+  into Phase 4 as executed, so the old row could only ever read "(not yet)",
+  and `/api/results/{summary,detections}` now 404 with that stated and a
+  pointer to `/api/results/phase4`.
+
+  **Verification.** Cross-check section **`results_page`**, **107 new
+  checks**, re-deriving every payload figure from the underlying CSVs and
+  never from the payload — counts and denominators included, because a count
+  is what tells a reader whether a mean is one measurement or twelve. The
+  suite is **923 passed, 0 failed, 0 skipped**, and the manifest did its job
+  on the way: the first run after the section landed failed with **108
+  unmanifested names**, which is the intended behaviour, and the regenerated
+  manifest's diff is **+110 lines with no removals**. Confirmed by deliberate
+  violation: setting the centralized ladder figure to 0.690 fails exactly one
+  check by name and exits 1, while `results_page.py --check` independently
+  reports the payload stale. Tests: `backend/tests/test_results_page.py` (21),
+  `frontend/src/pages/results.render.test.tsx` (15), backend suite **582
+  passed, 25 skipped**, frontend **70 passed**, `tsc -b` and `oxlint` clean.
+
+  **Two expired tests were replaced rather than deleted.**
+  `test_results_404_until_phase_5` is now
+  `test_the_per_run_result_tables_404_and_point_at_phase_4` — "until" was the
+  wrong word for a phase that no longer exists — and the four placeholder-era
+  `ResultsPage` cases in `stage5.render.test.tsx` became three that guard the
+  retired page cannot come back, including that no `<figure>` is rendered when
+  there is no payload, because an outlined figure is a promise.
+
+- **2026-12-10 (`docs/PROJECT_OVERVIEW.md` was checkable on Windows only)** —
+  the cross-check's `project_document` section opened
+  `docs/project_overview.md`, lowercase, while the file is
+  `docs/PROJECT_OVERVIEW.md`. Windows resolves it, so all **62** of that
+  section's checks ran here and the whole section would have **skipped** on
+  any case-sensitive filesystem. Fixed to the real name.
+
+  **The question that mattered more than the fix, measured against the real
+  manifest: does the manifest catch a skipped section?** It does, twice over.
+  A section that early-returns produces one row named `"the project
+  document"`, which is not manifested, so the audit reports **62 missing** and
+  **1 unmanifested** and goes red on both — the 62 checks were never silently
+  skippable. **But a hole exists one level down**: the audit compares *names*,
+  not statuses, so a skip that keeps its manifested name passes both rows, and
+  skips do not affect the exit code either. `project_document`'s own `figure()`
+  helper does exactly that whenever a regex stops matching the document, as
+  does `checker.check(..., actual=None)` — so a check could be silenced, as
+  opposed to removed, with the manifest green and exit 0. Nothing is currently
+  silent (**0 skipped**). Closing it would mean recording expected status in
+  the manifest, with a ` [skip]` marker failing both on an unmarked skip and
+  on a marked name that has started passing. **Logged as open, not done** —
+  it extends the mechanism rather than repairing this defect.
 
 - **2026-12-10 (the paper is in the repository, as one self-contained file)**
   — `Jerin_Saji_Conference_Paper.tex` at the repository root, byte-identical

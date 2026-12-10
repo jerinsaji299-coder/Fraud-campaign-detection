@@ -11,6 +11,7 @@ import type {
   CampaignVisibility,
   Health,
   Methodology,
+  Phase4Results,
   Summary,
   VisibilityDistribution,
 } from './types'
@@ -82,7 +83,28 @@ export function useMethodology() {
   })
 }
 
-/** 404s until Phase 5 writes results; callers render an empty state. */
+/**
+ * Stage 4's figures, pooled once into a committed payload. 404s only when
+ * `backend/scripts/results_page.py` has never been run, in which case the
+ * page shows a labelled empty state rather than placeholder numbers.
+ *
+ * `staleTime: Infinity` because the payload is a committed file: it cannot
+ * change while the server is up, since the server reads it at startup.
+ */
+export function usePhase4Results() {
+  return useQuery({
+    queryKey: ['results', 'phase4'],
+    queryFn: () => apiGet<Phase4Results>('/api/results/phase4'),
+    staleTime: Infinity,
+    retry: false,
+  })
+}
+
+/**
+ * The per-run result tables specified for a Phase 5 that was folded into
+ * Phase 4 as executed. Still 404s; kept so the endpoint has a caller and its
+ * message is exercised.
+ */
 export function useResultsSummary() {
   return useQuery({
     queryKey: ['results-summary'],

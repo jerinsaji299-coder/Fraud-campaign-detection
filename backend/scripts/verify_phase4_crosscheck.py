@@ -1640,8 +1640,436 @@ def control_group(checker: Checker) -> None:
                      "cannot soften the result it reports")
 
 
+def results_page(checker: Checker) -> None:
+    """Every figure the dashboard's /results page shows, re-derived.
+
+    Added 2026-12-10, when `/results` was rebuilt from the pre-experiment
+    placeholder. The page renders ONE committed payload,
+    `phase4_results_page.json`, built by `scripts/results_page.py`; this
+    section recomputes each of its figures **from the underlying CSVs, never
+    from the payload**, so the payload cannot drift from the evidence it was
+    built from without failing here.
+
+    The frontend rule is that the page never computes a research metric and
+    never shows invented data. The first half is enforced by the payload
+    existing at all; this section is the second half. It is deliberately
+    stricter than the page needs: it checks figures the page shows AND the
+    counts and denominators behind them, because a count is what tells a
+    reader whether a mean is one measurement or twelve.
+    """
+    path = REFERENCE / "phase4_results_page.json"
+    if not path.exists():
+        checker.skip("the results page payload", "all",
+                     "docs/reference/phase4_results_page.json",
+                     "not built; run scripts/results_page.py")
+        return
+    page = json.loads(path.read_text(encoding="utf-8"))
+    PAGE = "docs/reference/phase4_results_page.json"
+    SPLIT, SUBSET = "test", "all"
+
+    # --- the payload is derived, and says so ---------------------------
+    checker.check(
+        "the payload declares itself derived with no seed", [True, None],
+        [page.get("derived"), page.get("seed")], PAGE,
+        "it is a pooling of committed rows, not a run; a payload that "
+        "claimed a seed would be claiming a stochastic step it does not have")
+    checker.check(
+        "and every input it names exists", 0,
+        len([name for name in page["inputs"] if not (ROOT / name).exists()]),
+        PAGE, "a payload citing a file that is not committed is a figure "
+              "nobody can check")
+
+    # --- the scope, which every figure below is read on ----------------
+    scope = page["scope"]
+    checker.check(
+        "the page's scope is the frozen Phase 4 scope",
+        [48, 0, 12, "test", "all", "total_10", 2],
+        [scope["lookback_h"], scope["model_seed"], scope["cells"],
+         scope["eval_split"], scope["test_subset"],
+         scope["primary_operating_point"], scope["floor_campaigns"]],
+        PAGE, "L = 48, model seed 0 in every arm, twelve cells, read on "
+              "test / all at the designated primary point, floor two "
+              "campaigns - none of these is the page's choice to make")
+    checker.text(
+        "the page says the axis is the TARGET and not an achieved bin",
+        "not an achieved-visibility bin", PAGE,
+        "achieved bins are Phase 1-3 vocabulary; Phase 4's rows carry the "
+        "target the seeded search aimed at, and relabelling one as the "
+        "other would be a quiet substitution",
+        haystack=json.dumps(page))
+
+    # --- 1. the ladder -------------------------------------------------
+    pooled = pd.read_csv(REFERENCE / "phase4_isolated_pooled.csv")
+    own = pooled[(pooled.metric == "recall_relative_to_own_ceiling")
+                 & (pooled.eval_split == SPLIT)
+                 & (pooled.test_subset == SUBSET)]
+    arms = {(row["arm"], row["reading"]): row for row in page["ladder"]}
+    for point in ("total_10", "f1"):
+        k = own[own.operating_point == point]
+        checker.check(
+            f"the ladder, one institution alone at {point}",
+            arms[("isolated", "per_institution")][point],
+            float(k.mean_over_all_institutions.mean()),
+            "docs/reference/phase4_isolated_pooled.csv",
+            "the arm's OWN pooled statistic - the mean over institutions "
+            "per cell, averaged over the twelve cells")
+    checker.check(
+        "and it is over twelve cells, not ninety-six rows", 12,
+        int(len(own[own.operating_point == "total_10"])),
+        "docs/reference/phase4_isolated_pooled.csv",
+        "a flat mean over the 96 institution rows is a different number")
+
+    LADDER = (
+        ("isolated", "union", "phase4_isolated_union.csv"),
+        ("fedavg", "union", "phase4_fedavg_union.csv"),
+        ("centralized", "pooled_ledger", "phase4_centralized_summary.csv"),
+    )
+    for arm, reading, filename in LADDER:
+        frame = pd.read_csv(REFERENCE / filename)
+        src = f"docs/reference/{filename}"
+        for point in ("total_10", "f1"):
+            k = frame[(frame.operating_point == point)
+                      & (frame.eval_split == SPLIT)
+                      & (frame.test_subset == SUBSET)]
+            if "defined" in k.columns:
+                k = k[k.defined.astype(str).str.lower() == "true"]
+            checker.check(
+                f"the ladder, {arm} ({reading}) at {point}",
+                arms[(arm, reading)][point],
+                float(k.recall_relative_to_ceiling.mean()), src,
+                "mean relative recall over the twelve cells, test / all")
+        at_f1 = frame[(frame.operating_point == "f1")
+                      & (frame.eval_split == SPLIT)
+                      & (frame.test_subset == SUBSET)]
+        if "defined" in at_f1.columns:
+            at_f1 = at_f1[at_f1.defined.astype(str).str.lower() == "true"]
+        for label, claimed, actual in (
+            ("low", arms[(arm, reading)]["alerts_per_day_low"],
+             float(at_f1.false_alarms_per_day.min())),
+            ("high", arms[(arm, reading)]["alerts_per_day_high"],
+             float(at_f1.false_alarms_per_day.max())),
+        ):
+            checker.check(
+                f"the ladder's alert cost, {arm} ({reading}), {label} end",
+                claimed, actual, src,
+                "min-max of false_alarms_per_day at the f1 point; the page "
+                "shows the cost beside the recall it bought, which is the "
+                "only place either can be read honestly", tol=2e-3)
+
+    checker.check(
+        "the centralized arm has ONE value over the twelve cells", 1,
+        int(pd.read_csv(REFERENCE / "phase4_centralized_summary.csv")
+            .pipe(lambda f: f[(f.operating_point == "total_10")
+                              & (f.eval_split == SPLIT)
+                              & (f.test_subset == SUBSET)])
+            .recall_relative_to_ceiling.nunique()),
+        "docs/reference/phase4_centralized_summary.csv",
+        "one measurement replicated, so the page must not present its zero "
+        "spread as agreement between runs")
+    checker.text(
+        "and the page says that zero spread is by construction",
+        "BY CONSTRUCTION", PAGE,
+        "a reader who reads it as dispersion reads twelve confirmations "
+        "where there is one measurement", haystack=json.dumps(page))
+    checker.text(
+        "the page marks the union as a supervisory reading",
+        "No bank can compute it", PAGE,
+        "the union pools eight alert streams; presenting it as a bank's "
+        "number would overstate what any one institution can do",
+        haystack=json.dumps(page))
+
+    # --- 2. the null ---------------------------------------------------
+    compare = pd.read_csv(REFERENCE / "phase4_compare.csv")
+    CSRC = "docs/reference/phase4_compare.csv"
+    rel = compare[(compare.metric == "recall_relative_to_ceiling")
+                  & (compare.eval_split == SPLIT)
+                  & (compare.test_subset == SUBSET)]
+    for row in page["fedavg_null"]:
+        k = rel[(rel.contrast == "fedavg - isolated")
+                & (rel.unit == row["unit"])
+                & (rel.operating_point == row["operating_point"])]
+        tag = f"{row['unit']} at {row['operating_point']}"
+        checker.check(
+            f"4.2's null, {tag}: mean difference", row["mean_difference"],
+            float(k.mean_difference.mean()), CSRC,
+            "mean of the twelve paired differences; nothing is retrained, "
+            "so this is a pure scoring contrast", tol=1e-3)
+        checker.check(
+            f"4.2's null, {tag}: signs", 
+            [row["n_positive"], row["n_zero"], row["n_negative"]],
+            [int((k.mean_difference > 0).sum()),
+             int((k.mean_difference == 0).sum()),
+             int((k.mean_difference < 0).sum())], CSRC,
+            "the page prints the sign split, because a mean near zero over "
+            "twelve cells and a consistent small effect are different things")
+        checker.check(
+            f"4.2's null, {tag}: cells clearing the floor",
+            row["cells_above_floor"],
+            int((~k.below_resolution_floor.astype(bool)).sum()), CSRC,
+            "a difference inside its floor is not an effect")
+    primary_null = next(
+        row for row in page["fedavg_null"]
+        if row["unit"] == "per_institution"
+        and row["operating_point"] == "total_10")
+    checker.check(
+        "THE NULL: score averaging clears the floor in no cell at total_10",
+        0, primary_null["cells_above_floor"], CSRC,
+        "the pre-registered outcome of 2026-11-14, at the primary point")
+
+    taus = page["thresholds"]
+    for arm, filename in (("isolated", "phase4_isolated_taus.csv"),
+                          ("fedavg", "phase4_fedavg_taus.csv")):
+        frame = pd.read_csv(REFERENCE / filename)
+        at_f1 = frame[frame.operating_point == "f1"].tau.dropna()
+        src = f"docs/reference/{filename}"
+        checker.check(
+            f"the threshold reading, {arm}: defined points",
+            taus[arm]["defined"], int(len(at_f1)), src,
+            "two of 96 are undefined because the f1 point was rejected at "
+            "the grid top, which is why the denominator is 94")
+        checker.check(
+            f"the threshold reading, {arm}: selections below 0.4",
+            taus[arm]["below_0_4"], int((at_f1 < 0.4).sum()), src,
+            "the one real change averaging bought - it eliminates the floor "
+            "thresholds; a change in operating behaviour, not in detection")
+
+    # --- 3. the headline ----------------------------------------------
+    for row in page["headline"]:
+        k = rel[(rel.contrast == row["contrast"])
+                & (rel.operating_point == row["operating_point"])]
+        tag = f"{row['contrast']} at {row['operating_point']}"
+        checker.check(
+            f"the headline, {tag}: mean", row["mean_difference"],
+            float(k.mean_difference.mean()), CSRC,
+            "mean of twelve PAIRED differences - never a difference of two "
+            "pooled levels, which is not the same quantity", tol=1e-3)
+        checker.check(
+            f"the headline, {tag}: cells", row["cells"], int(len(k)), CSRC,
+            "one per (target, seed)")
+        checker.check(
+            f"the headline, {tag}: cells positive", row["n_positive"],
+            int((k.mean_difference > 0).sum()), CSRC,
+            "a consistent sign is what the pre-registered outcome required")
+        checker.check(
+            f"the headline, {tag}: cells clearing the floor",
+            row["cells_above_floor"],
+            int((~k.below_resolution_floor.astype(bool)).sum()), CSRC,
+            "against a floor of two campaigns")
+        checker.check(
+            f"the headline, {tag}: range", 
+            [round(row["range_low"], 2), round(row["range_high"], 2)],
+            [round(float(k.mean_difference.min()), 2),
+             round(float(k.mean_difference.max()), 2)], CSRC,
+            "the observed spread over the twelve cells, all of it the "
+            "panel's since the centralized side is one measurement")
+    primary = next(row for row in page["headline"]
+                   if row["contrast"] == "centralized - isolated"
+                   and row["operating_point"] == "total_10")
+    checker.check(
+        "the page carries the 2026-12-01 pre-registered range",
+        [0.22, 0.42],
+        [primary["pre_registered_low"], primary["pre_registered_high"]], PAGE,
+        "written before the measurement; the page shows it beside the "
+        "observed range so a reader can see the prediction was not fitted")
+
+    # --- 3b. the gradient that is NOT claimable ------------------------
+    by_target = page["headline_by_target"]
+    for contrast, spread in by_target["spreads"].items():
+        k = rel[(rel.contrast == contrast)
+                & (rel.operating_point == "total_10")]
+        means = k.groupby("visibility_target").mean_difference
+        between = float(means.mean().max() - means.mean().min())
+        within = float((means.max() - means.min()).max())
+        checker.check(
+            f"the per-target reading, {contrast}: between-target spread",
+            spread["between_target_spread_of_means"], between, CSRC,
+            "the range of the four target means")
+        checker.check(
+            f"the per-target reading, {contrast}: within-target seed spread",
+            spread["max_within_target_seed_spread"], within, CSRC,
+            "the widest spread across the three assignment seeds AT ONE "
+            "target")
+        checker.check(
+            f"the per-target reading, {contrast}: no gradient is claimable",
+            False, bool(between > within), CSRC,
+            "THE REASON THE PAGE DRAWS NO TREND LINE. The placeholder "
+            "promised the gap would widen as visibility fell; the seed "
+            "noise at one target is wider than the whole range across "
+            "targets, so the ordering is not resolvable at three seeds")
+    checker.check(
+        "and every per-target point is over exactly three seeds", {3},
+        set(int(point["seeds"]) for point in by_target["points"]), CSRC,
+        "four targets x two contrasts, three assignment seeds each")
+    for point in by_target["points"]:
+        k = rel[(rel.contrast == point["contrast"])
+                & (rel.operating_point == point["operating_point"])
+                & (rel.visibility_target == point["visibility_target"])]
+        checker.check(
+            f"per-target mean, {point['contrast']} at "
+            f"{point['visibility_target']}", point["mean"],
+            float(k.mean_difference.mean()), CSRC,
+            "the three seeds at that target", tol=1e-3)
+
+    # --- 4. the control group -----------------------------------------
+    control = page["control_group"]
+    committed = json.loads(
+        (REFERENCE / "phase4_control_group.json").read_text(encoding="utf-8"))
+    frame = pd.read_csv(REFERENCE / "phase4_control_group.csv")
+    GSRC = "docs/reference/phase4_control_group.csv"
+    for row in control["table"]:
+        k = frame[(frame.eval_split == SPLIT)
+                  & (frame.operating_point == "total_10")
+                  & (frame.group == row["group"])]
+        tag = f"{row['group']} on test at total_10"
+        checker.check(
+            f"the control table, {tag}: campaigns and ceiling",
+            [row["n_campaigns"], round(row["group_ceiling"], 4)],
+            [int(k.n_campaigns.iloc[0]),
+             round(float(k.group_ceiling.iloc[0]), 4)], GSRC,
+            "the per-group oracle reach, computed from the committed "
+            "outcome rows at zero extra compute")
+        checker.check(
+            f"the control table, {tag}: gap", row["gap_raw"],
+            float(k.gap_raw.iloc[0]), GSRC,
+            "centralized minus panel, within this group only", tol=1e-3)
+        checker.check(
+            f"the control table, {tag}: floor", row["floor_raw"],
+            float(k.floor_raw.iloc[0]), GSRC,
+            "two campaigns rendered against this group's own denominator")
+
+    did = control["headline_did"]
+    treat = frame[(frame.eval_split == SPLIT)
+                  & (frame.operating_point == "total_10")
+                  & (frame.group == "treatment")].gap_raw.iloc[0]
+    ctrl = frame[(frame.eval_split == SPLIT)
+                 & (frame.operating_point == "total_10")
+                 & (frame.group == "control")].gap_raw.iloc[0]
+    checker.check(
+        "THE REVERSAL the page reports as a finding", did["did"],
+        float(treat - ctrl), GSRC,
+        "treatment gap minus control gap, re-derived from the two rows "
+        "rather than read from the verdict table", tol=1e-3)
+    checker.check(
+        "and it clears its floor", [True, 0.1],
+        [bool(did["did_clears_floor"]), round(float(did["did_floor"]), 4)],
+        GSRC, "-0.162 against 0.100, so the reversal is expressible")
+    checker.check(
+        "and the page's verdict for it is D_REVERSED", "D_REVERSED",
+        did["outcome"], GSRC,
+        "the outcome pre-registered as the one that would UNDERMINE the "
+        "headline, named before it was computed")
+
+    counts = {}
+    for row in committed["verdicts"]:
+        counts[row["outcome"]] = counts.get(row["outcome"], 0) + 1
+    checker.check(
+        "the verdict counts over all eighteen slices",
+        control["verdict_counts"], counts,
+        "docs/reference/phase4_control_group.json",
+        "three splits x three operating points x raw and normalised; "
+        "written as 6/4/6 once, which is 16 and not 18")
+    checker.check(
+        "and they sum to the slices that exist", 18, sum(counts.values()),
+        "docs/reference/phase4_control_group.json",
+        "a count that does not sum to the table is a count of something else")
+    checker.check(
+        "outcome (A) is met NOWHERE, and the page's field says so",
+        False, control["outcome_a_met_anywhere"],
+        "docs/reference/phase4_control_group.json",
+        "the outcome that would have CONFIRMED a visibility-specific cost; "
+        "the field is named `met_anywhere` so it cannot be read backwards")
+
+    for row in control["residual"]:
+        k = frame[(frame.eval_split == SPLIT)
+                  & (frame.operating_point == row["operating_point"])
+                  & (frame.group == "control")]
+        checker.check(
+            f"what remains at {row['operating_point']}: centralized",
+            row["centralized"], float(k.centralized.iloc[0]), GSRC,
+            "on the control group, where the visibility deficit is zero by "
+            "construction")
+        checker.check(
+            f"what remains at {row['operating_point']}: the panel",
+            row["panel"], float(k.union.iloc[0]), GSRC,
+            "eight separate detectors recover materially less than one "
+            "pooled model even with nothing hidden from anyone")
+
+    for row in control["multiplicity"]:
+        source = next(
+            entry for entry in committed["multiplicity"]
+            if entry["eval_split"] == row["eval_split"]
+            and entry["operating_point"] == row["operating_point"]
+            and entry["group"] == row["group"])
+        checker.check(
+            f"the retracted asymmetry, {row['group']}: mean finders",
+            row["mean_finders"], float(source["mean_finders"]),
+            "docs/reference/phase4_control_group.json",
+            "a hub campaign does NOT have one possible finder - an "
+            "institution holding two spokes sees two edges sharing the hub; "
+            "the page carries the measurement that retracted the claim",
+            tol=1e-3)
+
+    # --- 5. the arms that did not run ---------------------------------
+    provenance = json.loads(
+        (REFERENCE / "phase4_compare.json").read_text(encoding="utf-8"))
+    sample = pd.read_csv(REFERENCE / "phase4_compare_sample.csv",
+                         usecols=["contrast"]).contrast.value_counts()
+    checker.check(
+        "the page names exactly the contrasts the comparison skipped",
+        sorted(row["name"] for row in page["not_run"]["contrasts"]),
+        sorted(row["name"] for row in provenance["skipped"]),
+        "docs/reference/phase4_compare.json",
+        "every contrast that could not be taken is listed as skipped in the "
+        "artifact rather than omitted, and the page lists the same four")
+    for row in page["not_run"]["contrasts"]:
+        checker.check(
+            f"{row['name']}: rows on the 1% sample", row["sample_rows"],
+            int(sample.get(row["name"], 0)),
+            "docs/reference/phase4_compare_sample.csv",
+            "the evidence that the arm is implemented and runs end to end; "
+            "a zero would make the page's claim unsupported")
+    checker.check(
+        "and no evidence arm is present in the full-scale comparison", 0,
+        len([name for name in (provenance.get("conditions_present") or [])
+             if "evidence" in name]),
+        "docs/reference/phase4_compare.json",
+        "specified, implemented, verified on the reduced sample, never run "
+        "on the full ledger - stated as that and not as coming")
+
+    # --- 6. lead time: what IS known ----------------------------------
+    lead = page["lead_time"]
+    base = pd.read_csv(REFERENCE / "evaluate_baseline.csv")
+    BSRC = "docs/reference/evaluate_baseline.csv"
+    for lookback, measured in lead["measured_centrally"].items():
+        rows = base[(base.split == SPLIT)
+                    & (base.variant == "xgboost_centralized")
+                    & (base.lookback_h == int(lookback))
+                    & (base.test_subset == SUBSET)]
+        checker.check(
+            f"lead time measured centrally at L={lookback}",
+            measured["median_lead_time_h"],
+            float(rows.median_lead_time_h.mean()), BSRC,
+            "five-seed mean of the median lead time on test / all. The page "
+            "states this BECAUSE a reader shown only 'no figure' concludes "
+            "lead time was never measured at all", tol=1e-3)
+        checker.check(
+            f"and its seed count at L={lookback}", measured["seeds"],
+            int(len(rows)), BSRC, "five seeds, as Phase 3 reported it")
+    checker.check(
+        "the Phase 4 comparison carries NO lead-time metric",
+        ["campaign_recall", "recall_relative_to_ceiling"],
+        sorted(compare.metric.unique().tolist()), CSRC,
+        "which is why there is no cross-arm lead-time figure: one would "
+        "need its own pre-registration, pairing rule and resolution floor")
+    checker.check(
+        "and the page does not claim one exists", False,
+        bool(lead["lead_time_in_the_comparison"]), CSRC,
+        "the per-campaign hours are in every outcomes file, so a contrast "
+        "is possible - it is simply not something this project measured")
+
+
 def project_document(checker: Checker) -> None:
-    """Every figure `docs/project_overview.md` quotes, re-derived.
+    """Every figure `docs/PROJECT_OVERVIEW.md` quotes, re-derived.
 
     The document is a standalone project description, written for a reader
     rather than for the working record, so it restates figures that live in
@@ -1657,13 +2085,13 @@ def project_document(checker: Checker) -> None:
     quoted as 66 at L = 48 and 58 at L = 24 when it is 66 at both and 58 is
     the `no_format` ablation.
     """
-    doc_path = ROOT / "docs" / "project_overview.md"
+    doc_path = ROOT / "docs" / "PROJECT_OVERVIEW.md"
     if not doc_path.exists():
         checker.skip("the project document", "all",
-                     "docs/project_overview.md", "file missing")
+                     "docs/PROJECT_OVERVIEW.md", "file missing")
         return
     doc = doc_path.read_text(encoding="utf-8")
-    DOC = "docs/project_overview.md"
+    DOC = "docs/PROJECT_OVERVIEW.md"
 
     def claimed(pattern, group=1, cast=float):
         """What the DOCUMENT says, so the check is driven by the document."""
@@ -4784,7 +5212,8 @@ SECTIONS = (
     "dry_run", "session_c1", "session_c2", "assembly_path",
     "twelve_cell_report", "relative_floor_and_weighting", "session_d1",
     "twelve_cell_fedavg", "comparison", "centralized", "centralized_proposal",
-    "control_group", "project_document", "uncommitted_session_b",
+    "control_group", "results_page", "project_document",
+    "uncommitted_session_b",
 )
 
 MANIFEST = BACKEND / "scripts" / "verify_phase4_crosscheck_manifest.txt"

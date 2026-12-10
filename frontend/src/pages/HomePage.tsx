@@ -28,8 +28,13 @@ function PipelineStatus() {
       done: Boolean(data?.artifacts['visibility/seed_0.parquet']),
     },
     {
-      label: 'Experiment results (Phase 5)',
-      done: Boolean(data?.results_available),
+      // Was 'Experiment results (Phase 5)' until 2026-12-10, keyed on the
+      // per-run tables in artifacts/results/. Phase 5 was folded into Phase 4
+      // as executed, so nothing will ever write those and the row could only
+      // ever read "(not yet)". It now tracks the committed Phase 4 payload,
+      // which is the thing a visitor would go to /results to see.
+      label: 'Phase 4 results published',
+      done: Boolean(data?.phase4_results_available),
     },
   ]
 

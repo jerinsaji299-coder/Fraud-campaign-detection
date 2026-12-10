@@ -389,51 +389,48 @@ describe('VisibilityLabPage', () => {
 })
 
 describe('ResultsPage', () => {
-  it('says results do not exist yet and shows no numbers', async () => {
+  /**
+   * The four tests that were here until 2026-12-10 described the
+   * PLACEHOLDER: five outlined figures, "awaiting Phase 5", a five-condition
+   * legend, and an empty state keyed on the per-run result tables. Phase 4
+   * finished and all four premises expired at once, so they are replaced -
+   * not deleted - by a guard that the retired page cannot come back. The
+   * rebuilt page's own coverage is in `results.render.test.tsx`, against a
+   * stubbed payload with the committed figures in it.
+   *
+   * `stubApi` 404s every /api/results/ path here, which is now the
+   * payload-not-built state, so this is the empty state under test.
+   */
+  it('shows the labelled empty state when the payload is not built', async () => {
     renderAt(<ResultsPage />)
     expect(
-      await screen.findByText('Experiment results are not available yet'),
+      await screen.findByText(/The Phase 4 results payload has not been built/),
     ).toBeInTheDocument()
-    expect(screen.getAllByText('awaiting Phase 5').length).toBeGreaterThan(0)
+    expect(screen.getByText(/results_page.py/)).toBeInTheDocument()
   })
 
-  it('outlines every planned figure with a how-to-read note', async () => {
+  it('cannot revert to the pre-experiment placeholder', async () => {
     renderAt(<ResultsPage />)
-    await screen.findByText('Planned figures')
-
-    const figures = screen.getAllByRole('figure')
-    expect(figures).toHaveLength(5)
-    for (const figure of figures) {
-      expect(within(figure).getByText(/How to read this:/)).toBeInTheDocument()
+    await screen.findByText(/The Phase 4 results payload has not been built/)
+    for (const retired of [
+      /awaiting Phase 5/,
+      /Planned figures/,
+      /Experiment results are not available yet/,
+      /Separating the two is this project/,
+      /would be a sign that/,
+      /The four conditions being compared/,
+    ]) {
+      expect(screen.queryByText(retired), String(retired)).not.toBeInTheDocument()
     }
   })
 
-  it('names the five conditions with distinct line styles', async () => {
+  it('does not outline figures it cannot fill', async () => {
     renderAt(<ResultsPage />)
-    const legend = await screen.findByLabelText('Experimental conditions')
-    // Renamed 2026-11-15 with stages 4.2/4.3: there is no embedding anywhere
-    // in the evidence condition - it shares window node features - and the
-    // tree analogue of FedAvg is score averaging.
-    expect(within(legend).getByText('Isolated')).toBeInTheDocument()
-    expect(within(legend).getByText('Score averaging')).toBeInTheDocument()
-    expect(within(legend).getByText('+ boundary evidence')).toBeInTheDocument()
-    expect(
-      within(legend).getByText('Score averaging + evidence'),
-    ).toBeInTheDocument()
-    expect(within(legend).getByText('Centralized')).toBeInTheDocument()
-  })
-
-  it('does not claim results are missing when the API has some', async () => {
-    vi.unstubAllGlobals()
-    stubApi({ resultsExist: true })
-    renderAt(<ResultsPage />)
-
-    expect(
-      await screen.findByText('Results exist but are not charted yet'),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByText('Experiment results are not available yet'),
-    ).not.toBeInTheDocument()
+    await screen.findByText(/The Phase 4 results payload has not been built/)
+    // The placeholder rendered five empty axis frames as `<figure>`s. With no
+    // payload there is nothing to draw, so there must be no figure at all -
+    // an outlined figure is a promise, and this page makes none.
+    expect(screen.queryAllByRole('figure')).toHaveLength(0)
   })
 })
 
