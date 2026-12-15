@@ -7949,10 +7949,12 @@ project-root/
 - **Start the backend server:**
   ```
   cd backend
-  python -m uvicorn app.main:app --reload --port 8000
+  python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
   ```
-  Serves `http://localhost:8000/api/...`, with interactive docs at
-  `http://localhost:8000/docs`. Reads `backend/artifacts` unless
+  Serves `http://127.0.0.1:8000/api/...`, with interactive docs at
+  `http://127.0.0.1:8000/docs`. **Say `127.0.0.1`, not `localhost`, on both
+  sides** — see
+  §[the loopback split](#the-loopback-split-api-unreachable-while-the-backend-is-up). Reads `backend/artifacts` unless
   `FRAUDCAMP_ARTIFACTS_DIR` says otherwise. It starts fine with no
   artifacts at all — `/api/health` reports what is missing and the data
   endpoints return 503 telling you to run the export.
@@ -7974,6 +7976,46 @@ project-root/
   Serves `http://localhost:5173`, which the API already allows via CORS. Run
   the backend at the same time; without it the app still loads and every page
   shows an honest "API unreachable" or "not exported yet" state.
+
+#### The loopback split: "API unreachable" while the backend is up
+
+On Windows the dev servers land on **different loopback families**, and the
+symptom is a red status chip over a backend that is running and answering:
+
+- `uvicorn --port 8000` with no `--host` binds **127.0.0.1 only** (IPv4).
+- Vite's dev server binds **`::1` only** (IPv6). `curl -4 localhost:5173`
+  is refused; `curl -6` succeeds.
+- The client's fallback is `http://localhost:8000`, and a browser resolves
+  `localhost` to `::1` first — so the page loads but every request to the
+  API is refused.
+
+The fix is to name the loopback by address rather than by the ambiguous
+word, on both sides. `frontend/.env.example` does this, so copy it:
+
+```
+cd frontend
+cp .env.example .env.local        # VITE_API_URL=http://127.0.0.1:8000
+```
+
+`.env.local` is gitignored (`*.local`), so this stays per-machine. CORS needs
+no change: `FRONTEND_ORIGINS` already allows `http://localhost:5173` **and**
+`http://127.0.0.1:5173`.
+
+**A second failure wears the same face.** If the port is held by a stale
+worker, the old app keeps answering while a fresh `uvicorn` exits with
+`[Errno 10048] ... only one usage of each socket address`. The 2026-11-16
+case was a `--reload` worker; a killed parent can also leave a
+`multiprocessing` **child** holding the inherited listening socket, so the
+port shows an owning PID that `tasklist` says does not exist. Find and clear
+it before blaming the code:
+
+```
+netstat -ano | findstr :8000
+powershell "Get-CimInstance Win32_Process -Filter \"Name like '%python%'\" | Select ProcessId, CommandLine"
+```
+
+The orphan is the one whose command line reads
+`spawn_main(parent_pid=<the dead pid>)`.
 - **Build the frontend:** `npm run build` (type-checks with `tsc -b`, then
   bundles). **Lint:** `npm run lint` (oxlint).
 - **Run backend tests:**
@@ -9611,6 +9653,38 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-15 (the status chip read "API unreachable" over a backend that
+  was up, and the cause was the loopback, not the code)** — Two faults, both
+  wearing the same face. See §[the loopback
+  split](#the-loopback-split-api-unreachable-while-the-backend-is-up).
+
+  **The loopback split.** `uvicorn --port 8000` with no `--host` binds
+  **127.0.0.1 only**, Vite's dev server binds **`::1` only**, and a browser
+  resolves `localhost` to `::1` first. Measured both ways: `curl -4
+  localhost:8000/api/health` returns 200 and `curl -6` is refused, while for
+  the frontend it is the other way round. The client's fallback is
+  `http://localhost:8000`, so the page loaded and every API request was
+  refused. Fixed by naming the loopback by address rather than by the
+  ambiguous word: `frontend/.env.example` now ships
+  `VITE_API_URL=http://127.0.0.1:8000`, copied to a gitignored `.env.local`.
+  CORS needed nothing — `FRONTEND_ORIGINS` already allowed both names.
+  Confirmed by what Vite serves the browser, not by the chip alone: the
+  module arrives carrying `VITE_API_URL: "http://127.0.0.1:8000"`, so the
+  request no longer depends on a browser's IPv4 fallback.
+
+  **An orphan held the port.** Stopping the dev servers left the socket
+  bound: the old app kept answering `/api/health` while a fresh `uvicorn`
+  exited with `[Errno 10048]`. `Get-NetTCPConnection` named an owning PID
+  that `tasklist` said did not exist. The real holder was a
+  `multiprocessing` **child** of that dead parent, inherited along with the
+  listening socket — `spawn_main(parent_pid=34532)` — which is a different
+  shape from the 2026-11-16 `--reload` worker and is not found by looking
+  for the parent. Both are now written up with the commands that find them,
+  because the symptom is indistinguishable from a broken backend.
+
+  No application code changed. Backend 582 passed / 25 skipped and frontend
+  71 passed, unchanged.
 
 - **2026-12-15 (paper figures, built from the repository rather than captured
   from a desktop)** — `paper_screenshots/` now holds six figures for the
