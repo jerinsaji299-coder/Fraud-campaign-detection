@@ -407,6 +407,16 @@ describe('every figure comes from the payload', () => {
       await screen.findByText(/zero BY CONSTRUCTION and is never dispersion/),
     ).toBeInTheDocument()
   })
+
+  // The payload's notes are clauses and carry no final stop, so without one
+  // added here the scope note ran straight into the sentence after it.
+  it('terminates the scope note instead of running it into the next sentence', async () => {
+    stub(PAYLOAD)
+    renderResults()
+    expect(
+      await screen.findByText(/achieved-visibility bin\. Campaign recall moves in steps/),
+    ).toBeInTheDocument()
+  })
 })
 
 // --- 2. the three corrections that were the point -------------------------

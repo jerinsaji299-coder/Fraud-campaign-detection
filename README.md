@@ -39,11 +39,12 @@ git clone https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git
 11. [Artifacts](#artifacts)
 12. [API reference](#api-reference)
 13. [Frontend](#frontend)
-14. [Results schema](#results-schema)
-15. [Testing](#testing)
-16. [Known limitations and open questions](#known-limitations-and-open-questions)
-17. [Future phases](#future-phases)
-18. [Phase 3 definitions](#phase-3-definitions-centralized-baselines)
+14. [Paper figures](#paper-figures)
+15. [Results schema](#results-schema)
+16. [Testing](#testing)
+17. [Known limitations and open questions](#known-limitations-and-open-questions)
+18. [Future phases](#future-phases)
+19. [Phase 3 definitions](#phase-3-definitions-centralized-baselines)
     - [Oracle ceiling](#oracle-ceiling)
     - [Stage 3.3: the XGBoost baseline](#stage-33-the-xgboost-baseline)
     - [Stage 3.4: the centralized GNN](#stage-34-the-centralized-gnn)
@@ -52,7 +53,7 @@ git clone https://github.com/jerinsaji299-coder/Fraud-campaign-detection.git
     - [3.4.5 the gate report: why the GNN loses](#345-the-gate-report--why-the-gnn-loses-at-extraction-not-at-ranking)
     - [Comparing two configurations: the paired method](#comparing-two-configurations-the-paired-method)
     - [Recall against the ceiling](#recall-against-the-ceiling)
-19. [Phase 4 definitions](#phase-4-definitions-the-federated-conditions)
+20. [Phase 4 definitions](#phase-4-definitions-the-federated-conditions)
     - [Frozen scope](#phase-4-frozen-scope)
     - [The four conditions](#the-four-conditions)
     - [Stage 4.0: institution-split data](#stage-40-institution-split-data--done)
@@ -4223,6 +4224,9 @@ rather than the run.
 
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
+| 2026-12-15 | **Paper figures are RENDERED from repository text, never captured from the desktop, and a panel may hold only verbatim source or the stdout of a script that was run.** `paper_screenshots/capture/` quotes source **by line range** and runs each capture script to get its output | A figure in a paper is evidence, so a panel that merely *looks* like a training log is a fabricated result. The repository has **no training logs at all** — the Kaggle runs came back as the committed `.md` and `.csv` records in `docs/reference/` — so the only honest training-and-evaluation figure is one that reads those records and says it is reading them, which is what `fig5_training_eval.py` prints in its first line. Quoting by line range rather than by pasted text means a panel cannot silently drift from the code it quotes. Rendering rather than screenshotting is a privacy decision as much as a tidiness one: a desktop capture carries window titles, other tabs, notifications and a home-directory path into a published image, and headless Chrome in a throwaway profile carries none of them | `paper_screenshots/capture/render.py`, `build_figures.py`, `capture_app.py`; §[Paper figures](#paper-figures) |
+| 2026-12-15 | **One capture script computes, on the 1% sample, and the figure says so on its face.** `fig4_pipeline_run.py` loads `backend/data/sample/`, builds the 24 h and 48 h windows and featurises one of them; the full-ledger counts beneath are read from `artifacts/summary.json` and labelled as not from that run | The alternative was quoting the shapes from a report, which would have made the pipeline panel a claim rather than a demonstration. Running it on the sample costs seconds and produces the real `(4594, 66)` matrix — but only once the feature spec is fitted on **all 16** of the sample's training windows: fitting on four gives `(4594, 65)`, because a currency or format category is missing from the vocabulary those four windows see. That is a real property of a vocabulary fitted on training data, not an error, and it is the reason the script fits on all sixteen rather than on a convenient handful | `capture/fig4_pipeline_run.py`; `features.fit_feature_spec`; `train_baseline.csv` `n_features = 66` |
+| 2026-12-15 | **All six figures are sized for `figure*`, and the single-column target was not met.** Recorded per file rather than quietly accepted | Printed font size is `print_width / chars_across / 0.6` — it is fixed by how many characters span the image and resizing the PNG changes nothing. A figure is legible in an 8.5 cm column only under about **50 characters** wide; the narrowest here is **83** (`fig5`) and the widest **165** (`fig4`). Cutting to 50 would mean dropping the evaluation table's columns or the code panel, so the figures keep their content and the paper gets the full-width placement instead. At 17.8 cm they run 5.1 to 10.1 pt | `paper_screenshots/README.md` print-size table |
 | 2026-12-10 | **The Results page is served from a committed DERIVED PAYLOAD, not pooled by the API and not computed by the frontend.** `scripts/results_page.py` writes `docs/reference/phase4_results_page.json`; `/api/results/phase4` serves it verbatim; the page renders it. Rejected: pooling at API startup | The API reads `backend/artifacts/`, which is **gitignored** and holds none of the full-scale Phase 4 output, so "every figure comes from a committed artifact" and "the figure is served by the API" could not both hold without this. Pooling in the API would put the research rules — the isolated arm's own pooled statistic, the twelve-cell pairing, the centralized arm's by-construction zero spread — in a **second** implementation, and two implementations of a research rule are two chances to disagree about a published number. It would also leave the cross-check nothing committed to compare against. The precedent is exact: `phase4_control_group.json` is a derived artifact from committed outcome rows, with `seed: null` and its reason | `scripts/results_page.py`; `app/services/phase4.py`; `verify_phase4_crosscheck.py` section `results_page`; `tests/test_results_page.py` |
 | 2026-12-10 | **NO TREND LINE on the per-target figure, and the refusal is a field in the payload rather than a caption.** Four points with their observed three-seed ranges, and `gradient_resolvable: false` | The placeholder promised the gap would widen as visibility fell — the project's own hypothesis. Measured, `centralized − isolated` at `total_10` is **0.273 / 0.260 / 0.360 / 0.340** across targets 1.00 / 0.75 / 0.50 / 0.25 (not monotone), and the spread across the three assignment seeds **at one target** reaches **0.160** against **0.100** between the four target means. The noise within a target exceeds the whole range across targets, so the ordering is not resolvable at three seeds per target. Putting the refusal in the payload rather than in prose means it cannot be softened without the figure changing, which is the same posture as `floor_decidable`. Widening to five seeds would re-open a frozen scope and bind 4.2 and 4.4 too, so it is not proposed here | `headline_by_target.spreads` in the payload; `results_page` checks "no gradient is claimable" |
 | 2026-12-10 | **The Results page shows THREE arms and names the other two as not run; `CONDITION_ORDER` is unchanged and a `CONDITIONS_RUN` subset is added beside it** | `evidence` and `fedavg_evidence` are specified, implemented and verified end to end on the 1% sample, and have never run on the full ledger — listing them in a legend beside arms that have numbers implies results they do not have, and omitting them entirely hides a named gap. A section naming their four unanswered questions does neither. The shared constant is not narrowed because **Campaign Detail and the Visibility Lab key off it**, and a condition the study defines is still a condition whether or not it has numbers; changing it for one page's presentation would change what those pages mean by a condition | `theme.ts` `CONDITIONS_RUN`; `not_run` in the payload; `phase4_compare.json` (skipped) |
@@ -7396,6 +7400,21 @@ project-root/
                                         the mislabelled seed column run 1 stopped on - 336 keys, not 1,008 - so
                                         the defect stays inspectable. Superseded by the plain names above
       (only phase4_centralized_f.tar.gz is gitignored, and only because it bundles the files above)
+  paper_screenshots/                six figures for the paper + capture/, which makes them. Each panel is
+                                      either source read verbatim BY LINE RANGE out of this repository, the
+                                      stdout of a script in capture/, or a headless-Chrome capture of the
+                                      running app - never a desktop screenshot, so no window title, other tab,
+                                      notification or home-directory path can reach a published image. See
+                                      §[Paper figures](#paper-figures) and paper_screenshots/README.md
+    fig4_pipeline.png               load -> causal window -> featurisation; the only one that computes, on the
+                                      1% sample, reaching the real (4594, 66) matrix shape
+    fig5_training_eval.png          training record + campaign-level evaluation, read from docs/reference/
+    fig6_demo.png                   the campaign graph at /campaigns/4, accounts coloured by institution
+    fig7_federated.png              the Phase 4 ladder and headline at /results
+    fig8_project_structure.png      the tracked repository, from git ls-files
+    fig9_live_panel.png             detected clusters at /live - DEVELOPMENT BUNDLE, 1% sample
+    capture/                        render.py (HTML -> PNG), build_figures.py, capture_app.py, and the three
+                                      scripts whose stdout the figures show
   Jerin_Saji_Conference_Paper.tex   the conference paper, SELF-CONTAINED: no .bib (30 inline \bibitem), no
                                       \includegraphics (4 inline TikZ figures), no custom .cls, pure ASCII.
                                       One file is the whole submission; the preamble reproduces the IEEE
@@ -7659,6 +7678,17 @@ project-root/
   dominated by the visibility local search — 6 runs (5 experiment seeds +
   the floor run) × 4 targets × ~152 campaigns × 400 iterations — expect a
   few minutes on the full dataset, seconds on the sample.
+- **Rebuild the paper figures** (see §[Paper figures](#paper-figures)):
+  ```
+  python paper_screenshots/capture/build_figures.py     # fig4, fig5, fig8
+  ```
+  Runs the sibling capture scripts with the project interpreter
+  (`backend/.venv`, or `$FRAUDCAMP_PYTHON`); needs Pillow itself only to trim
+  each rendered page to its content. Seconds. For `fig6`, `fig7` and `fig9`,
+  start both servers as above and then:
+  ```
+  python paper_screenshots/capture/capture_app.py
+  ```
 - **Generate the sample on Kaggle and copy it locally:** on Kaggle, run
   `python backend/scripts/make_sample.py` (writes
   `/kaggle/working/HI-Small_Trans.csv` and `HI-Small_Patterns.txt`); then
@@ -8644,6 +8674,54 @@ captions, `role="alert"` on errors, and `prefers-reduced-motion` honoured.
 Layout is responsive from phone width up, with the sidebar collapsing to a
 toggle below `lg`.
 
+## Paper figures
+
+`paper_screenshots/` holds six figures for the paper, and
+`paper_screenshots/capture/` holds everything that makes them.
+`paper_screenshots/README.md` is the per-figure record: what each one is made
+of, which carry sample-scale numbers, and the size each prints at.
+
+**The rule the folder is built on.** A panel holds one of two things and
+nothing else: source read **verbatim by line range** out of this repository,
+or the stdout of a script in `capture/`, captured by running it. Nothing is
+drawn by hand and nothing is typeset to resemble output that was never
+produced. The line ranges mean a panel cannot silently drift from the code it
+quotes; if the code moves, the figure quotes the wrong lines and the next
+rebuild shows it.
+
+| file | source | computes? |
+|---|---|---|
+| `fig4_pipeline.png` | `fraudcamp/load_data.py`, `windows.py`, `features.py` verbatim, beside `capture/fig4_pipeline_run.py` | featurises ONE window of the 1% sample |
+| `fig5_training_eval.png` | `capture/fig5_training_eval.py` over the committed `docs/reference/` CSVs | no |
+| `fig6_demo.png` | headless capture of `/campaigns/4` | no |
+| `fig7_federated.png` | headless capture of `/results` | no |
+| `fig8_project_structure.png` | `capture/fig8_tree.py` over `git ls-files` | no |
+| `fig9_live_panel.png` | headless capture of `/live` | the panel scores a window live |
+
+**Two figures are sample-scale and their captions must say so.** `fig4`
+featurises one 48 h window of `backend/data/sample/`; the matrix shape
+`(4594, 66)` is a real shape of a real window, the row counts are not
+full-ledger counts, and the full-ledger counts printed underneath are read
+from `artifacts/summary.json` and labelled on the figure as not from that run.
+`fig9` runs on `artifacts/demo_panel/`, which `demo_manifest.json` records as
+built from `configs/local.yaml` — the 1% sample — so its recall, alert and
+lead-time numbers are development checks, not results. `fig5`, `fig6` and
+`fig7` carry full-ledger figures only.
+
+**Rendered, not screenshotted.** A desktop capture would carry window titles,
+other tabs, notifications and a home-directory path into a published image.
+Headless Chrome renders either HTML built from repository text or the app in
+a throwaway profile with the light colour scheme forced, so no figure holds a
+path from the machine that made it. The app itself renders none —
+`artifacts_dir` is in the API type and displayed nowhere.
+
+**None of them fits one column.** Printed font size is `print_width /
+chars_across / 0.6`, so it is set by how many characters span the image and
+not by its pixel width; resizing changes nothing. The narrowest figure is 83
+characters across and prints at 4.8 pt in an 8.5 cm column. All six are sized
+for `figure*` (17.8 cm), where they run 5.1 to 10.1 pt. Per-file numbers are
+in `paper_screenshots/README.md`.
+
 ## Results schema
 
 Later experiment phases (4–5) must write exactly this shape into
@@ -9090,10 +9168,11 @@ campaign_id)`:
   starlette's `TestClient` runs on it, so `test_api.py` and
   `test_demo_panel.py` failed at *collection* with an error about starlette.
   It is declared now.
-- Frontend: `npm run test` from `frontend/` → **56 passed**, 0 failed.
-  `npm run build` (tsc + bundle) and `npm run lint` both clean
-  (re-checked 2026-11-16, after the demo-readiness fixes and the live
-  panel's presentation rebuild). Three of those tests are new that day: the
+- Frontend: `npm run test` from `frontend/` → **71 passed**, 0 failed, with
+  `tsc -b` and `oxlint` clean (2026-12-15; the 71st pins the scope note's
+  terminating stop, see §[Paper figures](#paper-figures)). It stood at **56
+  passed** when this paragraph was written, re-checked 2026-11-16 after the
+  demo-readiness fixes and the live panel's presentation rebuild. Three of those tests are new that day: the
   panel opens on the setting where the two modes differ, both modes are shown
   at once with the differing rows marked, and the cluster table leads with the
   matched cluster while keeping the rest behind its disclosure. A fourth
@@ -9532,6 +9611,48 @@ Tagged points in the repository, newest first. Check one out with
 | `v0.1-data-pipeline` | 2026-10-08 | Phase 2 complete, plus the stage 3.0 Kaggle runner. The research pipeline (campaign ground truth, splits, topology groups, institutions, visibility), the artifact export, the read-only FastAPI server, and the full React frontend — 69 backend tests and 48 frontend tests passing. **No models and no experiment results**: the four conditions are defined and the result schema is fixed, but nothing has been trained or run, and the full-data regression numbers are still unverified (that is what stage 3.0's Kaggle run is for). |
 
 ## Changelog
+
+- **2026-12-15 (paper figures, built from the repository rather than captured
+  from a desktop)** — `paper_screenshots/` now holds six figures for the
+  paper, with `paper_screenshots/capture/` holding everything that makes
+  them. Nothing in a figure is drawn by hand and nothing is typeset to look
+  like output it is not: each panel is either source read **verbatim by line
+  range** out of `backend/src/fraudcamp/`, the stdout of a script in
+  `capture/`, or a headless-Chrome capture of the running app. See
+  §[Paper figures](#paper-figures).
+
+  **Why rendered, not screenshotted.** A desktop capture carries window
+  titles, other tabs, notifications and a home-directory path into a
+  published image. These are rendered by headless Chrome, either from HTML
+  built out of repository text or from the app in a throwaway profile with
+  the light colour scheme forced. No figure contains a path from the machine
+  it was produced on, and the app renders none — `artifacts_dir` is carried
+  in the API type and displayed nowhere.
+
+  **No model was trained, and one script runs.** `fig5` and `fig8` read the
+  committed `docs/reference/` CSVs and `git ls-files` respectively.
+  `fig4_pipeline_run.py` is the only thing here that computes: it loads
+  `backend/data/sample/` (the 1% sample), builds the 24 h and 48 h causal
+  windows at one detection time, fits a feature spec on that sample's 16
+  training windows and featurises one window, reaching the real
+  `(4594, 66)` matrix shape in a few seconds. The full-ledger counts it
+  prints underneath are read from `artifacts/summary.json` and are labelled
+  on the figure as not coming from that run. `fig9` captures the live panel,
+  whose bundle `demo_manifest.json` records as built from
+  `configs/local.yaml` — so its numbers are development checks, exactly as
+  the panel's own banner says, and its caption must say so too.
+
+  **What this does not solve.** All six figures are too wide to be legible
+  in one 8.5 cm column; printed size is set by how many characters span the
+  image, and the narrowest is 83. They are sized for `figure*`. The numbers
+  are recorded per file in `paper_screenshots/README.md`.
+
+  **One defect fixed on the way.** Seen for the first time in a real browser:
+  the Results page ran the payload's `scope.note` straight into the sentence
+  after it, because the notes are written as clauses and carry no final stop.
+  Terminated in the component by `sentence()`, so the committed figure text
+  stays exactly as the cross-check re-derives it, and pinned by a test.
+  Frontend 71 passed (was 70), `tsc -b` and `oxlint` clean.
 
 - **2026-12-10 (the Results page is rebuilt against the committed artifacts,
   and two expired empty states are retired with it)** — `/results` had been

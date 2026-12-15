@@ -89,6 +89,16 @@ function plain(value: number, digits = 3): string {
   return value.toFixed(digits)
 }
 
+/**
+ * Terminate a payload note so it does not run into the prose that follows it.
+ * The notes are written as clauses in the artifact and carry no final stop;
+ * adding one here keeps the punctuation a presentation concern and leaves the
+ * committed figure text exactly as the cross-check re-derives it.
+ */
+function sentence(text: string): string {
+  return /[.!?]$/.test(text.trim()) ? text : `${text}.`
+}
+
 function alertRange(row: LadderRow): string {
   if (row.alerts_per_day_low === null || row.alerts_per_day_high === null) return '—'
   const low = row.alerts_per_day_low
@@ -847,7 +857,7 @@ export function ResultsPage() {
               <Scope scope={data.scope} />
             </div>
             <p className="mt-3 border-t border-grid pt-2 text-xs leading-relaxed text-muted">
-              {data.scope.note} Campaign recall moves in steps of one campaign, so the
+              {sentence(data.scope.note)} Campaign recall moves in steps of one campaign, so the
               smallest difference it can express is a step: the floor is{' '}
               <strong>{data.scope.floor_campaigns} campaigns</strong>, rendered per row
               from that row&rsquo;s own denominator. A difference inside its floor is not
