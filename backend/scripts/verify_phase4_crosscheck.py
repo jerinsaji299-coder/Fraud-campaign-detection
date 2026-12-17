@@ -5207,31 +5207,301 @@ def relative_floor_and_weighting(checker: Checker) -> None:
         "to be visible")
 
 
+PAPER = ROOT / "Jerin_Saji_Conference_Paper.tex"
+PAGE = ROOT / "frontend" / "src" / "pages" / "ResultsPage.tsx"
+GLOSSARY = ROOT / "frontend" / "src" / "lib" / "glossary.ts"
+
+
+def lead_time_definition(checker: Checker) -> None:
+    r"""One quantity, four documents, re-derived from the per-campaign record.
+
+    `evaluation._lead_time` computes `lead_h = (end - t)`: hours from the
+    detection time **forward to the campaign's last labelled transfer**. That
+    is a lead - time an investigator still had - and every document quoting a
+    lead has to mean it.
+
+    The submitted paper did not. It defined
+    `\Delta_c(\tau) = t^{det}_c(\tau) - t^{(0)}_c`, forward from onset, and
+    called the result a lead and a warning, in five places, while quoting the
+    completion-anchored figure. Measured the way the paper defined it the
+    median is 18.5 h, not 67: the quantity was right and the definition was
+    describing a lag.
+
+    Nothing caught it, because nothing read the paper. `project_document`
+    parses `docs/PROJECT_OVERVIEW.md`, `results_page` parses the payload and
+    `tests/test_session_facts.py` parses the README; the `.tex` is a
+    submission artifact that no mechanism had ever compared with the code.
+
+    The rows come in two kinds and both are load-bearing. The **identity**
+    rows establish from the committed outcomes which quantity the number is,
+    so the documents are checked against the code rather than against each
+    other - including the refutation of the onset reading, which is what
+    makes this evidence instead of a preference. The **document** rows then
+    parse each claim out of its own file, so a document edited away from the
+    artifact fails here.
+
+    Added 2026-12-17.
+    """
+    outcomes = REFERENCE / "evaluate_outcomes.csv"
+    osrc = "docs/reference/evaluate_outcomes.csv"
+    if not outcomes.exists():
+        checker.skip("the lead-time identity", "all", osrc, "file missing")
+        return
+
+    frame = pd.read_csv(outcomes, usecols=[
+        "detection_time", "lead_time_h", "normalized_lead_time", "end",
+        "duration_h",
+    ])
+    d = frame[frame.detection_time.notna()].copy()
+    d["detection_time"] = pd.to_datetime(d.detection_time)
+    d["end"] = pd.to_datetime(d.end)
+    # The record carries no onset column; onset is completion less duration,
+    # which the `the two anchors sum to the duration` row below is what
+    # identifies with the campaign's first labelled transfer.
+    onset = d.end - pd.to_timedelta(d.duration_h, unit="h")
+    to_completion = (d.end - d.detection_time).dt.total_seconds() / 3600.0
+    from_onset = (d.detection_time - onset).dt.total_seconds() / 3600.0
+    rows = f"over the {len(d)} detected rows of the per-campaign record"
+
+    checker.check(
+        "lead time IS the hours from detection to completion", 1.0,
+        float((to_completion - d.lead_time_h).abs().le(1e-6).mean()), osrc,
+        "share of rows where end - detection_time equals lead_time_h, " + rows,
+    )
+    checker.check(
+        "lead time is NOT the hours from onset to detection", 0.0,
+        float((from_onset - d.lead_time_h).abs().le(1e-6).mean()), osrc,
+        "share of rows where detection_time - onset equals lead_time_h, "
+        + rows + ". The paper's formula read this way, and it matches "
+        "nothing, which is what settles the question rather than leaving it "
+        "to whichever reading flatters the result",
+    )
+    checker.check(
+        "detected campaigns with a negative lead", 0,
+        int((d.lead_time_h < 0).sum()), osrc,
+        "a detection after completion would make 'lead' the wrong word even "
+        "with the right anchor, " + rows,
+    )
+    checker.check(
+        "the two anchors sum to the campaign duration", 1.0,
+        float((to_completion + from_onset - d.duration_h).abs()
+              .le(1e-6).mean()), osrc,
+        "share of rows where (end - detection) + (detection - onset) equals "
+        "duration_h, " + rows + "; this is what identifies the derived onset "
+        "as the campaign's first labelled transfer",
+    )
+    checker.check(
+        "normalized lead is the lead over the campaign duration", 1.0,
+        float((d.lead_time_h / d.duration_h - d.normalized_lead_time)
+              .abs().le(1e-9).mean()), osrc,
+        "share of rows where lead_time_h / duration_h equals "
+        "normalized_lead_time, " + rows,
+    )
+    median_lead = float(d.lead_time_h.median())
+    median_lag = float(from_onset.median())
+    checker.check(
+        "median hours from detection to completion (the lead)", 69.8667,
+        round(median_lead, 4), osrc, "median lead_time_h, " + rows)
+    checker.check(
+        "median hours from onset to detection (the lag)", 18.5333,
+        round(median_lag, 4), osrc,
+        "median of detection_time - onset, " + rows + ". This is the number "
+        "the paper's own formula defined, and the figure the paper now quotes "
+        "to say why the anchor matters",
+    )
+
+    # --- the figures every document quotes ------------------------------
+    base = REFERENCE / "evaluate_baseline.csv"
+    bsrc = "docs/reference/evaluate_baseline.csv"
+    if not base.exists():
+        checker.skip("the quoted lead figures", "all", bsrc, "file missing")
+        return
+    b = pd.read_csv(base)
+    b = b[(b.split == "test") & (b.variant == "xgboost_centralized")
+          & (b.test_subset == "all")]
+    mean = {L: float(b[b.lookback_h == L].median_lead_time_h.mean())
+            for L in (24, 48)}
+    observed = {L: float(b[b.lookback_h == L]
+                         .median_frac_observed_at_detection.mean())
+                for L in (24, 48)}
+    how = ("five-seed mean of median_lead_time_h, test / all, "
+           "xgboost_centralized")
+
+    def quoted(name, text, source, pattern, wanted, how=how, tol=5e-4):
+        """Figures parsed out of a document, against recomputed values.
+
+        `wanted` is (suffix, value) per capture group, in group order. Driven
+        by the document: a claim the pattern can no longer find is SKIPPED,
+        not passed, because a figure this cannot read is a figure nobody is
+        checking.
+        """
+        found = re.search(pattern, text)
+        for index, (suffix, value) in enumerate(wanted, start=1):
+            full = f"{name}, {suffix}"
+            if found is None:
+                checker.skip(
+                    full, f"pattern {pattern!r}", source,
+                    "the document no longer states this figure in the form "
+                    "the check reads; update both or neither")
+            else:
+                checker.check(full, float(found.group(index)), value,
+                              source, how, tol=tol)
+
+    def both(values):
+        """The same figure at each lookback, in Table IV's column order."""
+        return ("L=24", values[24]), ("L=48", values[48])
+
+    if not PAPER.exists():
+        checker.skip("the conference paper's lead time", "all", PAPER.name,
+                     "file missing")
+    else:
+        paper = PAPER.read_text(encoding="utf-8")
+        psrc = PAPER.name
+
+        checker.text(
+            "the paper's lead formula is anchored to completion",
+            r"\Delta_c(\tau) &= t^{(1)}_c - t^{\mathrm{det}}_c(\tau) .",
+            psrc, "the definition in Section III has to be the one the code "
+            "computes, measured back from completion", haystack=paper)
+        checker.check(
+            "the paper's onset-anchored lead formula is gone", 0,
+            paper.count(r"t^{\mathrm{det}}_c(\tau) - t^{(0)}_c"), psrc,
+            "occurrences of the formula that described a lag and called it a "
+            "lead; this is the row that fails if the definition drifts back",
+        )
+        checker.text(
+            "the paper defines campaign completion",
+            r"t^{(1)}_c=\max_{e\in E_c} t_e", psrc,
+            "a lead needs a symbol for the anchor it is measured to",
+            haystack=paper)
+        checker.check(
+            "the paper quotes no single lead across both lookbacks", 0,
+            paper.count(r"\multicolumn{2}{c}{67}"), psrc,
+            "the lead is 67.2 h at L = 24 and 68.2 h at L = 48; one value "
+            "spanning both columns of Table IV asserted they were equal",
+        )
+
+        quoted("the paper's abstract lead", paper, psrc,
+               r"median discovery leads of \$([\d.]+)\$ and\s+\$([\d.]+)\$"
+               r"\\,h\. A direction-aware", both(mean), tol=5e-3)
+        quoted("the paper's contribution lead", paper, psrc,
+               r"median discovery leads of \$([\d.]+)\$ and \$([\d.]+)\$"
+               r"\\,h\.\s+Deleting", both(mean), tol=5e-3)
+        quoted("the paper's Table IV lead", paper, psrc,
+               r"Median discovery lead \(h\) & ([\d.]+) & ([\d.]+)",
+               both(mean), tol=5e-3)
+        quoted("the paper's baseline-section lead", paper, psrc,
+               r"median lead of \$([\d.]+)\$\\,h at \$L=24\$ and\s+"
+               r"\$([\d.]+)\$\\,h at \$L=48\$", both(mean), tol=5e-3)
+        quoted("the paper's conclusion lead range", paper, psrc,
+               r"median lead of \$(\d+)\$ to \$(\d+)\$\\,h",
+               both(mean), tol=8e-3)
+        quoted("the paper's observed share at detection", paper, psrc,
+               r"a median of \$([\d.]+)\$ and \$([\d.]+)\$ of each",
+               both(observed), tol=2e-2,
+               how="five-seed mean of median_frac_observed_at_detection, "
+                   "test / all, xgboost_centralized")
+        quoted("the paper's figures for the two anchors", paper, psrc,
+               r"\$([\d.]+)\$\\,h after a campaign's first labelled transfer"
+               r" and \$([\d.]+)\$\\,h before its",
+               (("the lag", median_lag), ("the lead", median_lead)),
+               tol=1e-2, how="medians over the per-campaign record, as above")
+
+    # --- the README, the report and the page ----------------------------
+    checker.text(
+        "the README's frozen definition names true completion",
+        "Lead time vs. true completion time", "README.md",
+        "the frozen definition is the authority the other three documents "
+        "are restating")
+
+    for lookback, pattern in (
+        (24, r"\| `xgboost_centralized` \| 24 \|(?:[^|]*\|){3} ([\d.]+)h \|"),
+        (48, r"\| `xgboost_centralized` \| \*{0,2}48\*{0,2} \|"
+             r"(?:[^|]*\|){3} ([\d.]+)h \|"),
+    ):
+        found = re.findall(pattern, checker.readme)
+        if not found:
+            checker.skip(
+                f"the README's quoted lead at L={lookback}",
+                f"pattern {pattern!r}", "README.md",
+                "the README no longer states this lead in the form the check "
+                "reads; update both or neither")
+            continue
+        checker.check(
+            f"README rows quoting the L={lookback} lead that disagree",
+            0, len(set(found)) - 1, "README.md",
+            f"the README states this lead in {len(found)} places; they are "
+            "compared with each other before any is compared with the "
+            "artifact, because two tables drifting apart is its own defect",
+        )
+        checker.check(
+            f"the README's quoted lead at L={lookback}", float(found[0]),
+            mean[lookback], bsrc, how, tol=5e-3)
+
+    doc = ROOT / "docs" / "PROJECT_OVERVIEW.md"
+    if doc.exists():
+        checker.text(
+            "the report's lead-time definition names completion",
+            "How far ahead of a campaign's completion it was discovered",
+            "docs/PROJECT_OVERVIEW.md",
+            "the report's glossary row is where its reader meets the metric",
+            haystack=doc.read_text(encoding="utf-8"))
+
+    if PAGE.exists():
+        checker.text(
+            "the results page says the lead is before completion",
+            "true completion at L = ", "frontend/src/pages/ResultsPage.tsx",
+            "the page quotes the L = 48 mean and has to name what it is "
+            "ahead of; the frontend states the figure, never computes it",
+            haystack=PAGE.read_text(encoding="utf-8"))
+    if GLOSSARY.exists():
+        checker.text(
+            "the glossary says the lead is before completion",
+            "How far ahead of a campaign\u2019s true completion it was "
+            "discovered", "frontend/src/lib/glossary.ts",
+            "the glossary holds the definition a reader of the page sees",
+            haystack=GLOSSARY.read_text(encoding="utf-8"))
+
+
 SECTIONS = (
     "phase3_centralized", "session_a", "float32_grid", "sample_runs",
     "dry_run", "session_c1", "session_c2", "assembly_path",
     "twelve_cell_report", "relative_floor_and_weighting", "session_d1",
     "twelve_cell_fedavg", "comparison", "centralized", "centralized_proposal",
     "control_group", "results_page", "project_document",
+    "lead_time_definition",
     "uncommitted_session_b",
 )
 
 MANIFEST = BACKEND / "scripts" / "verify_phase4_crosscheck_manifest.txt"
 
-# The audit's own two rows. They are manifested like any others, but they are
+# A manifest line ending in this marker declares that the named check is
+# EXPECTED to report SKIPPED. Written as a suffix so that a check being
+# silenced, or un-silenced, shows up as a change to the line that already
+# carries its name.
+SKIP_MARKER = "  [skip]"
+
+# The audit's own four rows. They are manifested like any others, but they are
 # appended AFTER the audit has compared, so the audit counts them as produced
 # by the fact of its running.
 AUDIT_NAMES = (
     "manifest: every manifested check ran",
     "manifest: every executed check is manifested",
+    "manifest: every skip is marked",
+    "manifest: no skip marker outlived its skip",
 )
 
 
-def _read_manifest() -> list[tuple[str, str]]:
-    """The manifest as (section, check name) pairs, in file order."""
+def _read_manifest() -> list[tuple[str, str, bool]]:
+    """The manifest as (section, check name, expected-to-skip) triples.
+
+    The marker is read rather than inferred, because its whole value is that
+    it disagrees with the run: the audit fails on a skip the manifest does
+    not expect AND on a marker whose check has started reporting a verdict.
+    """
     if not MANIFEST.exists():
         return []
-    pairs, section = [], "(before any section)"
+    triples, section = [], "(before any section)"
     for line in io.open(MANIFEST, encoding="utf-8"):
         line = line.rstrip("\n")
         if line.startswith("## "):
@@ -5239,11 +5509,15 @@ def _read_manifest() -> list[tuple[str, str]]:
         elif line.startswith("#") or not line.strip():
             continue
         else:
-            pairs.append((section, line))
-    return pairs
+            marked = line.endswith(SKIP_MARKER)
+            triples.append((section,
+                            line[:-len(SKIP_MARKER)] if marked else line,
+                            marked))
+    return triples
 
 
-def _write_manifest(by_section: dict[str, list[str]]) -> None:
+def _write_manifest(by_section: dict[str, list[tuple[str, str]]]) -> None:
+    """Write (check name, status) per section, marking the skips."""
     lines = [
         "# Expected check names for scripts/verify_phase4_crosscheck.py.",
         "#",
@@ -5264,9 +5538,19 @@ def _write_manifest(by_section: dict[str, list[str]]) -> None:
         "#     commit, which puts the removal in the diff where a reviewer",
         "#     sees it.",
         "#",
+        "#   * a check whose evidence is missing reports SKIPPED, which was",
+        "#     not a failure and did not have to be declared. A `figure()`",
+        "#     whose regex stops matching skips, keeps its manifested name,",
+        "#     and passed both rows above with nothing behind it. A line",
+        "#     ending in `  [skip]` now declares an expected skip, and the",
+        "#     audit fails BOTH ways: on a skip that is not declared, and on",
+        "#     a declaration whose check has started reporting a verdict.",
+        "#     Added 2026-12-17.",
+        "#",
         "# Adding a check costs a line here as well as the check. That is",
         "# deliberate: removing coverage should cost a visible edit, and",
-        "# adding it should not be free of one either.",
+        "# adding it should not be free of one either. Silencing one costs the",
+        "# same edit, and repairing it costs the edit back.",
         "#",
         "# Regenerate with `python scripts/verify_phase4_crosscheck.py",
         "# --write-manifest`, and read the diff before committing it: that",
@@ -5274,23 +5558,33 @@ def _write_manifest(by_section: dict[str, list[str]]) -> None:
         "",
     ]
     for section in SECTIONS + ("manifest_audit",):
-        names = by_section.get(section)
-        if not names:
+        entries = by_section.get(section)
+        if not entries:
             continue
         lines.append(f"## {section}")
-        lines.extend(names)
+        lines.extend(name + (SKIP_MARKER if status == "SKIPPED" else "")
+                     for name, status in entries)
         lines.append("")
     io.open(MANIFEST, "w", encoding="utf-8", newline="\n").write(
         "\n".join(lines).rstrip("\n") + "\n"
     )
 
 
-def manifest_audit(checker: Checker, executed: list[tuple[str, str]]) -> None:
-    """Compare the names that ran against the committed manifest.
+def manifest_audit(
+    checker: Checker, executed: list[tuple[str, str, str]]
+) -> None:
+    """Compare the names AND the statuses that ran against the manifest.
 
-    `executed` is (section, name) in run order. This is the one check that
-    can fail because of something that did NOT happen, which is why it runs
-    last and why its own two rows are in the manifest like any others.
+    `executed` is (section, name, status) in run order. This is the one check
+    that can fail because of something that did NOT happen, which is why it
+    runs last and why its own four rows are in the manifest like any others.
+
+    Statuses are compared because names alone were not enough. A check that
+    skips keeps its manifested name, so a `figure()` whose regex stopped
+    matching passed the two name rows while checking nothing - and the paper's
+    Appendix B claims every reported figure is mapped by a table this suite
+    runs. The marker makes that claim hold: a skip has to be declared, and a
+    declaration has to be withdrawn once the check works again.
     """
     expected = _read_manifest()
     if not expected:
@@ -5302,10 +5596,18 @@ def manifest_audit(checker: Checker, executed: list[tuple[str, str]]) -> None:
             "removed from one that died",
         )
         return
-    ran = {name for _, name in executed} | set(AUDIT_NAMES)
-    listed = {name for _, name in expected}
-    missing = [(s, n) for s, n in expected if n not in ran]
-    extra = [(s, n) for s, n in executed if n not in listed]
+    status_of = {name: status for _, name, status in executed}
+    for name in AUDIT_NAMES:
+        status_of.setdefault(name, "PASS")
+    ran = set(status_of)
+    listed = {name for _, name, _ in expected}
+    marked = {name for _, name, mark in expected if mark}
+    missing = [(s, n) for s, n, _ in expected if n not in ran]
+    extra = [(s, n) for s, n, _ in executed if n not in listed]
+    unmarked = [(s, n) for s, n, status in executed
+                if status == "SKIPPED" and n in listed and n not in marked]
+    stale = [(s, f"{n} (now {status_of[n]})") for s, n, mark in expected
+             if mark and status_of.get(n, "SKIPPED") != "SKIPPED"]
 
     def describe(pairs, limit=8):
         shown = ", ".join(f"{s}/{n}" for s, n in pairs[:limit])
@@ -5327,6 +5629,25 @@ def manifest_audit(checker: Checker, executed: list[tuple[str, str]]) -> None:
         ("UNMANIFESTED - add these to the manifest in the same commit as the "
          "check: " + describe(extra)),
     )
+    checker.check(
+        "manifest: every skip is marked", 0, len(unmarked),
+        "scripts/verify_phase4_crosscheck_manifest.txt",
+        (f"all {len(marked)} declared skips are the ones that skipped")
+        if not unmarked else
+        ("UNDECLARED SKIP - these reported SKIPPED while the manifest "
+         "expects a verdict. A skip is how a check stops checking without "
+         "failing, so it costs the same visible edit a deletion does - mark "
+         "the line with `" + SKIP_MARKER.strip() + "` or fix the check: "
+         + describe(unmarked)),
+    )
+    checker.check(
+        "manifest: no skip marker outlived its skip", 0, len(stale),
+        "scripts/verify_phase4_crosscheck_manifest.txt",
+        "no declared skip has started reporting a verdict" if not stale else
+        ("STALE MARKER - these are declared as skips but produced a verdict. "
+         "A marker left on a working check hides the next time it breaks, "
+         "so remove it in the same commit as the repair: " + describe(stale)),
+    )
 
 
 def main() -> int:
@@ -5340,7 +5661,7 @@ def main() -> int:
     args = ap.parse_args()
 
     checker = Checker()
-    executed: list[tuple[str, str]] = []
+    executed: list[tuple[str, str, str]] = []
     crashed = None
     # ONE guard around the sequence, not one per section. Its only job is to
     # let `manifest_audit` run, so a section that raises is reported as every
@@ -5353,7 +5674,8 @@ def main() -> int:
             before = len(checker.rows)
             globals()[name](checker)
             executed.extend(
-                (name, row["figure"]) for row in checker.rows[before:]
+                (name, row["figure"], row["status"])
+                for row in checker.rows[before:]
             )
     except Exception as exc:  # noqa: BLE001
         # The guard buys the manifest audit; it must not buy it with the
@@ -5388,20 +5710,24 @@ def main() -> int:
                   f"raised ({crashed[1]}). A manifest written from a crashed "
                   "run would record the truncated set as correct.")
             return 1
-        by_section: dict[str, list[str]] = {}
-        for section, figure in executed:
-            by_section.setdefault(section, []).append(figure)
-        by_section["manifest_audit"] = list(AUDIT_NAMES)
+        by_section: dict[str, list[tuple[str, str]]] = {}
+        for section, figure, status in executed:
+            by_section.setdefault(section, []).append((figure, status))
+        by_section["manifest_audit"] = [(name, "PASS") for name in AUDIT_NAMES]
         _write_manifest(by_section)
+        marked = sum(1 for _, _, status in executed if status == "SKIPPED")
         print(f"wrote {MANIFEST.relative_to(ROOT)} with {len(executed)} "
               f"names over {len(by_section) - 1} sections, plus the audit's "
-              "own two. Read the diff before committing it.")
+              f"own four. {marked} are marked `{SKIP_MARKER.strip()}`, which "
+              "declares them expected to skip. Read the diff before "
+              "committing it.")
         return 0
 
     before = len(checker.rows)
     manifest_audit(checker, executed)
     executed.extend(
-        ("manifest_audit", row["figure"]) for row in checker.rows[before:]
+        ("manifest_audit", row["figure"], row["status"])
+        for row in checker.rows[before:]
     )
 
     # A reporter that cannot print a claim is a reporter that cannot report.

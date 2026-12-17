@@ -17,9 +17,19 @@
 #     commit, which puts the removal in the diff where a reviewer
 #     sees it.
 #
+#   * a check whose evidence is missing reports SKIPPED, which was
+#     not a failure and did not have to be declared. A `figure()`
+#     whose regex stops matching skips, keeps its manifested name,
+#     and passed both rows above with nothing behind it. A line
+#     ending in `  [skip]` now declares an expected skip, and the
+#     audit fails BOTH ways: on a skip that is not declared, and on
+#     a declaration whose check has started reporting a verdict.
+#     Added 2026-12-17.
+#
 # Adding a check costs a line here as well as the check. That is
 # deliberate: removing coverage should cost a visible edit, and
-# adding it should not be free of one either.
+# adding it should not be free of one either. Silencing one costs the
+# same edit, and repairing it costs the edit back.
 #
 # Regenerate with `python scripts/verify_phase4_crosscheck.py
 # --write-manifest`, and read the diff before committing it: that
@@ -952,6 +962,41 @@ and refuses the fragmentation reading in its own claims list
 the document defers to the README
 and records which overview it replaces
 
+## lead_time_definition
+lead time IS the hours from detection to completion
+lead time is NOT the hours from onset to detection
+detected campaigns with a negative lead
+the two anchors sum to the campaign duration
+normalized lead is the lead over the campaign duration
+median hours from detection to completion (the lead)
+median hours from onset to detection (the lag)
+the paper's lead formula is anchored to completion
+the paper's onset-anchored lead formula is gone
+the paper defines campaign completion
+the paper quotes no single lead across both lookbacks
+the paper's abstract lead, L=24
+the paper's abstract lead, L=48
+the paper's contribution lead, L=24
+the paper's contribution lead, L=48
+the paper's Table IV lead, L=24
+the paper's Table IV lead, L=48
+the paper's baseline-section lead, L=24
+the paper's baseline-section lead, L=48
+the paper's conclusion lead range, L=24
+the paper's conclusion lead range, L=48
+the paper's observed share at detection, L=24
+the paper's observed share at detection, L=48
+the paper's figures for the two anchors, the lag
+the paper's figures for the two anchors, the lead
+the README's frozen definition names true completion
+README rows quoting the L=24 lead that disagree
+the README's quoted lead at L=24
+README rows quoting the L=48 lead that disagree
+the README's quoted lead at L=48
+the report's lead-time definition names completion
+the results page says the lead is before completion
+the glossary says the lead is before completion
+
 ## uncommitted_session_b
 union test oracle recall (session B)
 lone institution relative, seed 0
@@ -987,3 +1032,5 @@ the 12 h session limit is excluded across the whole range
 ## manifest_audit
 manifest: every manifested check ran
 manifest: every executed check is manifested
+manifest: every skip is marked
+manifest: no skip marker outlived its skip

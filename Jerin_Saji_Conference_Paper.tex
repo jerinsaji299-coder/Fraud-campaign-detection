@@ -98,38 +98,40 @@ IBM AML HI-Small ledger (5{,}078{,}345 transactions, 370 labelled campaigns,
 30{,}470 banks). We move evaluation to the campaign level: a campaign counts as
 discovered only when an extracted account cluster matches it with purity at
 least $0.5$ and covers at least three of its accounts, and discovery lead time
-is measured against the campaign's first labelled transaction. We compute an
-oracle ceiling by running the identical cluster extraction on ground-truth
-labels inside the same causal window, which bounds what any scorer can reach;
-$10.7$--$17.9\%$ of campaigns are structurally undetectable at this
-granularity, so an uncorrected recall figure silently mixes model error with a
-property of the data. Against that ceiling, a gradient-boosted edge scorer
-recovers $0.654$ of campaigns at a $24$\,h lookback and $0.679$ at $48$\,h,
-which is $0.796$ and $0.760$ of the respective ceilings, at $3.8$ and $10.5$
-false alert clusters per day, with a median discovery lead of $67$\,h. A
-direction-aware message-passing graph neural network, given edge features and
-equal tuning effort, does not beat it at usable alert volumes ($0.525$ against
-$0.654$ at ten false alerts per day). The deficit is localised: edge-level
-ranking is statistically indistinguishable (average precision $0.3920$ against
-$0.3944$), but message passing correlates the scores of adjacent edges, so
-false positives arrive in connected neighbourhoods and survive
-connected-component extraction as spurious clusters ($158$ against $16$).
-Discovery earliness is null between the two models. Removing the payment-format
-field costs $0.175$--$0.147$ of recall and, again, no earliness. Finally we
-formalise cross-institution fragmentation as a visibility ladder over $K=8$
-synthetic institutions and prove that account-wise partitioning cannot hide a
-qualifying cluster from every institution simultaneously, so the union of
-isolated institutions attains at least the centralized structural ceiling; we
-measure equality on two horizons and exhibit a counterexample on the third, in
-the direction the theorem permits. Over the full ledger, eight separate
-detectors recover $0.308$ of relative recall less than one pooled model at a
-matched alert budget, in all twelve cells of the grid, and score averaging
-recovers none of it. That cost \emph{cannot be attributed to visibility}: on a
-control group of campaigns that are fully visible to one institution by
-construction, the gap is larger still ($0.379$ against $0.218$), so what the
-evidence supports is a cost of running separate detectors---training volume
-and per-institution thresholds, which our design separates from visibility but
-not from each other.}
+is measured against the campaign's true completion, so a positive lead is time
+still remaining before the last labelled transfer rather than time elapsed
+since the first. We compute an oracle ceiling by running the identical cluster
+extraction on ground-truth labels inside the same causal window, which bounds
+what any scorer can reach; $10.7$--$17.9\%$ of campaigns are structurally
+undetectable at this granularity, so an uncorrected recall figure silently
+mixes model error with a property of the data. Against that ceiling, a
+gradient-boosted edge scorer recovers $0.654$ of campaigns at a $24$\,h
+lookback and $0.679$ at $48$\,h, which is $0.796$ and $0.760$ of the
+respective ceilings, at $3.8$ and $10.5$ false alert clusters per day, with
+median discovery leads of $67.2$ and $68.2$\,h. A direction-aware
+message-passing graph neural network, given edge features and equal tuning
+effort, does not beat it at usable alert volumes ($0.525$ against $0.654$ at
+ten false alerts per day). The deficit is localised: edge-level ranking is
+statistically indistinguishable (average precision $0.3920$ against $0.3944$),
+but message passing correlates the
+scores of adjacent edges, so false positives arrive in connected
+neighbourhoods and survive connected-component extraction as spurious clusters
+($158$ against $16$). Discovery earliness is null between the two models.
+Removing the payment-format field costs $0.175$--$0.147$ of recall and, again,
+no earliness. Finally we formalise cross-institution fragmentation as a
+visibility ladder over $K=8$ synthetic institutions and prove that
+account-wise partitioning cannot hide a qualifying cluster from every
+institution simultaneously, so the union of isolated institutions attains at
+least the centralized structural ceiling; we measure equality on two horizons
+and exhibit a counterexample on the third, in the direction the theorem
+permits. Over the full ledger, eight separate detectors recover $0.308$ of
+relative recall less than one pooled model at a matched alert budget, in all
+twelve cells of the grid, and score averaging recovers none of it. That cost
+\emph{cannot be attributed to visibility}: on a control group of campaigns
+that are fully visible to one institution by construction, the gap is larger
+still ($0.379$ against $0.218$), so what the evidence supports is a cost of
+running separate detectors---training volume and per-institution thresholds,
+which our design separates from visibility but not from each other.}
 
 \vspace{6pt}
 \noindent\textbf{\textit{Index Terms}}---\textbf{Anti-money laundering, fraud
@@ -230,8 +232,9 @@ of the gap between those is structural rather than statistical.
 (Section~\ref{sec:problem}). Clusters are extracted from scored edges by
 connected components over the thresholded subgraph; a campaign is discovered
 when some cluster reaches purity at least $0.5$ and covers at least three of
-its accounts; earliness is the gap between the campaign's first labelled
-transaction and the detection window in which that match first occurs. Cost is
+its accounts; earliness is the gap between the detection window in which
+that match first occurs and the campaign's \emph{last} labelled transaction, so
+it measures warning before completion and not delay after onset. Cost is
 reported as false alert clusters per day rather than as a threshold, so
 operating points transfer between models.
 
@@ -247,8 +250,8 @@ value above one would indicate a protocol defect rather than a result.
 \item \textbf{A measured baseline and a feature ablation}
 (Sections~\ref{sec:baseline-res} and \ref{sec:ablation-res}). A boosted edge
 scorer reaches $0.796$ and $0.760$ of the ceiling at $3.8$ and $10.5$ false
-alert clusters per day, with a median discovery lead of $67$\,h. Deleting the
-payment-format field costs $0.175$ at $L=24$ and $0.147$ at $L=48$, entirely
+alert clusters per day, with median discovery leads of $67.2$ and $68.2$\,h.
+Deleting the payment-format field costs $0.175$ at $L=24$ and $0.147$ at $L=48$, entirely
 through coverage; the earliness distribution over jointly discovered campaigns
 is unchanged.
 
@@ -382,9 +385,10 @@ Lead time is the quantity that makes detection valuable rather than merely
 accurate, and it is rarely reported in the AML literature. Dynamic graph
 formulations \cite{pareja2020,rossi2020} model the time axis explicitly and are
 the natural home for earliness analysis, but they typically still report
-accuracy at a fixed horizon. We measure the gap between a campaign's first
-labelled transaction and the first detection window in which it is recovered,
-and we report that this quantity does not distinguish our two detectors even
+accuracy at a fixed horizon. We measure the gap between the first detection
+window in which a campaign is recovered and its last labelled transaction---the
+time an investigator would still have had, not the delay since onset---and we
+report that this quantity does not distinguish our two detectors even
 where coverage does.
 
 \subsection{Group and community structure in fraud}
@@ -495,6 +499,7 @@ $\mathcal{A}$ & account set of the ledger\\
 $e=(u,v,t_e,\mathbf{x}_e)$ & a directed, timestamped transfer\\
 $c$, $E_c$, $A_c$ & a campaign, its transfers, its accounts\\
 $t^{(0)}_c$ & campaign onset, first labelled transfer\\
+$t^{(1)}_c$ & campaign completion, last labelled transfer\\
 $L$ & lookback length, $24$ or $48$ hours\\
 $G_t^{(L)}$ & causal detection window at time $t$\\
 $s_e$ & model score assigned to edge $e$\\
@@ -503,7 +508,7 @@ $\mathcal{C}_t(\tau)$ & alert clusters at time $t$ and threshold $\tau$\\
 $\recall(\tau)$ & campaign recall\\
 $\orc$ & oracle ceiling on campaign recall\\
 $\rho$ & recall relative to the ceiling\\
-$\Delta_c$ & discovery lead time for campaign $c$\\
+$\Delta_c$ & discovery lead: detection to completion\\
 $\mathrm{FA}(\tau)$ & false alert clusters per day\\
 $K$ & number of institutions, $K=8$\\
 $\pi$ & account-to-institution assignment\\
@@ -519,9 +524,9 @@ $e=(u,v,t_e,\mathbf{x}_e)$ over an account set $\mathcal{A}$, where $u$ is the
 originating account, $v$ the beneficiary, $t_e$ the timestamp and
 $\mathbf{x}_e$ the transfer's attributes. A subset of transfers carries a
 campaign identifier. Campaign $c$ is the set $E_c$ of its transfers and $A_c$
-of the accounts they touch, with onset
+of the accounts they touch, with onset and completion
 \begin{equation}
-t^{(0)}_c=\min_{e\in E_c} t_e .
+t^{(0)}_c=\min_{e\in E_c} t_e ,\qquad t^{(1)}_c=\max_{e\in E_c} t_e .
 \end{equation}
 
 Detection is strictly causal. At a detection time $t$ drawn from a fixed grid,
@@ -602,8 +607,18 @@ and discovery lead time are then
 \begin{align}
 \recall(\tau) &= \frac{1}{|\mathcal{C}^{\mathrm{gt}}|}
 \sum_{c} \mathbf{1}\!\left[t^{\mathrm{det}}_c(\tau) < \infty\right],\\
-\Delta_c(\tau) &= t^{\mathrm{det}}_c(\tau) - t^{(0)}_c .
+\Delta_c(\tau) &= t^{(1)}_c - t^{\mathrm{det}}_c(\tau) .
 \end{align}
+The lead is measured \emph{back} from completion, not forward from onset. The
+distinction is not cosmetic: on this ledger the same detections sit a median of
+$18.5$\,h after a campaign's first labelled transfer and $69.9$\,h before its
+last, and only the second is warning an investigator could act on. Because
+$t^{(1)}_c$ is a property of the ground-truth labels rather than of what the
+model can see, $\Delta_c$ is time that was genuinely still available. We also
+report $\Delta_c$ normalised by campaign duration, and the share of $E_c$
+already observed at $t^{\mathrm{det}}_c$, so that a long lead on a long
+campaign is not read as an early one.
+
 A cluster matching no campaign is a false alert. Cost is reported as the false
 alert rate
 \begin{equation}
@@ -1116,9 +1131,11 @@ Structurally undetectable & 17.9\% & 10.7\%\\
 \label{sec:baseline-res}
 Table~\ref{tab:baseline} summarises the boosted baseline. It recovers about
 three quarters to four fifths of what is reachable, at an alert volume a small
-team can absorb, and does so with a median lead of $67$\,h over the campaign's
-first labelled transfer---nearly three days of warning, which is the quantity
-that makes the exercise worth doing at all.
+team can absorb, and does so with a median lead of $67.2$\,h at $L=24$ and
+$68.2$\,h at $L=48$ before the campaign's last labelled transfer---nearly three
+days of warning, which is the quantity that makes the exercise worth doing at
+all. At those detection times a median of $0.34$ and $0.33$ of each
+campaign's transfers had been observed, so most of its span was still ahead.
 
 \begin{table}[t]
 \caption{Gradient-boosted baseline, test horizon, full features}
@@ -1131,7 +1148,7 @@ that makes the exercise worth doing at all.
 Campaign recall $\recall$ & 0.654 & 0.679\\
 Fraction of ceiling $\rho$ & 0.796 & 0.760\\
 False alert clusters / day & 3.8 & 10.5\\
-Median discovery lead (h) & \multicolumn{2}{c}{67}\\
+Median discovery lead (h) & 67.2 & 68.2\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1995,8 +2012,8 @@ question. Moving to campaign-level recall with an explicit lead time, an
 unclamped oracle ceiling and a fixed alert budget changes the ranking of
 methods. A gradient-boosted edge scorer recovers $0.76$ to $0.80$ of the
 reachable campaigns at $3.8$ to $10.5$ false alert clusters per day with a
-median lead of $67$\,h, and a direction-aware message-passing network with
-equal tuning effort does not improve on it at any alert volume an analyst team
+median lead of $67$ to $68$\,h, and a direction-aware message-passing network
+with equal tuning effort does not improve on it at any alert volume an analyst team
 could service. The reason is not ranking quality but the interaction between
 correlated neighbourhood scores and connectivity-based cluster extraction: the
 inductive bias that is supposed to help the model recognise coordinated groups

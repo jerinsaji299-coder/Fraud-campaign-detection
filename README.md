@@ -2704,16 +2704,17 @@ one in either observed case — which is why the reason is
 |---|---|
 | `federation/isolated.py` | the condition: the masking scorer, per-institution training, the per-institution oracle ceiling, the union (outcomes, and the deduplicating cluster pass), the two pooled means, the seven operating points, and `run_cell`, which both runners call so the local and Kaggle reports come from one code path |
 | `constants.PHASE4_SEEDS`, `constants.PHASE4_LOOKBACK_H` | the frozen scope **in code** — `[0, 1, 2]` and `48` — so a runner cannot drift from this README. `evaluate-isolated` refuses more than one lookback outright |
-| `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **582 passed, 25 skipped** |
+| `tests/test_federation_isolated.py` | **63 tests**, including the grid-edge policy at both one-of-eight and eight-of-eight, the 2026-11-16 low-edge recording policy, the 2026-11-18 three-reason split and its re-derivation on a reloaded cell, the degeneracy count over the whole panel and its re-taking on a reloaded cell, the reload path's carry-over of a cell's exclusions, the budget-binding audit, the primary-point designation, the per-row backfill gate and the pooled spread's denominator and tie-breaking; backend suite **593 passed, 25 skipped** |
 | `tests/test_session_facts.py` | **16 tests** that pin a session's FACTS across the two documents that state them, rather than a list of strings: for every run-sheet section with a settings table, the notebook title, the Add Input rows, the cell order and the pre-registered exit codes are **parsed out of the sheet** and the README is required to carry them. Two checks are internal to the sheet and need no second document - the order line against the cells actually present, which is what the 2026-11-30 slip would have failed, and the settings table against the rows-to-tick table. Adding a session extends the suite with no edit |
 | `tests/test_session_cells.py` | **42 tests** over the two sessions whose cells are committed files, `d2/` (2026-11-30) and `f/` (2026-12-04): each notebook cell is **one** `subprocess.run([...], check=True)` of one file and nothing more, no cell uses IPython's `!python` (which does not raise on a nonzero exit), the files and the cells agree one-to-one, every file opens with the cell id it came from, `a` / `b` / `b2` / `j` are still pasted on purpose — and the cells whose every input is committed are **executed against this checkout**, which is the thing a pasted cell could never offer |
 | `tests/test_results_page.py` | **21 tests** over the Results page's chain, from the committed CSVs to the served payload. The page's failure mode is the opposite of the placeholder's: not promising a figure that does not exist, but showing one no artifact supports. So each pooling rule is checked against the file it came from **and** against a confusable alternative that is measured to differ - the isolated arm's mean over institutions against the median over them, the paired contrast against the cells it is paired over. The first version of one test compared against a flat mean over `phase4_isolated_institutions.csv` and **silently skipped**, because that file carries training facts and taus and no per-institution recall at all; it now pins alternatives that exist, with the reason in the docstring. Also: `--check` round-trips, an absent payload is a reported state, a payload missing a section reads as absent, and the verdict counts are re-derived as 8 / 4 / 6 because 6 / 4 / 6 was written once |
 | `tests/test_crosscheck_injections.py` | **10 tests** that verify the two cross-check sections which **read committed artifacts instead of recomputing them**, `twelve_cell_fedavg` and `comparison`. Editing the code proves nothing about those two, so each case builds a hard-linked shadow of `docs/reference`, replaces **exactly one** file with a perturbed copy, points the cross-check at the shadow and runs the one section — asserting that the **named** check goes red, because a suite that fails for the wrong reason is not evidence. A scratchpad harness on 2026-12-04, a test since: verification that lives in a scratchpad is unverified the moment the machine is cleaned |
+| `tests/test_crosscheck_manifest.py` | **11 tests** over the manifest's `[skip]` marker, in both directions, because a marker checked one way only moves the hole rather than closing it: an undeclared skip FAILs, and a declaration whose check has started reporting a verdict FAILs. Three are about keeping the two defects distinct — a marker on a check that now *fails* is stale too, a declared skip that never ran is reported as **missing** and not as stale, and `--write-manifest` must re-emit markers rather than quietly drop them on the one operation that rewrites every line. The last takes the real `lead_time_definition` section, removes Table IV's lead row from a copy of the paper the way a table edit would, and shows the two older name rows staying **green** while the new row goes red — the failure mode as a run rather than as a claim about one. The eleventh runs the **whole** cross-check as a subprocess and requires exit 0 with nothing skipped, which is what makes the paper's Appendix B sentence *“the checker is executable and is run as part of the test suite”* true: before it, four of the twenty sections ran under pytest and the other sixteen ran only when somebody typed the command. About 25 s |
 | `scripts/run_isolated.py` | the condition on the 1% sample, for development |
 | `scripts/run_phase4_chain.py` | the whole Phase 4 chain on the 1% sample: 4.1 → 4.2 → 4.3a/b → 4.4 → compare-conditions, from scratch. The dry run that has to pass before anything is run on Kaggle |
 | `scripts/make_demo_bundle.py` | exports the live panel's bundle: the offered windows, the ground truth, the account → institution map and the 8 boosters of one `(target, seed)`. Picks the demo campaign by the stated rule and records the audit trail |
-| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README, in the stage 4.1 report and in [`docs/project_overview.md`](docs/project_overview.md)** from its source file and prints PASS/FAIL. **815 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
-| `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
+| `scripts/verify_phase4_crosscheck.py` | re-derives **every committed Phase 4 figure in this README, in the stage 4.1 report and in [`docs/project_overview.md`](docs/project_overview.md)** from its source file and prints PASS/FAIL, and since 2026-12-17 **every lead-time figure in `Jerin_Saji_Conference_Paper.tex`** as well. **958 passed, 0 failed, 0 skipped** — nothing is asserted on trust since 2026-11-28. The one command [`phase4_crosscheck.md`](docs/reference/phase4_crosscheck.md) points at |
+| `scripts/verify_phase4_crosscheck_manifest.txt` | the **expected check names and statuses**, by section, that the script above compares every run against. A check that disappears is a FAIL, not a smaller total; a check that appears unmanifested is a FAIL too; and since 2026-12-17 a line may end in `  [skip]` to declare a check **expected to skip** — an undeclared skip FAILs, and so does a declaration whose check has started reporting a verdict. `--write-manifest` regenerates it, and that diff is the record of what the suite stopped checking |
 | `scripts/verify_f1_backfill.py` | the evidence that session B's two cells need no re-run: stages a local run's cells with `f1_best_value` stripped, runs the real `backfill-f1-value`, and compares every reconstructed value with the measured curve maximum. **≤2.22e-16** over 32 pairs |
 | `scripts/run_institution_composition.py` | why institution 0 is not like the other seven: bank composition per institution, and campaign accounts owned against campaign accounts visible. The reproducible evidence for [not exchangeable](#the-institutions-are-not-exchangeable-institution-0-holds-the-hub-bank) |
 | `train-isolated` | one booster per institution per `(target, seed)`, saved as it finishes, **resumable per institution** |
@@ -4224,6 +4225,9 @@ rather than the run.
 
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
+| 2026-12-17 | **Lead time is a LEAD, not a lag: it is measured back from the campaign's true completion, and the PAPER was corrected to match the code rather than the other way round.** `\Delta_c(\tau) = t^{(1)}_c - t^{\mathrm{det}}_c(\tau)`, with `t^{(1)}_c` a new symbol for the last labelled transfer, and Table IV's single `\multicolumn{2}{c}{67}` split into **67.2** at L = 24 and **68.2** at L = 48 | Settled from the committed per-campaign record rather than from the wording. Over the **5,996** detected rows of `evaluate_outcomes.csv`, `end - detection_time` equals `lead_time_h` on **100%** of them (largest difference 2.8e-14) and `detection_time - onset` on **0%** (largest 273.7 h); the two sum to `duration_h` on every row, and no lead is negative. The number was right and the paper's definition named a different quantity: measured the way the paper wrote it, the median is **18.5 h**, not 67. Because it is a lead, the word *warning* stays - the instruction was to drop it only if the quantity turned out to be a lag, and it did not. The second defect was the one value spanning both lookback columns, which asserted they were equal; this README's own log caught exactly that for the report on 2026-12-07 and the paper, written later, reintroduced it. The page, the glossary, the frozen definition and the report were already correct and were not touched | `evaluation._lead_time`; `docs/reference/evaluate_outcomes.csv`; `verify_phase4_crosscheck.py` section `lead_time_definition` |
+| 2026-12-17 | **The cross-check parses the submission artifact.** A new `lead_time_definition` section, **33 checks**, of which 18 are figures parsed out of `Jerin_Saji_Conference_Paper.tex` itself and 7 re-derive the quantity from the per-campaign record | Four documents quote this metric and three mechanisms existed to hold them to it - `project_document` parses the report, `results_page` parses the payload, `tests/test_session_facts.py` parses this README - and **none of them read the `.tex`**. The defect was not a paper drifting from a checked number; it was the one document with no mechanism at all, so a definition contradicting the frozen one sat in the submission artifact unchecked. The section is deliberately of two kinds: the **identity** rows establish *which* quantity the figure is, including the row that refutes the onset reading outright, so the documents are compared against the code and not against each other - and the **document** rows then parse each claim out of its own file, the paper's five places, the README's two tables, the report's glossary row, the page and the frontend glossary | the section's docstring; `SECTIONS`; the manifest's 33 new names |
+| 2026-12-17 | **The manifest records expected STATUS, not only names: a line ending in `  [skip]` declares a check expected to skip, and the audit fails on an undeclared skip AND on a declaration whose check has started reporting a verdict.** Two new audit rows, manifested like any others | The audit compared names, and a skip keeps its name - so `checker.check(..., actual=None)`, which is what every `figure()` helper does when its regex stops matching, could silence a check with the manifest green and exit 0. The property this has to hold is not abstract: the paper's **Appendix B** claims every reported figure is mapped by a machine-checked table run as part of the suite, and a silent skip makes that claim false. Bidirectional on purpose - a marker that is never withdrawn is a check silenced forever, which is the same hole with a tidier audit trail, so a repaired check cannot stay marked either. Written as a line **suffix** so that silencing a check, or un-silencing it, is a change to the line that already carries its name | `SKIP_MARKER`, `_read_manifest`, `manifest_audit`; `tests/test_crosscheck_manifest.py`; the manifest's own header |
 | 2026-12-15 | **Paper figures are RENDERED from repository text, never captured from the desktop, and a panel may hold only verbatim source or the stdout of a script that was run.** `paper_screenshots/capture/` quotes source **by line range** and runs each capture script to get its output | A figure in a paper is evidence, so a panel that merely *looks* like a training log is a fabricated result. The repository has **no training logs at all** — the Kaggle runs came back as the committed `.md` and `.csv` records in `docs/reference/` — so the only honest training-and-evaluation figure is one that reads those records and says it is reading them, which is what `fig5_training_eval.py` prints in its first line. Quoting by line range rather than by pasted text means a panel cannot silently drift from the code it quotes. Rendering rather than screenshotting is a privacy decision as much as a tidiness one: a desktop capture carries window titles, other tabs, notifications and a home-directory path into a published image, and headless Chrome in a throwaway profile carries none of them | `paper_screenshots/capture/render.py`, `build_figures.py`, `capture_app.py`; §[Paper figures](#paper-figures) |
 | 2026-12-15 | **One capture script computes, on the 1% sample, and the figure says so on its face.** `fig4_pipeline_run.py` loads `backend/data/sample/`, builds the 24 h and 48 h windows and featurises one of them; the full-ledger counts beneath are read from `artifacts/summary.json` and labelled as not from that run | The alternative was quoting the shapes from a report, which would have made the pipeline panel a claim rather than a demonstration. Running it on the sample costs seconds and produces the real `(4594, 66)` matrix — but only once the feature spec is fitted on **all 16** of the sample's training windows: fitting on four gives `(4594, 65)`, because a currency or format category is missing from the vocabulary those four windows see. That is a real property of a vocabulary fitted on training data, not an error, and it is the reason the script fits on all sixteen rather than on a convenient handful | `capture/fig4_pipeline_run.py`; `features.fit_feature_spec`; `train_baseline.csv` `n_features = 66` |
 | 2026-12-15 | **All six figures are sized for `figure*`, and the single-column target was not met.** Recorded per file rather than quietly accepted | Printed font size is `print_width / chars_across / 0.6` — it is fixed by how many characters span the image and resizing the PNG changes nothing. A figure is legible in an 8.5 cm column only under about **50 characters** wide; the narrowest here is **83** (`fig5`) and the widest **165** (`fig4`). Cutting to 50 would mean dropping the evaluation table's columns or the code panel, so the figures keep their content and the paper gets the full-width placement instead. At 17.8 cm they run 5.1 to 10.1 pt | `paper_screenshots/README.md` print-size table |
@@ -7561,6 +7565,8 @@ project-root/
       test_compare_models.py      the saved records, the round trip, the direct comparison,
                                     edge-level AP, false-alarm cluster shape
       test_paired_comparison.py   the paired lead-time method, incl. the misleading-medians case
+      test_crosscheck_manifest.py the manifest's [skip] marker, in BOTH directions, incl. the real
+                                    lead_time_definition section with its paper regex broken
       test_xgb_baseline.py        the baseline: rule 3, score alignment, identity, save/load
       test_gnn.py                 the GNN: causality, identity, log1p, the loss, resumability
       test_federation_views.py    stage 4.0: a view is exactly what an institution sees,
@@ -9654,6 +9660,85 @@ Tagged points in the repository, newest first. Check one out with
 
 ## Changelog
 
+- **2026-12-17 (the paper had been describing the lead time's anchor
+  backwards, and nothing in the repository read the paper)** — Two things,
+  one of which was only discoverable because of the other.
+
+  **The number was right; the definition was not.** The paper quoted a
+  median discovery lead of 67 h and defined it as
+  `\Delta_c(\tau) = t^{\mathrm{det}}_c(\tau) - t^{(0)}_c` — time forward
+  from onset — in five places, while calling the result a lead and *nearly
+  three days of warning*. The Results page said *before completion*. They
+  could not both be describing the same quantity, and the question was
+  settled from the committed per-campaign record rather than from whichever
+  reading flattered the result. Over the **5,996** detected rows of
+  `docs/reference/evaluate_outcomes.csv`:
+
+  | Candidate reading | Rows matching `lead_time_h` | Largest difference |
+  |---|---:|---:|
+  | `end − detection_time` (completion) | **100%** | 2.8e-14 h |
+  | `detection_time − onset` (the paper's formula) | **0%** | 273.7 h |
+
+  The two sum to `duration_h` on every row, no lead is negative, and
+  `normalized_lead_time` is the lead over the duration exactly. So it is a
+  genuine lead — time still remaining before the campaign's last labelled
+  transfer — and **the word *warning* stays**; the instruction was to drop it
+  only if the quantity turned out to be a lag. The unflattering part is what
+  the paper's own formula would have reported: a median of **18.5 h** after
+  onset, which the paper now states, beside the lead, as the reason the
+  anchor matters.
+
+  **Corrected in the paper only.** `\Delta_c` is anchored to a new symbol
+  `t^{(1)}_c = max_{e in E_c} t_e`; the abstract, the contributions, the
+  related-work subsection, the Section III definition and the baseline
+  paragraph all say *completion* and no longer say *first labelled
+  transaction*; Table IV's `\multicolumn{2}{c}{67}` — one value asserting
+  the two lookbacks were equal — becomes **67.2** and **68.2**, and the
+  abstract, contributions and conclusion follow. The page
+  (`ResultsPage.tsx:771-775`), the frontend glossary, this README's frozen
+  definition (*“Lead time vs. true completion time”*) and
+  `docs/PROJECT_OVERVIEW.md` were **already correct and were not changed** —
+  the drift was one-way. The paper is now sha256 `71a833fc…d48b`, 2,282
+  lines.
+
+  **Why nothing caught it.** `project_document` parses the report,
+  `results_page` parses the payload, `tests/test_session_facts.py` parses
+  this README, and the `.tex` had no mechanism at all. A new
+  `lead_time_definition` section closes that: **33 checks**, 7 re-deriving
+  the quantity from the per-campaign record — including the one that refutes
+  the onset reading, claimed 0.0 and recomputed 0.0 — and the rest parsing
+  each claim out of its own document, so the comparison is always against
+  the code rather than between two documents that could agree while both
+  being wrong. Cross-check **958 passed, 0 failed, 0 skipped** (was 923);
+  manifest **+33**.
+
+  **The manifest's `[skip]` marker, built in both directions.** The audit
+  compared names, not statuses, and a skipped check keeps its name — so a
+  `figure()` whose regex stops matching silences itself with the manifest
+  green and exit 0. The hole was logged as open on 2026-12-10 and is closed
+  now for a specific reason: the paper's **Appendix B** claims every reported
+  figure is mapped by a machine-checked table run as part of the suite, which
+  a silent skip makes false. A manifest line may now end in `  [skip]`, and
+  `manifest_audit` fails on a skip that is not declared **and** on a
+  declaration whose check has started reporting a verdict — because a marker
+  that is never withdrawn is a check silenced forever. `--write-manifest`
+  re-emits markers; nothing is currently marked. Backend **592 passed, 25
+  skipped** (was 582), with `tests/test_crosscheck_manifest.py`'s 11 tests,
+  one of which breaks Table IV's lead row in a copy of the paper and watches
+  the two older audit rows stay green while the new one goes red.
+
+  **And the sentence that motivated all of it was itself not yet true.**
+  Appendix B says *“the checker is executable and is run as part of the test
+  suite”*. It was executable; **four** of its twenty sections ran under
+  pytest — two in `test_crosscheck_injections.py`, two in the new file — and
+  the other sixteen ran only when somebody typed the command. That is an
+  intention written as a fact, the defect family this project keeps naming,
+  so the eleventh test runs the whole cross-check as a subprocess and
+  requires exit 0 with nothing skipped. It costs about 25 s of a suite that
+  runs in a few minutes. The paper's sentence was made true rather than softened, which is
+  the only direction that was available: softening it would have been a
+  weaker claim about a mechanism that had just been strengthened.
+
 - **2026-12-15 (the status chip read "API unreachable" over a backend that
   was up, and the cause was the loopback, not the code)** — Two faults, both
   wearing the same face. See §[the loopback
@@ -9845,9 +9930,19 @@ Tagged points in the repository, newest first. Check one out with
   on a marked name that has started passing. **Logged as open, not done** —
   it extends the mechanism rather than repairing this defect.
 
+  **Closed 2026-12-17**, in the shape logged here, for a reason this entry
+  did not have: the paper's Appendix B claims every reported figure is mapped
+  by a machine-checked table run as part of the suite, and a `figure()` whose
+  regex stopped matching made that claim false with the manifest green. See
+  the changelog entry for 2026-12-17.
+
 - **2026-12-10 (the paper is in the repository, as one self-contained file)**
   — `Jerin_Saji_Conference_Paper.tex` at the repository root, byte-identical
   to the working copy, sha256 `87ac01ff…6ba4`, 2,265 lines, 118,574 bytes.
+  **Since the lead-time correction of 2026-12-17 it is sha256
+  `71a833fc…d48b`, 2,282 lines, 119,812 bytes** (CRLF working copy, as
+  `core.autocrlf=true` checks it out; the committed blob is LF and 117,530
+  bytes). Still **pure ASCII**, and still one file.
 
   **It is the entire submission.** Verified rather than assumed: **0**
   `\includegraphics`, `\input`, `\include`, `\bibliography`,
