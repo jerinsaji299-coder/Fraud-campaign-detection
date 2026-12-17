@@ -4225,6 +4225,7 @@ rather than the run.
 
 | Date | Decision | Reason | Evidence |
 |---|---|---|---|
+| 2026-12-17 | **The author block is two `0.5\textwidth` minipages, not a two-column `tabular`.** `\noindent`, then `minipage` + `minipage` with a `%` between them, no `[t]` on either | Two `0.42\textwidth` `p` columns plus `\tabcolsep` do not fill the 522 pt block, so each author was centred inside a column narrower than their half of the page and the pair sat off-centre under the title; two `0.5\textwidth` minipages fill it exactly. Three constraints, each written down because each had already been broken once: **no `[t]`** — the block sits inside `\twocolumn[...]`, so the `]` of `[t]` closes that optional argument early and gives *“Argument of `\@iminipage` has an extra }”*; the **`%` after the first `\end{minipage}`**, without which the inter-block space breaks the halves onto separate lines; and **`\noindent`**, without which the pair is pushed over by `\parindent`. All three are asserted on the written bytes by the patch rather than eyeballed | `Jerin_Saji_Conference_Paper.tex` lines 69-85; the alignment-tab audit; user instruction, 2026-12-17 |
 | 2026-12-17 | **Lead time is a LEAD, not a lag: it is measured back from the campaign's true completion, and the PAPER was corrected to match the code rather than the other way round.** `\Delta_c(\tau) = t^{(1)}_c - t^{\mathrm{det}}_c(\tau)`, with `t^{(1)}_c` a new symbol for the last labelled transfer, and Table IV's single `\multicolumn{2}{c}{67}` split into **67.2** at L = 24 and **68.2** at L = 48 | Settled from the committed per-campaign record rather than from the wording. Over the **5,996** detected rows of `evaluate_outcomes.csv`, `end - detection_time` equals `lead_time_h` on **100%** of them (largest difference 2.8e-14) and `detection_time - onset` on **0%** (largest 273.7 h); the two sum to `duration_h` on every row, and no lead is negative. The number was right and the paper's definition named a different quantity: measured the way the paper wrote it, the median is **18.5 h**, not 67. Because it is a lead, the word *warning* stays - the instruction was to drop it only if the quantity turned out to be a lag, and it did not. The second defect was the one value spanning both lookback columns, which asserted they were equal; this README's own log caught exactly that for the report on 2026-12-07 and the paper, written later, reintroduced it. The page, the glossary, the frozen definition and the report were already correct and were not touched | `evaluation._lead_time`; `docs/reference/evaluate_outcomes.csv`; `verify_phase4_crosscheck.py` section `lead_time_definition` |
 | 2026-12-17 | **The cross-check parses the submission artifact.** A new `lead_time_definition` section, **33 checks**, of which 18 are figures parsed out of `Jerin_Saji_Conference_Paper.tex` itself and 7 re-derive the quantity from the per-campaign record | Four documents quote this metric and three mechanisms existed to hold them to it - `project_document` parses the report, `results_page` parses the payload, `tests/test_session_facts.py` parses this README - and **none of them read the `.tex`**. The defect was not a paper drifting from a checked number; it was the one document with no mechanism at all, so a definition contradicting the frozen one sat in the submission artifact unchecked. The section is deliberately of two kinds: the **identity** rows establish *which* quantity the figure is, including the row that refutes the onset reading outright, so the documents are compared against the code and not against each other - and the **document** rows then parse each claim out of its own file, the paper's five places, the README's two tables, the report's glossary row, the page and the frontend glossary | the section's docstring; `SECTIONS`; the manifest's 33 new names |
 | 2026-12-17 | **The manifest records expected STATUS, not only names: a line ending in `  [skip]` declares a check expected to skip, and the audit fails on an undeclared skip AND on a declaration whose check has started reporting a verdict.** Two new audit rows, manifested like any others | The audit compared names, and a skip keeps its name - so `checker.check(..., actual=None)`, which is what every `figure()` helper does when its regex stops matching, could silence a check with the manifest green and exit 0. The property this has to hold is not abstract: the paper's **Appendix B** claims every reported figure is mapped by a machine-checked table run as part of the suite, and a silent skip makes that claim false. Bidirectional on purpose - a marker that is never withdrawn is a check silenced forever, which is the same hole with a tidier audit trail, so a repaired check cannot stay marked either. Written as a line **suffix** so that silencing a check, or un-silencing it, is a change to the line that already carries its name | `SKIP_MARKER`, `_read_manifest`, `manifest_audit`; `tests/test_crosscheck_manifest.py`; the manifest's own header |
@@ -9660,6 +9661,38 @@ Tagged points in the repository, newest first. Check one out with
 
 ## Changelog
 
+- **2026-12-17 (the author block is rebuilt as two minipages, and the three
+  ways it had broken before are written down)** — The old block was a
+  `tabular` of two `p{0.42\textwidth}` columns inside a `center`. Two such
+  columns plus `\tabcolsep` do not fill the 522 pt full-width block, so each
+  author was centred within a column narrower than their half of the page,
+  and the pair sat off-centre beneath the title. Replaced by `\noindent`
+  followed by two `0.5\textwidth` minipages, which fill the block exactly.
+
+  Three constraints came with the instruction, each from a break that had
+  already happened: **no `[t]`** on either minipage, because the block sits
+  inside `\twocolumn[...]` and the `]` of `[t]` closes that optional
+  argument early — *“Argument of `\@iminipage` has an extra }”*; the **`%`
+  immediately after the first `\end{minipage}`**, without which the
+  inter-block space breaks the two halves onto separate lines; and
+  **`\noindent`**, without which `\parindent` shifts the pair. The patch
+  asserts all three against the bytes it wrote — `[t]` absent, the `%` the
+  last character before the line break, `\noindent` immediately preceding
+  the first minipage — rather than leaving them to a reading of the diff.
+
+  The paper is now sha256 `79daa228…c5c6`, 119,741 bytes, **still 2,282
+  lines**: the replacement is line-for-line the same height as the block it
+  replaced, so nothing below it moved. That was checked rather than relied
+  on, because the suite now reads this file: `lead_time_definition` takes it
+  with `read_text()` and searches the whole string with `re.search` and
+  `str.count`, never `splitlines` or an index, and the only other code that
+  quotes repository source **by line range** —
+  `paper_screenshots/capture/build_figures.py` — quotes three `.py` files
+  and never the `.tex`. Cross-check **958 passed, 0 failed, 0 skipped**, all
+  four manifest-audit rows green. `pdflatex` is not installed here, so this
+  is inspection, not a compile; the alignment-tab audit of all 17 tabulars
+  reports **0 rows over their column count**.
+
 - **2026-12-17 (the paper had been describing the lead time's anchor
   backwards, and nothing in the repository read the paper)** — Two things,
   one of which was only discoverable because of the other.
@@ -9939,10 +9972,11 @@ Tagged points in the repository, newest first. Check one out with
 - **2026-12-10 (the paper is in the repository, as one self-contained file)**
   — `Jerin_Saji_Conference_Paper.tex` at the repository root, byte-identical
   to the working copy, sha256 `87ac01ff…6ba4`, 2,265 lines, 118,574 bytes.
-  **Since the lead-time correction of 2026-12-17 it is sha256
-  `71a833fc…d48b`, 2,282 lines, 119,812 bytes** (CRLF working copy, as
-  `core.autocrlf=true` checks it out; the committed blob is LF and 117,530
-  bytes). Still **pure ASCII**, and still one file.
+  **Since the author block was rebuilt on 2026-12-17 it is sha256
+  `79daa228…c5c6`, 2,282 lines, 119,741 bytes** (CRLF working copy, as
+  `core.autocrlf=true` checks it out; the committed blob is LF and 117,459
+  bytes). The lead-time correction earlier the same day left it at
+  `71a833fc…d48b` / 119,812 bytes. Still **pure ASCII**, and still one file.
 
   **It is the entire submission.** Verified rather than assumed: **0**
   `\includegraphics`, `\input`, `\include`, `\bibliography`,
@@ -9957,9 +9991,14 @@ Tagged points in the repository, newest first. Check one out with
   `graphicx`, `hyperref`, `inputenc`, `mathptmx`, `microtype`, `multirow`,
   `tikz`, `titlesec`.
 
-  Structural checks pass — all environments balanced (16 tables, 18
-  tabulars, 4 `tikzpicture`, 1 theorem, 1 remark, 3 algorithms), braces
-  balanced, **no undefined `\ref`**.
+  Structural checks pass — all environments balanced (16 tables, **17**
+  tabulars and **2** `minipage` since the author block was rebuilt on
+  2026-12-17, 4 `tikzpicture`, 1 theorem, 1 remark, 3 algorithms), braces
+  balanced, **no undefined `\ref`**. An alignment-tab audit of every tabular
+  — each body row's `&` count plus the columns its `\multicolumn` spans,
+  against the declared specifier — reports **0 rows over their column
+  count**, which is the check that covers Table IV losing its
+  `\multicolumn`.
 
   **IT COMPILES — confirmed by the user, 2026-12-10.** Two `pdflatex`
   passes, **19 pages**, no undefined references or citations, and
